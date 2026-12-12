@@ -29,6 +29,7 @@ function read() {
   }
   const pointers=[...document.querySelectorAll("#stage [data-pointer]")].map(node=>({
     geometry:node.querySelector("[data-watch-cone]") ? pointerGeometry(node) : null,
+    color:getComputedStyle(node.querySelector("[data-watch-cone] path") ?? node).fill,
     kind:node.dataset.pointer,at:node.dataset.at,cone:Boolean(node.querySelector("[data-watch-cone]")),
     visible:getComputedStyle(node).display!=="none",main:Boolean(node.closest("#cube"))
   }));
@@ -36,6 +37,8 @@ function read() {
   const xy=({x,y})=>[x,y];
   const arrow=line.getClientRects().length ? {
     length:line.getTotalLength(), path:line.getAttribute("d"),
+    color:getComputedStyle(line).stroke,
+    headColor:getComputedStyle(document.querySelector("#arrowhead path")).fill,
     head:line.getAttribute("marker-end"),
     start:xy(line.getPointAtLength(0)),
     end:xy(line.getPointAtLength(line.getTotalLength()))
@@ -62,7 +65,12 @@ function read() {
     const hit=[.2,.5,.8].every(u=>[.2,.5,.8].every(v=>b.contains(document.elementFromPoint(x+w*u,y+h*v))));
     return {id:b.id||(b.dataset.face?"face-"+b.dataset.face:b.closest("#turns")?"turn-"+[...b.parentNode.children].indexOf(b):b.dataset.move),x,y,w,h,hit};
   });
-  return {mode,pointers,arrow,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  const flip=document.querySelector("#flip").getBoundingClientRect();
+  const obscured=pointers.length>0 && [...document.querySelectorAll("#cube svg > path")].some(path=>{
+    const rect=path.getBoundingClientRect();
+    return rect.right>flip.left && rect.bottom>flip.top;
+  });
+  return {mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

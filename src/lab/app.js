@@ -57,7 +57,7 @@ function message() {
   if(feedback) return feedback;
   if(hint) return (task.id?"白い辺を移そう ｜ ":"実線から点線へ ｜ ")+describe(hint.token)+"（"+hint.token+"）";
   if(task.part) return "色の数は、ひとつのパーツについている色の数だよ。";
-  if(task.id) return face ? sides[face]+"面を選択中。下の見本から回し方を選ぼう。" : "白い辺を動かす面を選ぼう。";
+  if(task.id) return face ? sides[face]+"面を選択中。回し方を選ぼう。" : "白い辺を動かす面を選ぼう。";
   if(task.mode==="cross") return "花びらの横の色とセンターを合わせてから、下へ移そう。";
   if(task.mode==="daisy") return [
     "白い角は数えないよ。先に置いた白い辺を残そう。",
@@ -87,12 +87,6 @@ function sync() {
   $("#progress").textContent=progress;
   pointers=task.id && !done ? edgePointers(task,cube,hint) : null;
   $("#note").textContent=message();
-  if(pointers) {
-    const phase=document.createElement("span");
-    phase.className="sequence";
-    phase.innerHTML="<span>① 今の位置</span> → <span>② "+(hint?"次の位置":"行き先")+"</span>";
-    $("#note").prepend(phase);
-  }
   $("#faces").hidden=$("#turns").hidden=Boolean(actions || part);
   $("#walk").hidden=!actions;
   $("#walk p").textContent=actions?.[n]?.reason ?? "";
@@ -166,7 +160,7 @@ function play(token) {
       if(lost.length) feedback=label(lost[0])+"の花びらが外れたよ。「戻す」でやり直せます。";
       else if(flowers(cube).length>flowers(before).length) feedback="白い辺が増えたよ。次の空きを探そう。";
     }
-    if(task.mode==="edge" && !done) feedback="白はまだ上向きになっていないよ。印を見てみよう。";
+    if(task.mode==="edge" && !done) feedback="白が上を向くように矢印を見てみよう。";
   });
 }
 function advanceMode() {

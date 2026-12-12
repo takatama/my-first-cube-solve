@@ -61,13 +61,15 @@ i { display:block; margin:auto; width:19px; height:12px; border-radius:4px; bord
 
 /* The selected layer keeps its colors. Other stickers recede without losing their hue. */
 #stage svg:has([data-layer]) [data-sticker]:not(:has(+ [data-layer])) { opacity:.48 }
-#transfer { position:absolute; inset:0; pointer-events:none }
+#transfer { position:absolute; inset:0; pointer-events:none; color:var(--guide-color) }
 #stage:not([data-phase=complete]) [data-pointer=destination] { display:none }
-[data-pointer=source] { filter:hue-rotate(205deg) }
-.sequence { display:flex; gap:12px; font-size:13px; font-weight:700 }
-.sequence span:first-child { color:#124591 }
-.sequence span:last-child { opacity:.58 }
-main:has([data-phase=complete]) .sequence span:last-child { opacity:1; color:#b22031 }
+main:is([data-mode=edge],[data-mode=guide]) #note { min-height:36px }
+main:is([data-mode=edge],[data-mode=guide]) #cube { inset-inline:max(36px,9%) }
+main:is([data-mode=edge],[data-mode=guide]) #flip { width:16% }
+#stage { --guide-color:#7c3aed }
+[data-pointer] circle,[data-watch-cone] path:first-child { fill:var(--guide-color); stroke:white }
+[data-watch-cone] path:nth-child(2) { fill:#5b21b6 }
+[data-watch-cone] path:last-child { fill:#a78bfa; stroke:white }
 #turns button { display:grid; grid-template-columns:1fr auto; align-items:center; justify-items:center; height:78px; padding:3px 6px }
 #turns span { width:100%; min-width:0; height:50px }
 #turns span:empty { display:none }

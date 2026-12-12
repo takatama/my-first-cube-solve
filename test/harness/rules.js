@@ -57,15 +57,23 @@ export function layout({width,height,scroll,boxes}, previous) {
 
 export function checkFrame(frame) {
   checkSelection(frame);
+  const purple="rgb(124, 58, 237)";
+  if(frame.pointers.length) {
+    assert.equal(frame.obscured,false,"rear view overlaps the cube");
+    assert.doesNotMatch(frame.note,/今の位置|行き先|次の位置/);
+    for(const p of frame.pointers) assert.equal(p.color,purple);
+  }
   if(frame.arrow) {
+    assert.equal(frame.arrow.color,purple);
+    assert.equal(frame.arrow.headColor,purple);
     const {start,end,length,head}=frame.arrow;
     assert.equal(head,"url(#arrowhead)");
     const source=frame.pointers.find(p=>p.kind==="source");
     const target=frame.pointers.find(p=>p.kind==="destination");
     assert.ok(source.visible && length>0);
     const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
-    assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the blue cone base");
-    if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the red cone base");
+    assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the source cone base");
+    if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
@@ -142,7 +150,7 @@ export function checkArc(move,[[x,y],[u,v]]) {
 }
 
 // Measure the rotation axis from the sticker and face centers, then use
-// the rendered cone bases to predict the projected 45° position.
+// the rendedestination cone bases to predict the projected 45° position.
 export function checkQuarterTrace(move,source,target,tip) {
   const axis=source.screen.map((x,i)=>x-source.radius[i]);
   const [a,b]=[source,target].map(({base})=>base.map((x,i)=>x-axis[i]));

@@ -57,6 +57,16 @@ export function layout({width,height,scroll,boxes}, previous) {
 
 export function checkFrame(frame) {
   checkSelection(frame);
+  if(frame.arrow) {
+    const {start,end,length,head}=frame.arrow;
+    assert.equal(head,"url(#arrowhead)");
+    const source=frame.pointers.find(p=>p.kind==="source");
+    const target=frame.pointers.find(p=>p.kind==="destination");
+    assert.ok(source.visible && length>0);
+    const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
+    assert.ok(distance(source.geometry.screen,start)<10,"arrow must start near the source");
+    if(target.visible) assert.ok(distance(target.geometry.screen,end)<10,"arrow must reach the target");
+  }
   layout(frame);
   assert.equal(frame.stickers.length,54);
   const swatches={R:[232,112,89],B:[87,134,201],G:[61,157,105],W:[255,249,233],O:[244,160,77],Y:[248,207,70]};

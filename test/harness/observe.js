@@ -16,7 +16,10 @@ function read() {
       return [x+width/2,y+height/2];
     }
     const f=node.dataset.at.split(":")[1];
-    return {tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
+    const box=svg.querySelector('[data-sticker="'+node.dataset.at+'"]').getBoundingClientRect();
+    const bounds=document.querySelector("#stage").getBoundingClientRect();
+    const screen=[box.x+box.width/2-bounds.x,box.y+box.height/2-bounds.y];
+    return {screen,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
       face:center(f+":"+f)};
   }
   const pointers=[...document.querySelectorAll("#stage [data-pointer]")].map(node=>({
@@ -24,6 +27,14 @@ function read() {
     kind:node.dataset.pointer,at:node.dataset.at,cone:Boolean(node.querySelector("[data-watch-cone]")),
     visible:getComputedStyle(node).display!=="none",main:Boolean(node.closest("#cube"))
   }));
+  const line=document.querySelector("#transfer g path[marker-end]");
+  const xy=({x,y})=>[x,y];
+  const arrow=line.getClientRects().length ? {
+    length:line.getTotalLength(), path:line.getAttribute("d"),
+    head:line.getAttribute("marker-end"),
+    start:xy(line.getPointAtLength(0)),
+    end:xy(line.getPointAtLength(line.getTotalLength()))
+  } : null;
   const selected=document.querySelector("#faces [aria-pressed=true]")?.dataset.face;
   const layer=[...document.querySelectorAll("#stage [data-layer]")].map(node=>node.dataset.layerSticker);
   function arcGeometry(button) {
@@ -46,7 +57,7 @@ function read() {
     const hit=[.2,.5,.8].every(u=>[.2,.5,.8].every(v=>b.contains(document.elementFromPoint(x+w*u,y+h*v))));
     return {id:b.id||(b.dataset.face?"face-"+b.dataset.face:b.closest("#turns")?"turn-"+[...b.parentNode.children].indexOf(b):b.dataset.move),x,y,w,h,hit};
   });
-  return {mode,pointers,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  return {mode,pointers,arrow,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

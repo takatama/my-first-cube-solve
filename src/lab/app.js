@@ -45,6 +45,7 @@ function draw(angle=view(),token,fraction=0) {
   stage.innerHTML=cubeSvg(cube,{...options,view:angle});
   $("#flip span").innerHTML=cubeSvg(cube,{...options,view:opposite()});
   $("#flip small").textContent=back?"表を見る":"裏を見る";
+  if(pointers && !token) sequence.refresh();
 }
 function message() {
   if(done) {
@@ -90,7 +91,7 @@ function sync() {
   if(pointers) {
     const phase=document.createElement("span");
     phase.className="sequence";
-    phase.innerHTML="<span>① 今の位置</span><span>② "+(hint?"次の位置":"行き先")+"</span>";
+    phase.innerHTML="<span>① 今の位置</span> → <span>② "+(hint?"次の位置":"行き先")+"</span>";
     $("#note").prepend(phase);
   }
   $("#faces").hidden=$("#turns").hidden=Boolean(actions || part);
@@ -124,7 +125,7 @@ function sync() {
   for(const b of $("#grips").children) b.disabled=done || guarded;
   draw();
   if(!pointers) sequence.stop();
-  else if(!$("#stage").dataset.phase) sequence.start();
+  else sequence.show(pointers);
 }
 function animate(ms,render,finish) {
   busy=true;
@@ -211,7 +212,6 @@ function activate(event) {
     done=false;
   }
   if(b.id==="hint") {
-    sequence.stop();
     feedback="";
     if(task.mode==="cross" && recoverCross(cube,history.at(-1)?.cube)) feedback="「戻す」で直前の盤面に戻ろう。";
     else if(task.part) { back=false; feedback="正面の"+[null,"真ん中","上の中央","右上"] [task.part.length]+"を見てみよう。"; }

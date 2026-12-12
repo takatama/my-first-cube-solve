@@ -16,6 +16,17 @@
     <div id="cube"></div>
     <div id="grips"><button data-move="y" aria-label="左へ持ち替え">←</button><button data-move="y'" aria-label="右へ持ち替え">→</button></div>
     <button id="flip" aria-label="反対側を見る"><span></span><small>裏を見る</small></button>
+    <svg id="transfer" aria-hidden="true" hidden>
+      <defs>
+        <marker id="arrowhead" viewBox="0 0 16 16" refX="14" refY="8" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto">
+          <path d="M2 2 L14 8 L2 14 L5 8 Z" fill="#124591" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <g fill="none" stroke-linecap="round">
+        <path stroke="#fff" stroke-width="7"/>
+        <path stroke="#124591" stroke-width="3.5" marker-end="url(#arrowhead)"/>
+      </g>
+    </svg>
   </section>
   <div id="note" role="status"></div>
   <section id="controls">

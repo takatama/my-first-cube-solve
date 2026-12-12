@@ -13,7 +13,6 @@ let task, cube, history, face, hint, feedback, done, back, busy, drag;
 let camera, pointers;
 const sequence=pointSequence($("#stage"));
 const view=()=>back?camera.map(v=>-v):camera;
-const opposite=()=>view().map(v=>-v);
 const locked=()=>busy || Boolean(drag);
 const nextMode=()=>Object.keys(modes)[Object.keys(modes).indexOf(mode.value)+1];
 const parts=["","センター（1色）","エッジ（2色）","コーナー（3色）"];
@@ -43,9 +42,9 @@ function draw(angle=view(),token,fraction=0) {
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !token ? {...pointers,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(cube,{...options,view:angle});
-  $("#flip span").innerHTML=cubeSvg(cube,{...options,view:opposite()});
+  $("#flip span").innerHTML=cubeSvg(cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=back?"表を見る":"裏を見る";
-  if(pointers && !token) sequence.refresh();
+  if(pointers && !token) sequence.refresh(pointers,angle);
 }
 function message() {
   if(done) {

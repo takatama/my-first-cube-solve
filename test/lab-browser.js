@@ -4,7 +4,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser,until} from "./harness/browser.js";
 import {observe} from "./harness/observe.js";
-import {checkFrame,layout,turn,landing} from "./harness/rules.js";
+import {checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -136,6 +136,8 @@ async function run(driver) {
           assert.deepEqual(from.board,to.board);
           assert.equal(to.moves,0);
           const token=["R","F","L","B"][seed%4]+(seed>=4?"'":"");
+          const geometry=kind=>to.pointers.find(p=>p.kind===kind).geometry;
+          checkQuarterTrace(token,geometry("source"),geometry("destination"),growing.arrow.end);
           const target=to.pointers.find(p=>p.kind==="destination").at.split(":")[0];
           const source=from.pointers.find(p=>p.kind==="source").at.split(":")[0];
           assert.equal(turn(from.board,token).U[target],"W");

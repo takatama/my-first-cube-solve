@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkArc, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -38,4 +38,11 @@ test("miniature arrow geometry distinguishes quarter, inverse and half turns",()
   assert.throws(()=>checkArc("F'",clockwise),/winding/);
   assert.throws(()=>checkArc("F2",clockwise),/half turn/);
   assert.throws(()=>checkArc("F",[[0,0],[10,50]]),/collapsed/);
+});
+
+test("a straight chord or reversed turn cannot pass the white edge guide",()=>{
+  const from={screen:[100,50],radius:[0,-50]},to={screen:[150,100],radius:[50,0]};
+  checkQuarterTrace("F",from,to,[135.36,64.64]);
+  assert.throws(()=>checkQuarterTrace("F",from,to,[125,75]),/45°/);
+  assert.throws(()=>checkQuarterTrace("F'",from,to,[135.36,64.64]),/winding/);
 });

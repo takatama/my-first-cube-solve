@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {edgeTrace} from "../../src/lab/guidance.js";
 import {lesson, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
 import {checkGuide, petals, turn} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
@@ -89,4 +90,14 @@ test("a cross edge cannot silently become a petal again",()=>{
   const solved=new Cube().turn("x2");
   assert.equal(recoverCross(solved.turn("y"),solved),false);
   assert.equal(recoverCross(solved.turn("F2"),solved),true);
+});
+
+test("the sticker follows a half turn then changes axis without jumping",()=>{
+  const path=edgeTrace({sourceSticker:["UF","U"],moves:["F2","D"]});
+  const quarter=(path.length-1)/3;
+  const centers=[[0,1.49,1],[1.49,0,1],[0,-1.49,1],[1,-1.49,0]];
+  centers.forEach((expected,i)=>{
+    const {center}=path[i*quarter];
+    assert.ok(center.every((x,j)=>Math.abs(x-expected[j])<1e-6));
+  });
 });

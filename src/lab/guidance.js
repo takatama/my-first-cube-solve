@@ -1,3 +1,5 @@
+import {moveGeometry,stickerGeometry} from "../engine/cube.js";
+import {cubeProjection,rotatePoint} from "../trainer/diagram.js";
 import {edgeRoute} from "./lesson.js";
 
 const whiteSticker=(cube,id)=>{
@@ -10,6 +12,7 @@ const whiteSticker=(cube,id)=>{
 export function edgePointers(task,cube,hint) {
   const moves=hint ? [hint.token] : edgeRoute(cube,task.id);
   return {
+    moves,
     sourceSticker:whiteSticker(cube,task.id),
     destination:whiteSticker(cube.apply(moves),task.id)
   };
@@ -21,45 +24,81 @@ export function edgeCamera(task,cube) {
   return [faces.includes("L")?-1.75:1.75,1.7,faces.includes("B")?-2.4:2.4];
 }
 
-// Resolve each cone tip in the common overlay, even if one is in the rear view.
-function tip(stage,kind) {
-  const node=stage.querySelector('[data-pointer="'+kind+'"]');
-  if(!node) return null;
-  const {e,f}=node.firstElementChild.transform.baseVal.getItem(0).matrix;
-  const point=new DOMPoint(e,f).matrixTransform(node.ownerSVGElement.getScreenCTM());
-  const bounds=stage.getBoundingClientRect();
-  return [point.x-bounds.left,point.y-bounds.top];
+// Sample the actual sticker center at fixed angular intervals. Each segment
+// starts where the preceding turn ended, including changes of rotation axis.
+export function edgeTrace({sourceSticker:[position,face],moves}) {
+  const sticker=stickerGeometry.find(s=>s.position===position && s.face===face);
+  let normal=sticker.normal;
+  let center=sticker.point.map((x,i)=>x+.49*normal[i]);
+  const points=[{center,normal}];
+  for(const token of moves) {
+    const {axis,turns}=moveGeometry(token);
+    const steps=32*Math.abs(turns);
+    for(let i=1;i<=steps;i++) {
+      const angle=turns*Math.PI/2*i/steps;
+      points.push({center:rotatePoint(center,axis,angle),normal:rotatePoint(normal,axis,angle)});
+    }
+    ({center,normal}=points.at(-1));
+  }
+  return points;
 }
 
-// A partial quadratic Bézier keeps the arrowhead tangent to the growing line.
-export function arrowPath([x,y],[u,v],progress) {
-  const dx=u-x, dy=v-y, length=Math.hypot(dx,dy);
-  const gap=Math.min(.18,9/length);
-  const bend=Math.min(.18,28/length);
-  const a=x+gap*dx, b=y+gap*dy;
-  const cx=(x+u)/2-dy*bend, cy=(y+v)/2+dx*bend;
-  const t=progress, s=1-t;
-  const endX=s*s*a+2*s*t*cx+t*t*(u-gap*dx);
-  const endY=s*s*b+2*s*t*cy+t*t*(v-gap*dy);
-  return `M${a},${b} Q${s*a+t*cx},${s*b+t*cy} ${endX},${endY}`;
+function screenTrace(stage,trace,angle) {
+  const bounds=stage.getBoundingClientRect();
+  const views=[angle,angle.map(x=>-x)].map((view,i)=>{
+    const svg=stage.querySelector(i?"#flip svg":"#cube svg");
+    return {...cubeProjection(view),matrix:svg.getScreenCTM()};
+  });
+  return trace.map(({center,normal})=>{
+    const side=normal.reduce((sum,n,i)=>sum+n*views[0].camera[i],0)>=.02 ? 0 : 1;
+    const {project,matrix}=views[side];
+    const point=new DOMPoint(...project(center).split(",").map(Number)).matrixTransform(matrix);
+    return {x:point.x-bounds.left,y:point.y-bounds.top,side};
+  });
+}
+
+// Leave space for the cone tips. If the sticker goes behind the cube,
+// continue the path in the rear view without drawing across the controls.
+function arrowPath(points,progress) {
+  const last=points.length-1;
+  function inset(i,step) {
+    const p=points[i], q=points[i+step];
+    return Math.min(3,8/Math.max(.01,Math.hypot(p.x-q.x,p.y-q.y)));
+  }
+  const start=Math.min(inset(0,1),inset(last,-1));
+  const end=start+(last-2*start)*progress;
+  let d="",side;
+  function append(t) {
+    const i=Math.floor(t),p=points[i],q=points[i+1];
+    const f=p.side===q.side?t-i:0;
+    d+=(side===p.side?"L":"M")+(p.x+f*(q.x-p.x))+","+(p.y+f*(q.y-p.y));
+    side=p.side;
+  }
+  append(start);
+  for(let i=Math.floor(start)+1;i<end;i++) append(i);
+  append(end);
+  return d;
 }
 
 export function pointSequence(stage) {
   const overlay=stage.querySelector("#transfer");
   const paths=overlay.querySelectorAll("g path");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let frame, key, progress=0, from, to;
+  let frame, key, progress=0, trace, angle, points;
 
   function paint() {
-    const visible=progress>0 && from && to;
+    const visible=progress>0 && points;
     overlay.toggleAttribute("hidden",!visible);
     if(!visible) return;
-    const d=arrowPath(from,to,progress);
+    const d=arrowPath(points,progress);
     for(const path of paths) path.setAttribute("d",d);
   }
-  function refresh() {
-    from=tip(stage,"source");
-    to=tip(stage,"destination");
+  function refresh(pointers,view) {
+    if(pointers) {
+      trace=edgeTrace(pointers);
+      angle=view;
+    }
+    points=screenTrace(stage,trace,angle);
     paint();
   }
   function stop() {

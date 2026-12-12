@@ -19,7 +19,10 @@ function read() {
     const box=svg.querySelector('[data-sticker="'+node.dataset.at+'"]').getBoundingClientRect();
     const bounds=document.querySelector("#stage").getBoundingClientRect();
     const screen=[box.x+box.width/2-bounds.x,box.y+box.height/2-bounds.y];
-    return {screen,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
+    const origin=new DOMPoint(180,149).matrixTransform(svg.getScreenCTM());
+    const faceCenter=new DOMPoint(...center(f+":"+f)).matrixTransform(svg.getScreenCTM());
+    const radius=[faceCenter.x-origin.x,faceCenter.y-origin.y];
+    return {screen,radius,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
       face:center(f+":"+f)};
   }
   const pointers=[...document.querySelectorAll("#stage [data-pointer]")].map(node=>({

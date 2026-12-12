@@ -140,3 +140,12 @@ export function checkArc(move,[[x,y],[u,v]]) {
   if(move.endsWith("2")) assert.ok(Math.hypot(x+u,y+v)<2,"not a half turn");
   else assert.ok((x*v-y*u)*(move.endsWith("'")?-1:1)>0,"wrong arrow winding");
 }
+
+// On a quarter turn the projected radius at 45° is the sum of the two
+// face-center vectors divided by √2. Measure both from the rendered cube.
+export function checkQuarterTrace(move,source,target,tip) {
+  checkArc(move,[source.radius,target.radius]);
+  const expected=source.screen.map((x,i)=>x-source.radius[i]+
+    (source.radius[i]+target.radius[i])*Math.SQRT1_2);
+  assert.ok(Math.hypot(...expected.map((x,i)=>x-tip[i]))<1,"arrow misses the 45° position");
+}

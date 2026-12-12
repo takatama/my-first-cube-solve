@@ -248,17 +248,22 @@ function faceArrow(project, camera, token) {
   </g>`;
 }
 
+export function cubeProjection(view,compact=false) {
+  const camera = unit(cameraVector(view));
+  const screenRight = unit(cross([0, 1, 0], camera));
+  const screenUp = cross(camera, screenRight);
+  const factor = compact ? 63 : 57;
+  const project = point => `${number(180 + factor * dot(point, screenRight))},${number(149 - factor * dot(point, screenUp))}`;
+  return {camera,project};
+}
+
 export function cubeSvg(cube, {
   view, focus = [], work = [], fixedWork = false, focusStickers = [], destination, blocked, token, fraction = 0, dim = false, shadow = true,
   label = "キューブの立体図", compact = false, showCue = true, tight = false, previewDestination = false, pieceMarks = {}, miniature = false,
   sourceSticker, shortCues = false, selectedFace, lessonPointers = false, turnArc = false,
 } = {}) {
   view = view ?? slotView(work);
-  const camera = unit(cameraVector(view));
-  const screenRight = unit(cross([0, 1, 0], camera));
-  const screenUp = cross(camera, screenRight);
-  const factor = compact ? 63 : 57;
-  const project = point => `${number(180 + factor * dot(point, screenRight))},${number(149 - factor * dot(point, screenUp))}`;
+  const {camera, project} = cubeProjection(view,compact);
   const screenPoint = point => project(point).split(",").map(Number);
   const chosen = new Set(focus.map(pieceKey));
   const working = new Set(work.map(pieceKey));

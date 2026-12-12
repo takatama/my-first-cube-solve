@@ -1,5 +1,5 @@
 import {moveGeometry,stickerGeometry} from "../engine/cube.js";
-import {cubeProjection,rotatePoint} from "../trainer/diagram.js";
+import {cubeProjection,lessonConeHeight,rotatePoint} from "../trainer/diagram.js";
 import {edgeRoute} from "./lesson.js";
 
 const whiteSticker=(cube,id)=>{
@@ -24,12 +24,12 @@ export function edgeCamera(task,cube) {
   return [faces.includes("L")?-1.75:1.75,1.7,faces.includes("B")?-2.4:2.4];
 }
 
-// Sample the actual sticker center at fixed angular intervals. Each segment
+// Rotate the cone base around the face axis at fixed angular intervals. Each segment
 // starts where the preceding turn ended, including changes of rotation axis.
 export function edgeTrace({sourceSticker:[position,face],moves}) {
   const sticker=stickerGeometry.find(s=>s.position===position && s.face===face);
   let normal=sticker.normal;
-  let center=sticker.point.map((x,i)=>x+.49*normal[i]);
+  let center=sticker.point.map((x,i)=>x+(.49+lessonConeHeight)*normal[i]);
   const points=[{center,normal}];
   for(const token of moves) {
     const {axis,turns}=moveGeometry(token);
@@ -57,7 +57,7 @@ function screenTrace(stage,trace,angle) {
   });
 }
 
-// Leave space for the cone tips. If the sticker goes behind the cube,
+// Leave space for the cone bases. If the sticker goes behind the cube,
 // continue the path in the rear view without drawing across the controls.
 function arrowPath(points,progress) {
   const last=points.length-1;

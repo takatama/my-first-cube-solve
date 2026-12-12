@@ -196,6 +196,8 @@ export function transitionView(source, destination, preferred) {
   return Object.keys(cameras).reduce((best, view) => score(view) > score(best) ? view : best, preferred);
 }
 
+export const lessonConeHeight = .74;
+
 function destinationCue([x, y], [baseX, baseY], facing, focusCenters, source = false) {
   const dx = baseX - x;
   const dy = baseY - y;
@@ -334,12 +336,12 @@ export function cubeSvg(cube, {
       }
       if (destination && pieceKey(pos) === pieceKey(destination[0]) && face === destination[1]) {
         const tip = rotate(stickerCenter);
-        const base = add(tip, scale(outward, shortCues ? .40 : .72));
+        const base = add(tip, scale(outward, lessonPointers ? lessonConeHeight : shortCues ? .40 : .72));
         landing = [screenPoint(tip), screenPoint(base), dot(outward, camera)];
       }
       if (sourceSticker && pieceKey(pos) === pieceKey(sourceSticker[0]) && face === sourceSticker[1]) {
         const tip = rotate(stickerCenter);
-        sourcePointer = [screenPoint(tip),screenPoint(add(tip,scale(outward,lessonPointers ? .74 : .43))),dot(outward,camera)];
+        sourcePointer = [screenPoint(tip),screenPoint(add(tip,scale(outward,lessonPointers ? lessonConeHeight : .43))),dot(outward,camera)];
       }
     }
     planes.push({ depth: dot(rotate(center), camera), markup: `<path d="${body}" fill="#29302d" stroke="#202924" stroke-width="1"/>${surface}` });

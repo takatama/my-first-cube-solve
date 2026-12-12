@@ -92,10 +92,15 @@ test("a cross edge cannot silently become a petal again",()=>{
   assert.equal(recoverCross(solved.turn("F2"),solved),true);
 });
 
-test("the sticker follows a half turn then changes axis without jumping",()=>{
+test("the cone base follows a half turn then changes axis without jumping",()=>{
   const path=edgeTrace({sourceSticker:["UF","U"],moves:["F2","D"]});
   const quarter=(path.length-1)/3;
-  const centers=[[0,1.49,1],[1.49,0,1],[0,-1.49,1],[1,-1.49,0]];
+  // The entire F2 arc must clear the corners of a 3×3 face.
+  for(const {center:[x,y,z]} of path.slice(0,2*quarter+1)) {
+    assert.ok(Math.hypot(x,y)>1.5*Math.SQRT2);
+    assert.ok(Math.abs(Math.hypot(x,y)-2.23)<1e-6 && z===1);
+  }
+  const centers=[[0,2.23,1],[2.23,0,1],[0,-2.23,1],[1,-2.23,0]];
   centers.forEach((expected,i)=>{
     const {center}=path[i*quarter];
     assert.ok(center.every((x,j)=>Math.abs(x-expected[j])<1e-6));

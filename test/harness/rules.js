@@ -64,8 +64,8 @@ export function checkFrame(frame) {
     const target=frame.pointers.find(p=>p.kind==="destination");
     assert.ok(source.visible && length>0);
     const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
-    assert.ok(distance(source.geometry.screen,start)<10,"arrow must start near the source");
-    if(target.visible) assert.ok(distance(target.geometry.screen,end)<10,"arrow must reach the target");
+    assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the blue cone base");
+    if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the red cone base");
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
@@ -141,11 +141,12 @@ export function checkArc(move,[[x,y],[u,v]]) {
   else assert.ok((x*v-y*u)*(move.endsWith("'")?-1:1)>0,"wrong arrow winding");
 }
 
-// On a quarter turn the projected radius at 45° is the sum of the two
-// face-center vectors divided by √2. Measure both from the rendered cube.
+// Measure the rotation axis from the sticker and face centers, then use
+// the rendered cone bases to predict the projected 45° position.
 export function checkQuarterTrace(move,source,target,tip) {
-  checkArc(move,[source.radius,target.radius]);
-  const expected=source.screen.map((x,i)=>x-source.radius[i]+
-    (source.radius[i]+target.radius[i])*Math.SQRT1_2);
+  const axis=source.screen.map((x,i)=>x-source.radius[i]);
+  const [a,b]=[source,target].map(({base})=>base.map((x,i)=>x-axis[i]));
+  checkArc(move,[a,b]);
+  const expected=axis.map((x,i)=>x+(a[i]+b[i])*Math.SQRT1_2);
   assert.ok(Math.hypot(...expected.map((x,i)=>x-tip[i]))<1,"arrow misses the 45° position");
 }

@@ -41,8 +41,9 @@ test("miniature arrow geometry distinguishes quarter, inverse and half turns",()
 });
 
 test("a straight chord or reversed turn cannot pass the white edge guide",()=>{
-  const from={screen:[100,50],radius:[0,-50]},to={screen:[150,100],radius:[50,0]};
-  checkQuarterTrace("F",from,to,[135.36,64.64]);
-  assert.throws(()=>checkQuarterTrace("F",from,to,[125,75]),/45°/);
-  assert.throws(()=>checkQuarterTrace("F'",from,to,[135.36,64.64]),/winding/);
+  const from={screen:[100,50],radius:[0,-50],base:[100,25]},to={base:[175,100]};
+  checkQuarterTrace("F",from,to,[153.03,46.97]);
+  assert.throws(()=>checkQuarterTrace("F",from,to,[135.36,64.64]),/45°/);
+  assert.throws(()=>checkQuarterTrace("F",from,to,[137.5,62.5]),/45°/);
+  assert.throws(()=>checkQuarterTrace("F'",from,to,[153.03,46.97]),/winding/);
 });

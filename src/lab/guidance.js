@@ -26,10 +26,10 @@ export function edgeCamera(task,cube) {
 
 // Rotate the cone base around the face axis at fixed angular intervals. Each segment
 // starts where the preceding turn ended, including changes of rotation axis.
-export function pieceTrace({sourceSticker:[position,face],moves}) {
+export function pieceTrace({sourceSticker:[position,face],moves,coneHeight=lessonConeHeight}) {
   const sticker=stickerGeometry.find(s=>s.position===position && s.face===face);
   let normal=sticker.normal;
-  let center=sticker.point.map((x,i)=>x+(.49+lessonConeHeight)*normal[i]);
+  let center=sticker.point.map((x,i)=>x+(.49+coneHeight)*normal[i]);
   const points=[{center,normal}];
   for(const token of moves) {
     const {axis,turns}=moveGeometry(token);

@@ -15,17 +15,22 @@ function read() {
       const {x,y,width,height}=svg.querySelector('[data-sticker="'+id+'"]').getBBox();
       return [x+width/2,y+height/2];
     }
-    const f=node.dataset.at.split(":")[1];
-    const box=svg.querySelector('[data-sticker="'+node.dataset.at+'"]').getBoundingClientRect();
+    // The arrival cone previews the upper sticker at the opposite elevation.
+    const preview=node.dataset.pointer==="destination" && !svg.querySelector('[data-sticker="'+node.dataset.at+'"]');
+    const id=preview ? svg.querySelector('[data-pointer="source"]').dataset.at : node.dataset.at;
+    const f=id.split(":")[1];
+    const reflect=([x,y])=>[x,preview ? 2*149-y : y];
+    const target=reflect(center(id)),face=reflect(center(f+":"+f));
     const bounds=document.querySelector("#stage").getBoundingClientRect();
-    const screen=[box.x+box.width/2-bounds.x,box.y+box.height/2-bounds.y];
-    const origin=new DOMPoint(180,149).matrixTransform(svg.getScreenCTM());
-    const faceCenter=new DOMPoint(...center(f+":"+f)).matrixTransform(svg.getScreenCTM());
+    const matrix=svg.getScreenCTM();
+    const point=new DOMPoint(...target).matrixTransform(matrix);
+    const screen=[point.x-bounds.x,point.y-bounds.y];
+    const origin=new DOMPoint(180,149).matrixTransform(matrix);
+    const faceCenter=new DOMPoint(...face).matrixTransform(matrix);
     const radius=[faceCenter.x-origin.x,faceCenter.y-origin.y];
     const cap=node.querySelector("[data-watch-cone] path:last-child").getBoundingClientRect();
     const base=cap.width ? [cap.x+cap.width/2-bounds.x,cap.y+cap.height/2-bounds.y] : null;
-    return {screen,radius,base,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
-      face:center(f+":"+f)};
+    return {screen,radius,base,tip:[marker.e,marker.f],target,outward:[rotation.c,rotation.d],face};
   }
   function inside(node) {
     const box=node.getBoundingClientRect(),svg=node.ownerSVGElement.getBoundingClientRect();
@@ -39,7 +44,15 @@ function read() {
   }));
   const line=document.querySelector("#transfer g path[marker-end]");
   const xy=({x,y})=>[x,y];
+  function cubeOutline() {
+    const svg=document.querySelector("#cube svg");
+    const matrix=line.getScreenCTM().inverse().multiply(svg.getScreenCTM());
+    return [...svg.querySelectorAll(":scope > path:not([data-sticker])")].flatMap(path=>
+      [...path.getAttribute("d").matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(([,x,y])=>
+        xy(new DOMPoint(+x,+y).matrixTransform(matrix))));
+  }
   const arrow=line.getClientRects().length ? {
+    outline:mode==="daisy" && token?.endsWith("2") ? cubeOutline() : undefined,
     inside:inside(line),
     length:line.getTotalLength(), path:line.getAttribute("d"),
     color:getComputedStyle(line).stroke,
@@ -77,7 +90,14 @@ function read() {
   });
   const front=[...document.querySelectorAll("#cube [data-sticker]")].map(s=>s.dataset.sticker).sort();
   const canUndo=!document.querySelector("#undo").disabled;
-  return {front,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  const upperEdges={};
+  if(mode==="daisy" && !document.querySelector("#demo").hidden) {
+    for(const sticker of document.querySelectorAll('#cube [data-sticker$=":U"]')) {
+      const {x,y,width,height}=sticker.getBBox();
+      upperEdges[sticker.dataset.sticker]=[x+width/2,y+height/2];
+    }
+  }
+  return {front,upperEdges,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

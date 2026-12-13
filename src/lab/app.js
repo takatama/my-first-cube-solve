@@ -63,8 +63,10 @@ function draw(angle=view(),token,fraction=0) {
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !token ? {...pointers,lessonPointers:true} : {}),
     ...(token && pointers?.endView ? {sourceSticker:pointers.sourceSticker,lessonPointers:true} : {})};
-  stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
-  $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
+  stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle,
+    wideGuide:stage.classList.contains("wide-guide"),coneHeight:pointers?.coneHeight});
+  const rear=pointers?.endView ? {...options,endView:undefined,destination:undefined} : options;
+  $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...rear,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token) sequence.refresh(pointers,angle);
 }
@@ -103,6 +105,7 @@ function sync() {
   orbit=null;
   const board=demo?.cube ?? cube;
   $("#demo").hidden=!demo;
+  stage.classList.toggle("wide-guide",Boolean(demo && params.get("view")!=="manual"));
   $("#actions").hidden=Boolean(demo);
   $("#flip").disabled=Boolean(demo);
   const n=history.length;

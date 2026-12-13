@@ -198,14 +198,14 @@ export function transitionView(source, destination, preferred) {
 
 export const lessonConeHeight = .74;
 
-function destinationCue([x, y], [baseX, baseY], facing, focusCenters, source = false) {
+function destinationCue([x, y], [baseX, baseY], facing, focusCenters, source = false, margin = 0) {
   const dx = baseX - x;
   const dy = baseY - y;
   const projectedHeight = Math.hypot(dx, dy);
   const ux = dx / (projectedHeight || 1);
   const uy = dy / (projectedHeight || 1);
-  const limitX = (ux > 0 ? 345 - x : x - 15) / (Math.abs(ux) || Number.EPSILON);
-  const limitY = (uy > 0 ? 280 - y : y - 15) / (Math.abs(uy) || Number.EPSILON);
+  const limitX = (ux > 0 ? 345 + margin - x : x - 15 + margin) / (Math.abs(ux) || Number.EPSILON);
+  const limitY = (uy > 0 ? 280 + margin - y : y - 15 + margin) / (Math.abs(uy) || Number.EPSILON);
   const height = Math.min(projectedHeight, Math.min(limitX, limitY) - 6);
   const mark = source ? "data-source-pointer" : "data-watch-destination";
   const clearance = Math.min(...focusCenters.map(([fx, fy]) => {
@@ -262,7 +262,7 @@ export function cubeProjection(view,compact=false) {
 export function cubeSvg(cube, {
   view, focus = [], work = [], fixedWork = false, focusStickers = [], destination, blocked, token, fraction = 0, dim = false, shadow = true,
   label = "キューブの立体図", compact = false, showCue = true, tight = false, previewDestination = false, pieceMarks = {}, miniature = false,
-  sourceSticker, shortCues = false, selectedFace, lessonPointers = false, turnArc = false,
+  sourceSticker, coneHeight=lessonConeHeight, endView, wideGuide=false, shortCues = false, selectedFace, lessonPointers = false, turnArc = false,
 } = {}) {
   view = view ?? slotView(work);
   const {camera, project} = cubeProjection(view,compact);
@@ -336,12 +336,12 @@ export function cubeSvg(cube, {
       }
       if (destination && pieceKey(pos) === pieceKey(destination[0]) && face === destination[1]) {
         const tip = rotate(stickerCenter);
-        const base = add(tip, scale(outward, lessonPointers ? lessonConeHeight : shortCues ? .40 : .72));
+        const base = add(tip, scale(outward, lessonPointers ? coneHeight : shortCues ? .40 : .72));
         landing = [screenPoint(tip), screenPoint(base), dot(outward, camera)];
       }
       if (sourceSticker && pieceKey(pos) === pieceKey(sourceSticker[0]) && face === sourceSticker[1]) {
         const tip = rotate(stickerCenter);
-        sourcePointer = [screenPoint(tip),screenPoint(add(tip,scale(outward,lessonPointers ? lessonConeHeight : .43))),dot(outward,camera)];
+        sourcePointer = [screenPoint(tip),screenPoint(add(tip,scale(outward,lessonPointers ? coneHeight : .43))),dot(outward,camera)];
       }
     }
     planes.push({ depth: dot(rotate(center), camera), markup: `<path d="${body}" fill="#29302d" stroke="#202924" stroke-width="1"/>${surface}` });
@@ -350,9 +350,18 @@ export function cubeSvg(cube, {
   const shade = shadow && view !== "top" ? '<ellipse cx="180" cy="267" rx="98" ry="12" fill="#40402d" opacity=".08"/><ellipse cx="180" cy="267" rx="73" ry="7" fill="#40402d" opacity=".06"/>' : "";
   const cue = !showCue || !move || fraction ? "" : /^[xyz]/.test(token) && !miniature ?
     regripArrow(project, camera, move, token) : layerCue(cube, project, camera, move, token, miniature);
+  // Preview the destination as seen on arrival. The opposite face is
+  // hidden in the starting view of a half turn.
+  if(endView && destination) {
+    const [pos,face]=destination;
+    const {point,normal}=stickerGeometry.find(s=>s.position===pos && s.face===face);
+    const arrival=cubeProjection(endView);
+    const at=height=>arrival.project(add(point,scale(normal,.49+height))).split(",").map(Number);
+    landing=[at(0),at(coneHeight),dot(normal,arrival.camera)];
+  }
   function pointer(point, sticker, source) {
     if (!point) return "";
-    const cue = destinationCue(...point,source ? [] : focusCenters,source);
+    const cue = destinationCue(...point,source ? [] : focusCenters,source,wideGuide?60:0);
     if (!lessonPointers) return cue;
     return `<g data-pointer="${source ? "source" : "destination"}" data-at="${sticker.join(":")}">${cue}</g>`;
   }
@@ -361,5 +370,5 @@ export function cubeSvg(cube, {
     <path d="M-7 -7 L7 7 M7 -7 L-7 7" fill="none" stroke="#fffdf3" stroke-width="8" stroke-linecap="round"/>
     <path d="M-7 -7 L7 7 M7 -7 L-7 7" fill="none" stroke="#b22031" stroke-width="4.5" stroke-linecap="round"/>
   </g>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg"${previewDestination ? ` data-watch-preview="${previewDestination}"` : ""}${landing ? ` data-watch-destination-face="${destination[1]}"` : ""} viewBox="${tight ? "42 18 276 262" : "0 0 360 295"}" role="img" aria-label="${label}">${shade}${planes.map(item => item.markup).join("")}${workOutline.join("")}${cue}${turnArc && token ? faceArrow(project,camera,token) : ""}${marker}${blockedMark}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg"${previewDestination ? ` data-watch-preview="${previewDestination}"` : ""}${landing ? ` data-watch-destination-face="${destination[1]}"` : ""} viewBox="${wideGuide ? "-6 -37 372 372" : tight ? "42 18 276 262" : "0 0 360 295"}" role="img" aria-label="${label}">${shade}${planes.map(item => item.markup).join("")}${workOutline.join("")}${cue}${turnArc && token ? faceArrow(project,camera,token) : ""}${marker}${blockedMark}</svg>`;
 }

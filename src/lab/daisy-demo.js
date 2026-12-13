@@ -1,3 +1,4 @@
+import {faceNormals} from "../engine/cube.js";
 import {guide,complete} from "./lesson.js";
 import {guideView,turnPointers} from "./guide-view.js";
 import {orbitView} from "../trainer/diagram.js";
@@ -20,17 +21,22 @@ export function demonstrate(task,initialView,manual,{show,draw,clear}) {
   function next() {
     const first=guide(task,cube,0);
     // Combine only consecutive turns of the same face tracking the same edge.
-    // The intermediate cube is used for planning the original two views only.
+    // The intermediate cube is used only to look ahead.
     const middle=cube.turn(first.token);
     const second=guide(task,middle,1);
     const pair=/^[FRBL]$/.test(first.token) && second?.token===first.token && second.source===first.destination;
     const hint=pair ? {...first,token:first.token+"2",destination:second.destination} : first;
     const startRoute=!manual && turnPointers(cube,first);
-    const target=startRoute && guideView(startRoute,camera);
-    const endRoute=pair && target && turnPointers(middle,second);
-    const end=endRoute && guideView(endRoute,target);
-    if(end) hint.pointers={...turnPointers(cube,hint),endView:end};
-    else if(target && !pair) hint.pointers=startRoute;
+    let target=startRoute && guideView(startRoute,camera);
+    let end;
+    if(pair && target) {
+      // Keep the same visible faces but look more directly at the turning
+      // layer. A longer cone clears the projected corners on both sides.
+      const normal=faceNormals[first.token];
+      target=target.map((v,i)=>normal[i] || Math.sign(v)*(i===1 ? .36 : .20));
+      end=target.map((v,i)=>i===1?-v:v);
+      hint.pointers={...turnPointers(cube,hint),endView:end,coneHeight:1.65};
+    } else if(target) hint.pointers=startRoute;
     phase(480,()=>{
       if(target) camera=target;
       show(cube,camera,hint);

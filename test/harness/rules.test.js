@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkDemoTurn,checkTrackedCone,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkOutside,checkDemoTurn,checkTrackedCone,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -75,4 +75,11 @@ test("one half turn must lift the original white sticker and follow the arc",()=
   checkTrackedCone(cone,[40,20]);
   assert.throws(()=>checkTrackedCone({...cone,white:false},[40,20]));
   assert.throws(()=>checkTrackedCone(cone,[70,20]));
+});
+
+test("arc clearance includes the white edge and arrowhead between samples",()=>{
+  const outline=[[0,0],[100,0],[100,100],[0,100],[50,50]];
+  checkOutside({outline,path:"M50,120L-20,120L-20,-20L50,-20"});
+  for(const path of ["M50,120L50,-20","M-4,120L-4,-20","M-20,-7L50,-7"])
+    assert.throws(()=>checkOutside({outline,path}),/overlaps/);
 });

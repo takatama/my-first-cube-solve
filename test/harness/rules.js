@@ -73,10 +73,12 @@ export function checkFrame(frame) {
     assert.ok(source.visible && length>0);
     const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
     assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the source cone base");
-    if(frame.mode==="daisy" && frame.guide.token.endsWith("2") && !target.main) {
-      assert.ok(source.main && frame.arrow.inside);
+    if(frame.mode==="daisy" && frame.guide.token.endsWith("2")) {
+      checkOutside(frame.arrow);
+      assert.ok(source.main && target.main && frame.arrow.inside);
       assert.equal(target.at,frame.guide.destination+":U");
-    } else if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
+    }
+    if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
@@ -203,4 +205,40 @@ export function checkDemoTurn(cue,after) {
 export function checkTrackedCone(point,expected) {
   assert.ok(point && point.white && point.inside,"keep the white sticker visible");
   assert.ok(Math.hypot(...point.base.map((v,i)=>v-expected[i]))<10,"cone must follow the arrow");
+}
+
+// Use the convex silhouette of the rendered plastic, including the gaps
+// between cubies. Test the white stroke and the wider moving arrowhead.
+export function checkOutside({outline,path}) {
+  const cross=([x,y],[u,v],[a,b])=>(u-x)*(b-y)-(v-y)*(a-x);
+  function chain(points) {
+    const result=[];
+    for(const p of points) {
+      while(result.length>=2 && cross(result.at(-2),result.at(-1),p)<=0) result.pop();
+      result.push(p);
+    }
+    return result.slice(0,-1);
+  }
+  const sorted=[...outline].sort(([x,y],[u,v])=>x-u || y-v);
+  const hull=[...chain(sorted),...chain(sorted.reverse())];
+  assert.ok(hull.length>=3,"missing cube silhouette");
+  const edges=hull.map((p,i)=>{
+    const q=hull[(i+1)%hull.length];
+    const length=Math.hypot(q[0]-p[0],q[1]-p[1]);
+    return point=>-cross(p,q,point)/length;
+  });
+  assert.equal(path.split("M").length,2,"broken semicircle");
+  const points=path.slice(1).split("L").map(pair=>pair.split(",").map(Number));
+  // The head travels the entire path as the arc grows. Allow for its
+  // 7px half-width, the cube stroke, and the half-pixel sample spacing.
+  assert.ok(points.length>=2);
+  for(let i=points.length-1;i>0;i--) {
+    const [x,y]=points[i],dx=points[i-1][0]-x,dy=points[i-1][1]-y;
+    const length=Math.hypot(dx,dy),n=Math.max(1,Math.ceil(length*2));
+    for(let j=0;j<=n;j++) {
+      const p=[x+dx*j/n,y+dy*j/n];
+      const gap=Math.max(...edges.map(edge=>edge(p)));
+      assert.ok(gap>9,"arrow overlaps cube at "+p+" gap "+gap);
+    }
+  }
 }

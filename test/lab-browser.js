@@ -3,12 +3,13 @@ import {writeFile,mkdtemp,readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser,until} from "./harness/browser.js";
+import {compareTempos} from "./harness/tempo.js";
 import {observe} from "./harness/observe.js";
 import {checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
-const groups=["sandbox","parts","guide","edge","daisy","cross","examples","players"];
+const groups=["sandbox","parts","guide","edge","daisy","tempo","cross","examples","players"];
 if(process.argv[2]==="--only") assert.ok(groups.includes(only),"Choose "+groups.join(", "));
 if(process.argv[2] && !only) {
   const frames=JSON.parse(await readFile(process.argv[2],"utf8"));
@@ -177,6 +178,7 @@ async function run(driver) {
         await move(driver,next.guide.token);
         assert.ok((await inspect()).done);
       }
+      if(!only || only==="tempo") await compareTempos(driver,inspect,width);
       if(!only || only==="daisy") {
         const initial=await open("daisy");
         assert.equal(initial.progress,"0/4");

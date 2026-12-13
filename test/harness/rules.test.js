@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -62,4 +62,14 @@ test("reject a different edge, a reversed turn and false progress",()=>{
   assert.throws(()=>checkLift({...before,pointers:[{kind:"source",at:"DR:D"}]},after));
   assert.throws(()=>checkLift(before,{...after,board:turn(board,"F'")}));
   assert.throws(()=>checkLift(before,{...after,progress:"4/4"}));
+});
+
+test("reject face-on Daisy views even with both cones present",()=>{
+  const pointers=[{kind:"source",at:"DF:D"},{kind:"destination",at:"LF:L"}]
+    .map(p=>({...p,main:true,visible:true,inside:true}));
+  checkObliqueGuide({F:100,L:73,D:71},pointers);
+  for(const areas of [{F:100,L:10,D:16},{F:100,L:20,D:36},{F:100,L:73},{F:100,L:73,U:71}])
+    assert.throws(()=>checkObliqueGuide(areas,pointers));
+  for(const patch of [{main:false},{inside:false}])
+    assert.throws(()=>checkObliqueGuide({F:100,L:73,D:71},[pointers[0],{...pointers[1],...patch}]));
 });

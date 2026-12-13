@@ -90,6 +90,7 @@ export function checkFrame(frame) {
   }
   if (frame.guide) checkGuide(frame.guide);
   if(frame.mode==="daisy" && frame.pointers.length) {
+    checkObliqueGuide(frame.faceAreas,frame.pointers);
     const at=kind=>frame.pointers.find(p=>p.kind===kind).at.split(":")[1];
     assert.equal(at("destination"),moved(frame.guide.source,frame.guide.token)(at("source")));
   }
@@ -185,4 +186,19 @@ export function checkLift(before,after) {
   assert.equal(after.progress,petals(after.board).length+"/4");
   assert.equal(after.moves,0);
   assert.equal(after.canUndo,false);
+}
+
+// An orthographic cube projects all stickers on one face at equal area.
+// Compare the three center stickers so the rule is independent of zoom.
+export function checkObliqueGuide(areas,pointers) {
+  const sizes=Object.values(areas);
+  assert.equal(sizes.length,3,"three visible faces required");
+  const ratio=Math.min(...sizes)/Math.max(...sizes);
+  assert.ok(ratio>=.60,"foreshortened face: "+ratio);
+  for(const kind of ["source","destination"]) {
+    const p=pointers.find(p=>p.kind===kind);
+    assert.ok(p?.main && areas[p.at.split(":")[1]],kind+" must be on the main cube");
+    if(p.visible) assert.ok(p.inside,kind+" clipped");
+  }
+  return ratio;
 }

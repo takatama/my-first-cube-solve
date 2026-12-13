@@ -43,7 +43,7 @@ function reset(intro=false) {
   hint=task.mode==="guide" || task.actions ? guide(task,cube,0) : null;
   if(intro) {
     demo={cube,stop:demonstrate(task,camera,params.get("view")==="manual",{
-      draw,clear:sequence.stop,
+      draw,clear:sequence.stop,tempo:params.get("tempo"),
       show(board,angle,cue,finished=false) {
         camera=angle;
         feedback=cue ? "" : flowers(board).length>flowers(demo.cube).length ? "花びらが1枚増えたよ。" : "白い辺が中段に来たよ。";

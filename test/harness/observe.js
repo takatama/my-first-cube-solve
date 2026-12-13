@@ -76,8 +76,24 @@ function read() {
     return rect.right>flip.left && rect.bottom>flip.top;
   });
   const front=[...document.querySelectorAll("#cube [data-sticker]")].map(s=>s.dataset.sticker).sort();
+  // Sample the painted paths, not axis-aligned bounding boxes. An oblique
+  // sticker can have a large bounding box even when almost edge-on.
+  const faceAreas={};
+  if(mode==="daisy" && pointers.length) {
+    for(const path of document.querySelectorAll("#cube [data-sticker]")) {
+      const id=path.dataset.sticker;
+      if(id.length!==3) continue;
+      const length=path.getTotalLength();
+      const matrix=path.getScreenCTM();
+      const points=Array.from({length:48},(_,i)=>path.getPointAtLength(i*length/48).matrixTransform(matrix));
+      faceAreas[id[0]]=Math.abs(points.reduce((area,p,i)=>{
+        const q=points[(i+1)%points.length];
+        return area+p.x*q.y-p.y*q.x;
+      },0))/2;
+    }
+  }
   const canUndo=!document.querySelector("#undo").disabled;
-  return {front,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  return {front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

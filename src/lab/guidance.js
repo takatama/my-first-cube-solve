@@ -80,6 +80,8 @@ function arrowPath(points,progress) {
   return d;
 }
 
+export const defaultGuideTiming={source:550,arc:750};
+
 export function pointSequence(stage) {
   const overlay=stage.querySelector("#transfer");
   const paths=overlay.querySelectorAll("g path");
@@ -108,7 +110,7 @@ export function pointSequence(stage) {
     delete stage.dataset.phase;
     paint();
   }
-  function show({sourceSticker,destination}) {
+  function show({sourceSticker,destination,timing=defaultGuideTiming}) {
     const next=sourceSticker.join(":")+"→"+destination.join(":");
     if(key===next) return;
     stop();
@@ -116,7 +118,7 @@ export function pointSequence(stage) {
     const start=performance.now();
     function tick(now) {
       const elapsed=now-start;
-      const t=reduced.matches ? 1 : Math.min(1,Math.max(0,(elapsed-550)/750));
+      const t=reduced.matches ? 1 : Math.min(1,Math.max(0,(elapsed-timing.source)/timing.arc));
       progress=t*t*(3-2*t);
       const phase=t===0?"source":t<1?"arrow":"complete";
       if(stage.dataset.phase!==phase) stage.dataset.phase=phase;

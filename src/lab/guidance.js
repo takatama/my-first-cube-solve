@@ -1,5 +1,5 @@
 import {moveGeometry,stickerGeometry} from "../engine/cube.js";
-import {orbitView,cubeProjection,lessonConeHeight,rotatePoint} from "../trainer/diagram.js";
+import {cubeProjection,lessonConeHeight,rotatePoint} from "../trainer/diagram.js";
 import {edgeRoute} from "./lesson.js";
 
 const whiteSticker=(cube,id)=>{
@@ -43,18 +43,15 @@ export function pieceTrace({sourceSticker:[position,face],moves}) {
   return points;
 }
 
-function screenTrace(stage,trace,angle,endView) {
+function screenTrace(stage,trace,angle) {
   const bounds=stage.getBoundingClientRect();
   const views=[angle,angle.map(x=>-x)].map((view,i)=>{
     const svg=stage.querySelector(i?"#flip svg":"#cube svg");
     return {...cubeProjection(view),matrix:svg.getScreenCTM()};
   });
-  return trace.map(({center,normal},i)=>{
-    // For a continuous demo turn, project each cap where the moving camera
-    // will actually see it at that fraction of the turn.
-    const side=endView || normal.reduce((sum,n,i)=>sum+n*views[0].camera[i],0)>=.02 ? 0 : 1;
-    const {matrix}=views[side];
-    const {project}=endView ? cubeProjection(orbitView(angle,endView,i/(trace.length-1))) : views[side];
+  return trace.map(({center,normal})=>{
+    const side=normal.reduce((sum,n,i)=>sum+n*views[0].camera[i],0)>=.02 ? 0 : 1;
+    const {project,matrix}=views[side];
     const point=new DOMPoint(...project(center).split(",").map(Number)).matrixTransform(matrix);
     return {x:point.x-bounds.left,y:point.y-bounds.top,side};
   });
@@ -87,7 +84,7 @@ export function pointSequence(stage) {
   const overlay=stage.querySelector("#transfer");
   const paths=overlay.querySelectorAll("g path");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let frame, key, progress=0, trace, angle, endView, points;
+  let frame, key, progress=0, trace, angle, points;
 
   function paint() {
     const visible=progress>0 && points;
@@ -100,9 +97,8 @@ export function pointSequence(stage) {
     if(pointers) {
       trace=pieceTrace(pointers);
       angle=view;
-      endView=pointers.endView;
     }
-    points=screenTrace(stage,trace,angle,endView);
+    points=screenTrace(stage,trace,angle);
     paint();
   }
   function stop() {

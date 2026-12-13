@@ -73,10 +73,7 @@ export function checkFrame(frame) {
     assert.ok(source.visible && length>0);
     const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
     assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the source cone base");
-    if(frame.mode==="daisy" && frame.guide.token.endsWith("2") && !target.main) {
-      assert.ok(source.main && frame.arrow.inside);
-      assert.equal(target.at,frame.guide.destination+":U");
-    } else if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
+    if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
@@ -188,19 +185,4 @@ export function checkLift(before,after) {
   assert.equal(after.progress,petals(after.board).length+"/4");
   assert.equal(after.moves,0);
   assert.equal(after.canUndo,false);
-}
-
-export function checkDemoTurn(cue,after) {
-  const {token,source,destination}=cue.guide;
-  assert.match(token,/^[FRBL]2$/);
-  assert.equal(source,"D"+token[0]);
-  assert.equal(destination,"U"+token[0]);
-  assert.deepEqual(after.board,turn(turn(cue.board,token[0]),token[0]));
-  assert.equal(petals(after.board).length,petals(cue.board).length+1);
-  assert.ok(cue.front.includes(source+":D") && after.front.includes(destination+":U"));
-}
-
-export function checkTrackedCone(point,expected) {
-  assert.ok(point && point.white && point.inside,"keep the white sticker visible");
-  assert.ok(Math.hypot(...point.base.map((v,i)=>v-expected[i]))<10,"cone must follow the arrow");
 }

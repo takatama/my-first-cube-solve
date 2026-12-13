@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkDemoTurn,checkTrackedCone,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -62,17 +62,4 @@ test("reject a different edge, a reversed turn and false progress",()=>{
   assert.throws(()=>checkLift({...before,pointers:[{kind:"source",at:"DR:D"}]},after));
   assert.throws(()=>checkLift(before,{...after,board:turn(board,"F'")}));
   assert.throws(()=>checkLift(before,{...after,progress:"4/4"}));
-});
-
-test("one half turn must lift the original white sticker and follow the arc",()=>{
-  const board=new Cube().turn("x2").snapshot();
-  const cue={board,front:["DR:D"],guide:{source:"DR",destination:"UR",token:"R2"}};
-  const after={board:turn(board,"R2"),front:["UR:U"]};
-  checkDemoTurn(cue,after);
-  assert.throws(()=>checkDemoTurn({...cue,guide:{...cue.guide,token:"R"}},after));
-  assert.throws(()=>checkDemoTurn(cue,{...after,board:turn(board,"R")}));
-  const cone={white:true,inside:true,base:[40,20]};
-  checkTrackedCone(cone,[40,20]);
-  assert.throws(()=>checkTrackedCone({...cone,white:false},[40,20]));
-  assert.throws(()=>checkTrackedCone(cone,[70,20]));
 });

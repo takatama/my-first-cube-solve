@@ -179,7 +179,7 @@ export function checkLift(before,after) {
   assert.equal(source.length,2);
   const white=[...source].find(f=>before.board[f][source]==="W");
   assert.ok(white,"track a white edge");
-  assert.equal(before.pointers.find(p=>p.kind==="source").at,source+":"+white);
+  assert.equal(before.pointers.find(p=>p.kind==="source").at,source+":"+(token.endsWith("2")?token[0]:white));
   assert.deepEqual(after.board,turn(before.board,token));
   assert.equal(after.board[moved(source,token)(white)][destination],"W");
   assert.equal(after.progress,petals(after.board).length+"/4");
@@ -187,31 +187,14 @@ export function checkLift(before,after) {
   assert.equal(after.canUndo,false);
 }
 
-// Infer elevation from the projected center of a vertical face. Its horizontal
-// offset removes the azimuth component of the center's projected radius.
-export function trackedElevation(pointer) {
-  const [x,y]=pointer.geometry.face;
-  const depth=Math.sqrt((57*1.49)**2-(x-180)**2);
-  return Math.asin((y-149)/depth)*180/Math.PI;
-}
-
-export function checkTracking(rest,frame,sticker) {
-  assert.deepEqual(frame.board,rest.board);
-  assert.equal(frame.moves,rest.moves);
-  assert.equal(frame.progress,rest.progress);
-  assert.equal(frame.canUndo,false);
-  assert.equal(frame.arrow,null);
-  assert.equal(frame.pointers.length,1);
-  const [p]=frame.pointers;
-  assert.equal(p.at,sticker);
-  assert.ok(p.visible && p.main && p.inside && p.cone);
-  assert.equal(p.color,"rgb(124, 58, 237)");
-  const {tip,target}=p.geometry;
-  assert.ok(Math.hypot(tip[0]-target[0],tip[1]-target[1])<1);
-  assert.ok(frame.front.includes(sticker));
-  assert.ok(frame.stickers.some(([id,c])=>id===sticker && c==="W"));
-  for(const [id,c] of frame.stickers) {
-    const [pos,f]=id.split(":");
-    assert.equal(c,rest.board[f][pos]);
-  }
+// The two caps must be opposite each other around the projected face axis.
+// Translate the observed left edge by the cone height to predict the 90° point.
+export function checkHalfTrace(move,source,target,mid) {
+  assert.match(move,/^[FRBL]2$/);
+  const shift=source.base.map((n,i)=>n-source.screen[i]);
+  const axis=source.center.map((n,i)=>n+shift[i]);
+  const offsets=[source,target].map(p=>p.base.map((n,i)=>n-axis[i]));
+  checkArc(move,offsets);
+  const expected=source.left.map((n,i)=>n+shift[i]);
+  assert.ok(Math.hypot(...expected.map((n,i)=>n-mid[i]))<1,"wrong semicircle midpoint");
 }

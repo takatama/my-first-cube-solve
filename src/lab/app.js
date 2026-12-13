@@ -44,14 +44,9 @@ function reset(intro=false) {
   if(intro) {
     demo={cube,stop:demonstrate(task,camera,params.get("view")==="manual",{
       draw,clear:sequence.stop,
-      track(angle,sticker,first) {
-        const text=first ? "見やすい向きに変えるよ。白い辺を見ていてね。" : "同じ白い辺を追ってみよう。";
-        if($("#note").textContent!==text) $("#note").textContent=text;
-        draw(angle,null,0,sticker);
-      },
       show(board,angle,cue,finished=false) {
         camera=angle;
-        feedback=cue ? "" : flowers(board).length>flowers(demo.cube).length ? "花びらが1枚増えたよ。" : "白い辺が中段に来たよ。";
+        feedback=cue ? "" : "花びらが1枚増えたよ。";
         demo.cube=board;
         hint=cue;
         done=finished;
@@ -61,22 +56,23 @@ function reset(intro=false) {
   }
   sync();
 }
-function draw(angle=view(),token,fraction=0,tracked) {
+function draw(angle=view(),token,fraction=0) {
   const focus=task.part && done ? [task.part] : [];
   const pieceMarks=hint && !hint.pointers && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !token ? {...pointers,lessonPointers:true} : {}),
-    ...(tracked ? {sourceSticker:tracked,lessonPointers:true} : {})};
+    ...(demo && token && pointers ? {sourceSticker:pointers.sourceSticker,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token) sequence.refresh(pointers,angle);
 }
 function message() {
+  if(demo && hint?.pointers) return "白い辺を上へ ｜ "+describe(hint.token)+"（"+hint.token+"）";
   if(demo && !hint) {
     if(done) return "デイジーの完成！ 同じ配置から、今度は自分でやってみよう。";
-    if(demo.cube===task.cube) return "お手本 ｜ 白い辺を下から中段へ、そして上へ。";
+    if(demo.cube===task.cube) return "お手本 ｜ 下の白い辺を半回転で上へ。";
     return feedback;
   }
   if(done) {

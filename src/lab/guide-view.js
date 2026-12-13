@@ -20,7 +20,7 @@ export function turnPointers(cube,{source,token}) {
 
 // Test the entire arc in the tight SVG viewBox, leaving room for both caps.
 // Keep a usable view, otherwise minimize the angle from the current camera.
-export function guideView(pointers,current,{quarterOrbit=false}={}) {
+export function guideView(pointers,current) {
   const trace=pieceTrace(pointers);
   const face=faceNormals[pointers.moves[0][0]];
   const origin=cubeProjection(current).camera;
@@ -33,9 +33,7 @@ export function guideView(pointers,current,{quarterOrbit=false}={}) {
       return x>=52 && x<=308 && y>=28 && y<=270;
     });
   }
-  if(!quarterOrbit && fits(current)) return current;
-  // Equal horizontal components and a matching vertical radius give ±45°.
-  const direction=quarterOrbit ? [1,Math.SQRT2,1] : [1.75,1.7,2.4];
-  const views=Array.from({length:8},(_,k)=>direction.map((v,i)=>k&(1<<i)?-v:v));
+  if(fits(current)) return current;
+  const views=Array.from({length:8},(_,k)=>[1.75,1.7,2.4].map((v,i)=>k&(1<<i)?-v:v));
   return views.sort((a,b)=>dot(origin,b)-dot(origin,a)).find(fits) ?? null;
 }

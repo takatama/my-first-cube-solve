@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkTracking,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkHalfTrace,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -64,13 +64,10 @@ test("reject a different edge, a reversed turn and false progress",()=>{
   assert.throws(()=>checkLift(before,{...after,progress:"4/4"}));
 });
 
-test("camera motion keeps one visible cone on the same white sticker",()=>{
-  const board=new Cube().turn("x2").turn("F").snapshot();
-  const at="LF:L";
-  const p={at,geometry:{tip:[1,2],target:[1,2]},visible:true,main:true,inside:true,cone:true,color:"rgb(124, 58, 237)"};
-  const rest={board,moves:0,canUndo:false,progress:"0/4"};
-  const frame={...rest,arrow:null,pointers:[p],front:[at],stickers:[[at,"W"]]};
-  checkTracking(rest,frame,at);
-  for(const patch of [{pointers:[]},{pointers:[{...p,at:"DR:D"}]},{arrow:{}},{board:turn(board,"F")},{moves:1}])
-    assert.throws(()=>checkTracking(rest,{...frame,...patch},at));
+test("half-turn arrows reject a quarter, a chord and a reversed semicircle",()=>{
+  const start={screen:[50,90],base:[55,95],center:[50,50],left:[10,50]};
+  const end={base:[55,15]};
+  checkHalfTrace("F2",start,end,[15,55]);
+  for(const mid of [[55,55],[95,55]]) assert.throws(()=>checkHalfTrace("F2",start,end,mid));
+  assert.throws(()=>checkHalfTrace("F2",start,{base:[15,55]},[15,55]));
 });

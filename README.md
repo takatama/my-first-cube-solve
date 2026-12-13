@@ -26,6 +26,8 @@ npm run preview
 
 `/lab/` でハーネス駆動の教材を開きます。右上のメニューから自由操作、パーツ探し、移動ガイド、白い辺1個、デイジー、白十字の自力課題、工程別のお手本を選べます。ゲームの進捗は変わりません。詳しくは [実験室の仕様と検証](docs/lab.md) を参照してください。
 
+開発を再開する場合は [引き継ぎプロンプト](docs/next-session.md)、[開発状況と設計判断](docs/handoff.md)、[次のデイジー章の設計案](docs/daisy-chapter.md) を参照してください。`harness-first` のプレビューは [Cloudflare Workers](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=daisy) で確認できます。
+
 ### Cloudflare Pages
 
 **完成したビルドを直接アップロードする場合。** Cloudflareダッシュボードの **Workers & Pages → Create application → Get started → Drag and drop your files** で、`npm run build` が作った `dist` フォルダー、または `dist` の中身を圧縮したZIPをアップロードします。`index.html` がZIP直下にあることを確認し、**Deploy site** を選びます。公開後は `https://<プロジェクト名>.pages.dev/` が日本語教材へ移動します。すでにPagesでGit連携している場合は、次のGit連携手順を使います。 [Cloudflareの直接アップロード手順](https://developers.cloudflare.com/pages/get-started/direct-upload/#drag-and-drop)

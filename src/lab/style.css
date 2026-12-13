@@ -81,3 +81,7 @@ main:is([data-mode=edge],[data-mode=guide],[data-mode=daisy]) #flip { width:16% 
   #turns span { height:44px }
   #turns small { font-size:12px }
 }
+
+#demo { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+#practice { background:#105c50; color:white; border-color:#105c50 }
+main:has(#demo:not([hidden])) #cube { cursor:default; inset-inline:14% }

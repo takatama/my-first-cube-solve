@@ -4,7 +4,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser,until} from "./harness/browser.js";
 import {observe} from "./harness/observe.js";
-import {checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -24,6 +24,13 @@ if(process.argv[2] && !only) {
     await tap('[data-move="F"]');
     await until(async()=>!((await observe(evaluate)).busy),"real time turn");
     assert.deepEqual((await observe(evaluate)).board,turn(before.board,"F"));
+    if(!only || only==="daisy") {
+      await navigate("lab/?mode=daisy","main[data-mode]");
+      const initial=await observe(evaluate);
+      await until(()=>evaluate("Boolean(document.querySelector('#cube [data-pointer]'))"),"live demonstration");
+      await tap("#practice");
+      checkRestart(initial,await observe(evaluate));
+    }
   },{virtual:false});
   console.log("Lab browser and real time checks passed");
 }
@@ -171,8 +178,81 @@ async function run(driver) {
         assert.ok((await inspect()).done);
       }
       if(!only || only==="daisy") {
+        const initial=await open("daisy");
+        assert.equal(initial.progress,"0/4");
+        assert.ok(initial.boxes.some(b=>b.id==="practice"));
+        const boards=[];
+        for(const reduced of [false,true]) {
+          if(reduced) {
+            await cdp.send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+            await tap("#replay",2);
+            checkRestart(initial,await inspect());
+          }
+          await advance(1,1500);
+          for(let i=0;i<8;i++) {
+            await advance(1,480);
+            if(reduced) {
+              const immediate=await inspect();
+              assert.ok(immediate.arrow && immediate.pointers.every(p=>p.visible));
+            }
+            await advance(1,1350);
+            const cue=await inspect();
+            assert.equal(cue.pointers.length,2);
+            assert.ok(cue.pointers.every(p=>p.visible && p.inside && p.main));
+            assert.ok(cue.arrow.inside);
+            assert.deepEqual(cue.board,i?boards[i-1]:initial.board);
+            await advance(1,350);
+            const picture=()=>evaluate("document.querySelector('#cube').innerHTML");
+            const still=await picture();
+            await advance(1,250);
+            assert.equal((await picture())===still,reduced,"turn animation respects reduced motion");
+            await advance(1,250);
+            const result=await inspect();
+            checkLift(cue,result);
+            assert.equal(result.progress,Math.floor((i+1)/2)+"/4");
+            if(reduced) assert.deepEqual(result.board,boards[i]);
+            else boards.push(result.board);
+            await advance(1,500);
+          }
+          const end=await inspect();
+          assert.ok(end.done && end.front.filter(id=>id.endsWith(":U")).length===9);
+          await advance(10,1000);
+          assert.deepEqual(await inspect(),end);
+        }
+        await cdp.send("Emulation.setEmulatedMedia",{features:[]});
+        await tap("#practice",2);
+        checkRestart(initial,await inspect());
+        await move(driver,"F2");
+        assert.deepEqual((await inspect()).board,boards[1]);
+        await tap("#undo");
+        checkRestart(initial,await inspect());
+        for(const token of ["F2","R2","B2","L2"]) await move(driver,token);
+        assert.ok((await inspect()).done);
+        await open("daisy");
+        await advance(1,1500);
+        await advance(1,480);
+        await advance(1,1700);
+        await advance(1,250);
+        await tap("#replay",2);
+        checkRestart(initial,await inspect());
+        await advance(1,1500);
+        await advance(1,200);
+        await tap("#practice");
+        await advance(40,2000);
+        checkRestart(initial,await inspect());
+        await open("daisy");
+        await advance(1,1500);
+        await evaluate("document.querySelector('#mode').value='sandbox';document.querySelector('#mode').dispatchEvent(new Event('change'))");
+        const switched=await inspect();
+        assert.equal(switched.mode,"sandbox");
+        await advance(40,2000);
+        assert.deepEqual(await inspect(),switched);
         for(let seed=0;seed<4;seed++) {
           let before=await open("daisy",seed);
+          if(!seed) {
+            await tap("#practice");
+            before=await inspect();
+          }
           for(let step=0;!before.done && step<16;step++) {
             await tap("#hint");
             await advance(1,500);
@@ -194,15 +274,18 @@ async function run(driver) {
             await move(driver,token);
             before=await inspect();
             assert.deepEqual(before.board,turn(start.board,token));
+            if(!seed) assert.deepEqual(before.board,boards[step],"practice reproduces demonstration");
           }
           assert.ok(before.done);
         }
         await navigate("lab/?mode=daisy&view=manual","main[data-mode]");
+        await tap("#practice");
         await tap("#hint");
         const manual=await inspect();
         assert.match(manual.note,/実線から点線へ/);
         assert.equal(manual.pointers.length,0);
         await open("daisy");
+        await tap("#practice");
         await tap("#hint");
         await advance(1,200);
         await tap("#reset");
@@ -260,6 +343,7 @@ async function run(driver) {
         console.log("Visible text with help",mode,trace.length,"actions");
       }
       await open("daisy");
+      await tap("#practice");
       const attempts=await explore(textInterface(driver));
       assert.ok(attempts.length && (await inspect()).done);
       console.log("No hints, progress only",attempts.length,"attempts");

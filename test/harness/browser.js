@@ -56,6 +56,7 @@ export async function withBrowser(run, { virtual = true } = {}) {
   const savedPath = join(profile,"campaign.json");
   const server = await createServer({
     configFile:false, plugins:[scenarioSave(savedPath)],
+    optimizeDeps:{entries:["index.html","ja/index.html","en/index.html","lab/index.html"]},
     server:{host:"127.0.0.1",hmr:false}, logLevel:"warn",
   });
   await server.listen();
@@ -72,8 +73,12 @@ export async function withBrowser(run, { virtual = true } = {}) {
       try { return (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; }
       catch { return null; }
     }, "Chromium DevTools port");
-    const tabs = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
-    cdp = await connect(tabs.find(tab => tab.type === "page").webSocketDebuggerUrl);
+    // DevToolsActivePort can appear before Chromium publishes its first page.
+    const pageUrl = await until(async () => {
+      const tabs = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
+      return tabs.find(tab => tab.type === "page")?.webSocketDebuggerUrl;
+    }, "Chromium page target");
+    cdp = await connect(pageUrl);
     await cdp.send("Runtime.enable");
     await cdp.send("Page.enable");
     await cdp.send("Log.enable");

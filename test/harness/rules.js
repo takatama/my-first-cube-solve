@@ -163,3 +163,26 @@ export function checkQuarterTrace(move,source,target,tip) {
   const expected=axis.map((x,i)=>x+(a[i]+b[i])*Math.SQRT1_2);
   assert.ok(Math.hypot(...expected.map((x,i)=>x-tip[i]))<1,"arrow misses the 45° position");
 }
+
+export function checkRestart(initial,current) {
+  assert.deepEqual(current.board,initial.board,"initial sticker positions");
+  assert.deepEqual(current.front,initial.front,"initial view");
+  assert.equal(current.moves,0);
+  assert.equal(current.canUndo,false);
+  assert.equal(current.done,false);
+  assert.equal(current.guide,null);
+}
+
+export function checkLift(before,after) {
+  const {source,destination,token}=before.guide;
+  checkGuide(before.guide);
+  assert.equal(source.length,2);
+  const white=[...source].find(f=>before.board[f][source]==="W");
+  assert.ok(white,"track a white edge");
+  assert.equal(before.pointers.find(p=>p.kind==="source").at,source+":"+white);
+  assert.deepEqual(after.board,turn(before.board,token));
+  assert.equal(after.board[moved(source,token)(white)][destination],"W");
+  assert.equal(after.progress,petals(after.board).length+"/4");
+  assert.equal(after.moves,0);
+  assert.equal(after.canUndo,false);
+}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -46,4 +46,20 @@ test("a straight chord or reversed turn cannot pass the white edge guide",()=>{
   assert.throws(()=>checkQuarterTrace("F",from,to,[135.36,64.64]),/45°/);
   assert.throws(()=>checkQuarterTrace("F",from,to,[137.5,62.5]),/45°/);
   assert.throws(()=>checkQuarterTrace("F'",from,to,[153.03,46.97]),/winding/);
+});
+
+test("reject leaked playback state and reversed views",()=>{
+  const frame={board:new Cube().turn("x2").snapshot(),front:["U:U","F:F","R:R"],moves:0,canUndo:false,done:false,guide:null};
+  checkRestart(frame,frame);
+  for(const patch of [{board:turn(frame.board,"F")},{front:["D:D","B:B","L:L"]},{moves:1},{canUndo:true},{done:true}])
+    assert.throws(()=>checkRestart(frame,{...frame,...patch}));
+});
+test("reject a different edge, a reversed turn and false progress",()=>{
+  const board=new Cube().turn("x2").snapshot();
+  const before={board,guide:{source:"DF",destination:"LF",token:"F"},pointers:[{kind:"source",at:"DF:D"}]};
+  const after={board:turn(board,"F"),progress:"0/4",moves:0,canUndo:false};
+  checkLift(before,after);
+  assert.throws(()=>checkLift({...before,pointers:[{kind:"source",at:"DR:D"}]},after));
+  assert.throws(()=>checkLift(before,{...after,board:turn(board,"F'")}));
+  assert.throws(()=>checkLift(before,{...after,progress:"4/4"}));
 });

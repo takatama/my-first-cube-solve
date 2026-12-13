@@ -1,4 +1,5 @@
 import "./style.css";
+import {demonstrate} from "./daisy-demo.js";
 import {guideView,turnPointers} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
@@ -11,7 +12,7 @@ for(const [key,label] of Object.entries(modes)) mode.add(new Option(label,key));
 mode.value=Object.hasOwn(modes,params.get("mode"))?params.get("mode"):"sandbox";
 let seed=Number(params.get("seed"))>>>0;
 let task, cube, history, face, hint, feedback, done, back, busy, drag;
-let camera, pointers, orbit;
+let camera, pointers, orbit, demo;
 const sequence=pointSequence($("#stage"));
 const view=()=>back?camera.map(v=>-v):camera;
 const locked=()=>busy || Boolean(drag);
@@ -25,9 +26,14 @@ $("#turns").innerHTML=["反時計回り","半回転","時計回り"].map(text=>
   '<button><span aria-hidden="true"></span><strong></strong><small>'+text+'</small></button>').join("");
 
 function start() {
+  task=lesson(mode.value,seed);
+  reset(task.mode==="daisy" && seed===0);
+}
+function reset(intro=false) {
+  demo?.stop();
+  demo=null;
   cancelAnimationFrame(orbit);
   sequence.stop();
-  task=lesson(mode.value,seed);
   cube=task.cube;
   history=[];
   face=null;
@@ -35,6 +41,19 @@ function start() {
   back=busy=done=false;
   feedback="";
   hint=task.mode==="guide" || task.actions ? guide(task,cube,0) : null;
+  if(intro) {
+    demo={cube,stop:demonstrate(task,camera,params.get("view")==="manual",{
+      draw,clear:sequence.stop,
+      show(board,angle,cue,finished=false) {
+        camera=angle;
+        feedback=cue ? "" : flowers(board).length>flowers(demo.cube).length ? "花びらが1枚増えたよ。" : "白い辺が中段に来たよ。";
+        demo.cube=board;
+        hint=cue;
+        done=finished;
+        sync();
+      }
+    })};
+  }
   sync();
 }
 function draw(angle=view(),token,fraction=0) {
@@ -43,12 +62,17 @@ function draw(angle=view(),token,fraction=0) {
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !token ? {...pointers,lessonPointers:true} : {})};
-  stage.innerHTML=cubeSvg(cube,{...options,view:angle});
-  $("#flip span").innerHTML=cubeSvg(cube,{...options,view:angle.map(v=>-v)});
-  $("#flip small").textContent=back?"表を見る":"裏を見る";
+  stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
+  $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
+  $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token) sequence.refresh(pointers,angle);
 }
 function message() {
+  if(demo && !hint) {
+    if(done) return "デイジーの完成！ 同じ配置から、今度は自分でやってみよう。";
+    if(demo.cube===task.cube) return "お手本 ｜ 白い辺を下から中段へ、そして上へ。";
+    return feedback;
+  }
   if(done) {
     const success={
       parts:parts[task.part?.length]+"を発見", edge:"白が上を向いたよ。", guide:"白が上を向いたよ。",
@@ -76,12 +100,17 @@ function message() {
 function sync() {
   cancelAnimationFrame(orbit);
   orbit=null;
+  const board=demo?.cube ?? cube;
+  $("#demo").hidden=!demo;
+  $("#actions").hidden=Boolean(demo);
+  $("#flip").disabled=Boolean(demo);
   const n=history.length;
   const {actions,part,id}=task;
-  Object.assign(root.dataset,{mode:mode.value,done,busy,board:JSON.stringify(cube.snapshot()),moves:n});
+  Object.assign(root.dataset,{mode:mode.value,done,busy,board:JSON.stringify(board.snapshot()),moves:n});
   const cross=task.mode==="cross";
   const guarded=cross && recoverCross(cube,history.at(-1)?.cube);
-  const goal=part ? parts[part.length]+"をタップしよう" :
+  const goal=demo ? "黄色のまわりに、白い花びらを4枚集めよう" :
+    part ? parts[part.length]+"をタップしよう" :
     id ? label(id)+"の辺の白を、黄色の隣で上向きに" :
     actions ? modes[mode.value].replace("のお手本","")+"のお手本" :
     cross ? "横の色も合わせて、下に白十字を作ろう" :
@@ -90,12 +119,12 @@ function sync() {
   let progress=n+"手";
   if(actions) progress=n+"/"+actions.length;
   if(cross) progress=crossEdges(cube).length+"/4";
-  if(task.mode==="daisy") progress=flowers(cube).length+"/4";
+  if(task.mode==="daisy") progress=flowers(board).length+"/4";
   if(part) progress=done?"1/1":"0/1";
   $("#progress").textContent=progress;
   pointers=task.id && !done ? edgePointers(task,cube,hint) : hint?.pointers ?? null;
   $("#note").textContent=message();
-  $("#faces").hidden=$("#turns").hidden=Boolean(actions || part);
+  $("#faces").hidden=$("#turns").hidden=Boolean(demo || actions || part);
   $("#walk").hidden=!actions;
   $("#walk p").textContent=actions?.[n]?.reason ?? "";
   $("#step").textContent=hint ? describe(hint.token)+"  "+hint.token : "完了";
@@ -122,7 +151,7 @@ function sync() {
   $("#hint").disabled=Boolean(actions || done || task.mode==="sandbox");
   $("#next").textContent=advanceMode()?"次の練習":"別の問題";
   $("#undo").classList.toggle("suggest",cross && recoverCross(cube,history.at(-1)?.cube));
-  $("#grips").hidden=Boolean(actions || part);
+  $("#grips").hidden=Boolean(demo || actions || part);
   for(const b of $("#grips").children) b.disabled=done || guarded;
   draw();
   if(!pointers) sequence.stop();
@@ -220,6 +249,11 @@ function showDaisyHint() {
 function activate(event) {
   const b=event.target.closest("button");
   if(!b || b.disabled || locked()) return;
+  if(demo) {
+    if(b.id==="practice") reset();
+    if(b.id==="replay") reset(true);
+    return;
+  }
   if(b.dataset.face) {
     face=b.dataset.face;
     const [axis,sign]=({R:[0,1],L:[0,-1],U:[1,1],D:[1,-1],F:[2,1],B:[2,-1]})[face];
@@ -228,7 +262,7 @@ function activate(event) {
   }
   if(b.dataset.move) return play(b.dataset.move);
   if(b.id==="step") return play(hint.token);
-  if(b.id==="reset") return start();
+  if(b.id==="reset") return task.mode==="daisy" ? reset() : start();
   if(b.id==="next") return advanceMode()?change(nextMode(),0):change(task.mode,seed+1);
   if(b.id==="flip") back=!back;
   if(b.id==="undo" && history.length) {
@@ -249,7 +283,7 @@ function activate(event) {
   sync();
 }
 stage.onpointerdown=e=>{
-  if(locked() || !e.isPrimary) return;
+  if(demo || locked() || !e.isPrimary) return;
   if(orbit) sync();
   drag={x:e.clientX,y:e.clientY,pointer:e.pointerId,position:e.target.dataset.sticker?.split(":")[0]};
   stage.setPointerCapture(e.pointerId);

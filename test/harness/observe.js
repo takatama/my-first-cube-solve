@@ -27,15 +27,20 @@ function read() {
     return {screen,radius,base,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
       face:center(f+":"+f)};
   }
+  function inside(node) {
+    const box=node.getBoundingClientRect(),svg=node.ownerSVGElement.getBoundingClientRect();
+    return box.left>=svg.left && box.right<=svg.right && box.top>=svg.top && box.bottom<=svg.bottom;
+  }
   const pointers=[...document.querySelectorAll("#stage [data-pointer]")].map(node=>({
     geometry:node.querySelector("[data-watch-cone]") ? pointerGeometry(node) : null,
     color:getComputedStyle(node.querySelector("[data-watch-cone] path") ?? node).fill,
-    kind:node.dataset.pointer,at:node.dataset.at,cone:Boolean(node.querySelector("[data-watch-cone]")),
+    inside:inside(node),kind:node.dataset.pointer,at:node.dataset.at,cone:Boolean(node.querySelector("[data-watch-cone]")),
     visible:getComputedStyle(node).display!=="none",main:Boolean(node.closest("#cube"))
   }));
   const line=document.querySelector("#transfer g path[marker-end]");
   const xy=({x,y})=>[x,y];
   const arrow=line.getClientRects().length ? {
+    inside:inside(line),
     length:line.getTotalLength(), path:line.getAttribute("d"),
     color:getComputedStyle(line).stroke,
     headColor:getComputedStyle(document.querySelector("#arrowhead path")).fill,

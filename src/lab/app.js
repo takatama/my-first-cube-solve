@@ -1,4 +1,5 @@
 import "./style.css";
+import {guideView,turnPointers} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
 import {lesson, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
@@ -10,7 +11,7 @@ for(const [key,label] of Object.entries(modes)) mode.add(new Option(label,key));
 mode.value=Object.hasOwn(modes,params.get("mode"))?params.get("mode"):"sandbox";
 let seed=Number(params.get("seed"))>>>0;
 let task, cube, history, face, hint, feedback, done, back, busy, drag;
-let camera, pointers;
+let camera, pointers, orbit;
 const sequence=pointSequence($("#stage"));
 const view=()=>back?camera.map(v=>-v):camera;
 const locked=()=>busy || Boolean(drag);
@@ -24,6 +25,7 @@ $("#turns").innerHTML=["反時計回り","半回転","時計回り"].map(text=>
   '<button><span aria-hidden="true"></span><strong></strong><small>'+text+'</small></button>').join("");
 
 function start() {
+  cancelAnimationFrame(orbit);
   sequence.stop();
   task=lesson(mode.value,seed);
   cube=task.cube;
@@ -37,7 +39,7 @@ function start() {
 }
 function draw(angle=view(),token,fraction=0) {
   const focus=task.part && done ? [task.part] : [];
-  const pieceMarks=hint && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
+  const pieceMarks=hint && !hint.pointers && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !token ? {...pointers,lessonPointers:true} : {})};
@@ -55,6 +57,10 @@ function message() {
     return "できました！ "+(success[task.mode] ?? "工程が完成しました");
   }
   if(feedback) return feedback;
+  if(hint && hint.pointers) {
+    const intent=hint.token[0]==="U" ? "上に空きを作ろう" : hint.destination.includes("U") ? "白を上に向けよう" : "白い辺を中段へ";
+    return intent+" ｜ "+describe(hint.token)+"（"+hint.token+"）";
+  }
   if(hint) return (task.id?"白い辺を移そう ｜ ":"実線から点線へ ｜ ")+describe(hint.token)+"（"+hint.token+"）";
   if(task.part) return "色の数は、ひとつのパーツについている色の数だよ。";
   if(task.id) return face ? sides[face]+"面を選択中。回し方を選ぼう。" : "白い辺を動かす面を選ぼう。";
@@ -68,6 +74,8 @@ function message() {
 }
 
 function sync() {
+  cancelAnimationFrame(orbit);
+  orbit=null;
   const n=history.length;
   const {actions,part,id}=task;
   Object.assign(root.dataset,{mode:mode.value,done,busy,board:JSON.stringify(cube.snapshot()),moves:n});
@@ -85,7 +93,7 @@ function sync() {
   if(task.mode==="daisy") progress=flowers(cube).length+"/4";
   if(part) progress=done?"1/1":"0/1";
   $("#progress").textContent=progress;
-  pointers=task.id && !done ? edgePointers(task,cube,hint) : null;
+  pointers=task.id && !done ? edgePointers(task,cube,hint) : hint?.pointers ?? null;
   $("#note").textContent=message();
   $("#faces").hidden=$("#turns").hidden=Boolean(actions || part);
   $("#walk").hidden=!actions;
@@ -141,7 +149,8 @@ function play(token) {
   if(locked() || done) return;
   if(task.mode==="cross" && recoverCross(cube,history.at(-1)?.cube)) return;
   sequence.stop();
-  const previous={cube,face,back,hint,feedback};
+  cancelAnimationFrame(orbit);
+  const previous={cube,face,back,hint,feedback,camera};
   if(hint?.token!==token) hint=null;
   animate(token.endsWith("2")?520:360,t=>draw(view(),token,t),()=>{
     const before=cube;
@@ -185,6 +194,29 @@ root.addEventListener("pointerup",event=>{
 root.addEventListener("click",event=>{
   if(event.pointerType!=="touch" && !event.sourceCapabilities?.firesTouchEvents) activate(event);
 });
+// A hint can move the camera, never the puzzle. A tap can interrupt the
+// transition immediately, and the pointer sequence starts only after arrival.
+function showDaisyHint() {
+  const from=view();
+  const route=turnPointers(cube,hint);
+  const to=route && guideView(route,from);
+  if(!to) return sync();
+  hint.pointers=route;
+  camera=to;
+  back=false;
+  if(to===from || matchMedia("(prefers-reduced-motion: reduce)").matches) return sync();
+  sequence.stop();
+  pointers=null;
+  $("#note").textContent="見やすい角度に移動中";
+  const start=performance.now();
+  function tick(now) {
+    const t=Math.max(0,(now-start)/480);
+    if(t>=1) return sync();
+    draw(orbitView(from,to,t*t*(3-2*t)));
+    orbit=requestAnimationFrame(tick);
+  }
+  orbit=requestAnimationFrame(tick);
+}
 function activate(event) {
   const b=event.target.closest("button");
   if(!b || b.disabled || locked()) return;
@@ -201,19 +233,24 @@ function activate(event) {
   if(b.id==="flip") back=!back;
   if(b.id==="undo" && history.length) {
     sequence.stop();
-    ({cube,face,back,hint,feedback}=history.pop());
+    ({cube,face,back,hint,feedback,camera}=history.pop());
     done=false;
   }
   if(b.id==="hint") {
+    cancelAnimationFrame(orbit);
     feedback="";
     if(task.mode==="cross" && recoverCross(cube,history.at(-1)?.cube)) feedback="「戻す」で直前の盤面に戻ろう。";
     else if(task.part) { back=false; feedback="正面の"+[null,"真ん中","上の中央","右上"] [task.part.length]+"を見てみよう。"; }
-    else hint=guide(task,cube,history.length);
+    else {
+      hint=guide(task,cube,history.length);
+      if(task.mode==="daisy" && hint && params.get("view")!=="manual") return showDaisyHint();
+    }
   }
   sync();
 }
 stage.onpointerdown=e=>{
   if(locked() || !e.isPrimary) return;
+  if(orbit) sync();
   drag={x:e.clientX,y:e.clientY,pointer:e.pointerId,position:e.target.dataset.sticker?.split(":")[0]};
   stage.setPointerCapture(e.pointerId);
 };

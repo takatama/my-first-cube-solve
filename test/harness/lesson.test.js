@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {edgeTrace} from "../../src/lab/guidance.js";
+import {turnPointers,guideView} from "../../src/lab/guide-view.js";
+import {pieceTrace} from "../../src/lab/guidance.js";
 import {lesson, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
-import {checkGuide, petals, turn} from "./rules.js";
+import {checkGuide, petals, turn, moved} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
 
 test("single target only, including alternative routes and regrips",()=>{
@@ -31,6 +32,15 @@ test("15 partial daisies and unseen scrambles, no stale destination",()=>{
     for(let i=0;i<32 && !complete(task,cube);i++) {
       const g=guide(task,cube,i);
       checkGuide(g);
+      const route=turnPointers(cube,g);
+      const [source,f]=route.sourceSticker;
+      assert.deepEqual(route.destination,[g.destination,moved(source,g.token)(f)]);
+      const camera=guideView(route,[1.55,1.45,2.55]);
+      if(g.token.endsWith("2")) assert.equal(camera,null,"opposite normals need a fallback");
+      else {
+        assert.ok(camera);
+        assert.equal(guideView(route,camera),camera,"keep a usable view");
+      }
       const previous=flowers(cube);
       const after=turn(cube.snapshot(),g.token);
       cube=cube.turn(g.token);
@@ -93,7 +103,7 @@ test("a cross edge cannot silently become a petal again",()=>{
 });
 
 test("the cone base follows a half turn then changes axis without jumping",()=>{
-  const path=edgeTrace({sourceSticker:["UF","U"],moves:["F2","D"]});
+  const path=pieceTrace({sourceSticker:["UF","U"],moves:["F2","D"]});
   const quarter=(path.length-1)/3;
   // The entire F2 arc must clear the corners of a 3×3 face.
   for(const {center:[x,y,z]} of path.slice(0,2*quarter+1)) {

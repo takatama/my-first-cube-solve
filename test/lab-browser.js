@@ -171,9 +171,46 @@ async function run(driver) {
         assert.ok((await inspect()).done);
       }
       if(!only || only==="daisy") {
+        for(let seed=0;seed<4;seed++) {
+          let before=await open("daisy",seed);
+          for(let step=0;!before.done && step<16;step++) {
+            await tap("#hint");
+            await advance(1,500);
+            const start=await inspect();
+            assert.deepEqual(start.board,before.board);
+            assert.equal(start.moves,before.moves);
+            assert.equal(start.pointers.length,2);
+            assert.ok(start.pointers.every(p=>p.main));
+            await advance(1,925);
+            const mid=await inspect();
+            await advance(1,375);
+            const end=await inspect();
+            assert.ok(end.pointers.every(p=>p.visible && p.main && p.inside));
+            assert.ok(end.arrow.inside);
+            assert.equal(end.arrow.path.split("M").length,2,"one continuous path");
+            const geometry=kind=>end.pointers.find(p=>p.kind===kind).geometry;
+            const token=end.guide.token;
+            checkQuarterTrace(token,geometry("source"),geometry("destination"),mid.arrow.end);
+            await move(driver,token);
+            before=await inspect();
+            assert.deepEqual(before.board,turn(start.board,token));
+          }
+          assert.ok(before.done);
+        }
+        await navigate("lab/?mode=daisy&view=manual","main[data-mode]");
+        await tap("#hint");
+        const manual=await inspect();
+        assert.match(manual.note,/実線から点線へ/);
+        assert.equal(manual.pointers.length,0);
         await open("daisy");
+        await tap("#hint");
+        await advance(1,200);
+        await tap("#reset");
+        await advance(1,2000);
+        assert.equal((await inspect()).guide,null,"interrupted camera must not restore a hint");
         await move(driver,"F2");
         await tap("#hint");
+        await advance(1,500);
         const partial=await inspect();
         assert.notEqual(partial.guide.destination,"UF");
         await move(driver,"F2");

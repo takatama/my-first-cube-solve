@@ -89,6 +89,10 @@ export function checkFrame(frame) {
     assert.equal(color,frame.board[face][position],id);
   }
   if (frame.guide) checkGuide(frame.guide);
+  if(frame.mode==="daisy" && frame.pointers.length) {
+    const at=kind=>frame.pointers.find(p=>p.kind===kind).at.split(":")[1];
+    assert.equal(at("destination"),moved(frame.guide.source,frame.guide.token)(at("source")));
+  }
   if (!frame.done && ["guide","white-cross","three-slots","yellow-cross","yellow-alignment","three-more-corners","final-corners"].includes(frame.mode))
     assert.ok(frame.guide,"guided exercise has no guide");
   if(frame.done) assert.equal(frame.guide,null,"stale guide after completion");
@@ -124,7 +128,7 @@ export function checkSelection({selected,layer,previews,board,mode,done,pointers
       }
     }
   }
-  if((mode==="edge" || mode==="guide") && !done) {
+  if(((mode==="edge" || mode==="guide") && !done) || (mode==="daisy" && pointers.length)) {
     assert.deepEqual(pointers.map(p=>p.kind).sort(),["destination","source"]);
     assert.ok(pointers.every(p=>p.cone));
     for(const pointer of pointers) {
@@ -136,7 +140,8 @@ export function checkSelection({selected,layer,previews,board,mode,done,pointers
       assert.ok((x*outward[0]+y*outward[1])/Math.hypot(x,y)>.999,"cone off normal");
     }
     const [p,f]=pointers.find(p=>p.kind==="source").at.split(":");
-    assert.equal(board[f][p],"W");
+    if(mode==="daisy") assert.ok([...p].some(side=>board[side][p]==="W"));
+    else assert.equal(board[f][p],"W");
     assert.ok(pointers.some(p=>p.visible));
   } else assert.equal(pointers.length,0);
 }

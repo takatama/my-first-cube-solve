@@ -83,3 +83,17 @@ function read() {
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};
 }
 export const observe=evaluate=>evaluate("("+read.toString()+")()");
+
+// During a turn the sticker IDs still name the pre-turn positions.
+export const movingCone=evaluate=>evaluate(`(() => {
+  const cone=document.querySelector("#cube [data-pointer=source]");
+  if(!cone) return null;
+  const svg=cone.ownerSVGElement;
+  const sticker=svg.querySelector('[data-sticker="'+cone.dataset.at+'"]');
+  const cap=cone.querySelector("[data-watch-cone] path:last-child").getBoundingClientRect();
+  const stage=document.querySelector("#stage").getBoundingClientRect();
+  const bounds=svg.getBoundingClientRect();
+  return {white:sticker.dataset.color==="W",
+    inside:cap.left>=bounds.left && cap.right<=bounds.right && cap.top>=bounds.top && cap.bottom<=bounds.bottom,
+    base:[cap.x+cap.width/2-stage.x,cap.y+cap.height/2-stage.y]};
+})()`);

@@ -61,7 +61,8 @@ function draw(angle=view(),token,fraction=0) {
   const pieceMarks=hint && !hint.pointers && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
-    ...(pointers && !token ? {...pointers,lessonPointers:true} : {})};
+    ...(pointers && !token ? {...pointers,lessonPointers:true} : {}),
+    ...(token && pointers?.endView ? {sourceSticker:pointers.sourceSticker,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";

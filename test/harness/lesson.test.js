@@ -116,3 +116,23 @@ test("the cone base follows a half turn then changes axis without jumping",()=>{
     assert.ok(center.every((x,j)=>Math.abs(x-expected[j])<1e-6));
   });
 });
+
+test("Daisy R2 continues R on the same circle through FR to UR",()=>{
+  const cube=lesson("daisy",0).cube.turn("F2");
+  const pointers=turnPointers(cube,{source:"DR",token:"R2"});
+  assert.deepEqual(pointers.sourceSticker,["DR","D"]);
+  assert.deepEqual(pointers.destination,["UR","U"]);
+  const half=pieceTrace(pointers);
+  const twice=pieceTrace({...pointers,moves:["R","R"]});
+  assert.equal(half.length,twice.length);
+  assert.ok(half.length>=3);
+  half.forEach(({center,normal},i)=>{
+    const angle=Math.PI*i/(half.length-1);
+    const expected=[0,-Math.cos(angle),Math.sin(angle)];
+    for(let j=0;j<3;j++) {
+      assert.ok(Math.abs(normal[j]-expected[j])<1e-6);
+      assert.ok(Math.abs(center[j]-(j===0?1:2.23*expected[j]))<1e-6);
+      assert.ok(Math.abs(center[j]-twice[i].center[j])<1e-6);
+    }
+  });
+});

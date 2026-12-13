@@ -4,12 +4,13 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
+import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
 import {checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
-const groups=["sandbox","parts","guide","edge","daisy","tempo","cross","examples","players"];
+const groups=["sandbox","parts","guide","edge","daisy","tempo","r2","cross","examples","players"];
 if(process.argv[2]==="--only") assert.ok(groups.includes(only),"Choose "+groups.join(", "));
 if(process.argv[2] && !only) {
   const frames=JSON.parse(await readFile(process.argv[2],"utf8"));
@@ -336,6 +337,11 @@ async function run(driver) {
         }
       }
       if(frames.length) console.log(width,height,"passed",frames.length,"frames");
+    }
+    if(!only || only==="r2") {
+      await open("sandbox");
+      await checkR2(evaluate);
+      console.log("R2 stills passed");
     }
     if(!only || only==="players") {
       for(const mode of ["edge","daisy"]) {

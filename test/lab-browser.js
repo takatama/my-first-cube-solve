@@ -4,7 +4,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser,until} from "./harness/browser.js";
 import {observe} from "./harness/observe.js";
-import {checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkTracking,trackedElevation,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -189,8 +189,24 @@ async function run(driver) {
             checkRestart(initial,await inspect());
           }
           await advance(1,1500);
+          let rest,landingPointer;
           for(let i=0;i<8;i++) {
-            await advance(1,480);
+            if(i%2 && !reduced) {
+              let angle=trackedElevation(landingPointer);
+              assert.ok(Math.abs(angle+45)<.1,"start 45 degrees below");
+              for(let sample=1;sample<=3;sample++) {
+                await advance(1,200);
+                // At the horizon the top and bottom stickers are edge-on.
+                const moving=await observe(evaluate);
+                checkTracking(rest,moving,landingPointer.at);
+                const tilt=trackedElevation(moving.pointers[0]);
+                assert.ok(tilt>angle && tilt<45);
+                if(sample===2) assert.ok(Math.abs(tilt)<.1);
+                angle=tilt;
+                assert.equal(moving.note.includes("見やすい向き"),i===1);
+              }
+              await advance(1,200);
+            } else await advance(1,i%2?800:480);
             if(reduced) {
               const immediate=await inspect();
               assert.ok(immediate.arrow && immediate.pointers.every(p=>p.visible));
@@ -198,6 +214,13 @@ async function run(driver) {
             await advance(1,1350);
             const cue=await inspect();
             assert.equal(cue.pointers.length,2);
+            assert.match(cue.guide.token,/^[FRBL]$/);
+            if(i%2) {
+              const source=cue.pointers.find(p=>p.kind==="source");
+              assert.equal(source.at,landingPointer.at);
+              assert.ok(Math.abs(trackedElevation(source)-trackedElevation(landingPointer)-90)<.1);
+            }
+            landingPointer=cue.pointers.find(p=>p.kind==="destination");
             assert.ok(cue.pointers.every(p=>p.visible && p.inside && p.main));
             assert.ok(cue.arrow.inside);
             assert.deepEqual(cue.board,i?boards[i-1]:initial.board);
@@ -208,6 +231,7 @@ async function run(driver) {
             assert.equal((await picture())===still,reduced,"turn animation respects reduced motion");
             await advance(1,250);
             const result=await inspect();
+            rest=result;
             checkLift(cue,result);
             assert.equal(result.progress,Math.floor((i+1)/2)+"/4");
             if(reduced) assert.deepEqual(result.board,boards[i]);
@@ -237,6 +261,12 @@ async function run(driver) {
         checkRestart(initial,await inspect());
         await advance(1,1500);
         await advance(1,200);
+        await tap("#practice");
+        await advance(40,2000);
+        checkRestart(initial,await inspect());
+        await open("daisy");
+        for(const ms of [1500,480,1700,500,500,400]) await advance(1,ms);
+        assert.equal((await observe(evaluate)).pointers.length,1);
         await tap("#practice");
         await advance(40,2000);
         checkRestart(initial,await inspect());

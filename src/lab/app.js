@@ -44,6 +44,11 @@ function reset(intro=false) {
   if(intro) {
     demo={cube,stop:demonstrate(task,camera,params.get("view")==="manual",{
       draw,clear:sequence.stop,
+      track(angle,sticker,first) {
+        const text=first ? "見やすい向きに変えるよ。白い辺を見ていてね。" : "同じ白い辺を追ってみよう。";
+        if($("#note").textContent!==text) $("#note").textContent=text;
+        draw(angle,null,0,sticker);
+      },
       show(board,angle,cue,finished=false) {
         camera=angle;
         feedback=cue ? "" : flowers(board).length>flowers(demo.cube).length ? "花びらが1枚増えたよ。" : "白い辺が中段に来たよ。";
@@ -56,12 +61,13 @@ function reset(intro=false) {
   }
   sync();
 }
-function draw(angle=view(),token,fraction=0) {
+function draw(angle=view(),token,fraction=0,tracked) {
   const focus=task.part && done ? [task.part] : [];
   const pieceMarks=hint && !hint.pointers && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
-    ...(pointers && !token ? {...pointers,lessonPointers:true} : {})};
+    ...(pointers && !token ? {...pointers,lessonPointers:true} : {}),
+    ...(tracked ? {sourceSticker:tracked,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";

@@ -13,7 +13,7 @@ const quick={source:250,arc:450,hold:200,pause:200};
 function timingFor(tempo,count) {
   if(count===0) return normal;
   if(tempo==="a") return count===1 ? medium : quick;
-  return tempo==="b" ? quick : normal;
+  return tempo==="normal" ? normal : quick;
 }
 
 // Playback owns one pending frame. The lesson's immutable starting cube is
@@ -48,8 +48,16 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
         phase(500,()=>{
           cube=cube.turn(hint.token);
           const done=complete(task,cube);
-          show(cube,done ? initialView : camera,null,done);
-          if(!done) phase(timingFor(tempo,flowers(cube).length).pause,next);
+          if(!done) {
+            show(cube,camera,null);
+            return phase(timingFor(tempo,flowers(cube).length).pause,next);
+          }
+          // Keep the same two side faces in sight while revealing the top.
+          const result=manual ? camera : [camera[0],-camera[1],camera[2]];
+          const finish=()=>show(cube,result,null,true);
+          if(manual || reduced.matches) return finish();
+          show(cube,camera,null,true);
+          phase(480,finish,t=>draw(orbitView(camera,result,t)));
         },t=>draw(camera,hint.token,t));
       });
     },t=>{ if(target) draw(orbitView(camera,target,t)); });

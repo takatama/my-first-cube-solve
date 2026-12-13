@@ -194,6 +194,8 @@ async function run(driver) {
           await advance(1,1500);
           for(let i=0;i<4;i++) {
             await advance(1,480);
+            const quick=i>0;
+            const midpoint=quick?475:925;
             if(reduced) {
               const immediate=await inspect();
               assert.ok(immediate.arrow && immediate.pointers.every(p=>p.visible));
@@ -201,7 +203,7 @@ async function run(driver) {
               const start=await inspect();
               assert.equal(start.depth.phase,"source");
               assert.deepEqual(start.pointers.filter(p=>p.visible).map(p=>p.kind),["source"]);
-              await advance(1,925);
+              await advance(1,midpoint);
               const [x,y]=await evaluate(`(() => {
                 const path=document.querySelector('#cube [data-arc=front] path');
                 const point=path.getPointAtLength(path.getTotalLength());
@@ -209,7 +211,7 @@ async function run(driver) {
               })()`);
               assert.ok(Math.hypot(x-151.17,y-81.3)<.5,"arc reaches the middle at half time");
             }
-            await advance(1,reduced?1350:425);
+            await advance(1,(quick?750:1350)-(reduced?0:midpoint));
             const cue=await inspect();
             assert.equal(cue.guide.token,"FRBL"[i]+"2");
             assert.ok(cue.depth);
@@ -224,7 +226,7 @@ async function run(driver) {
               return [b.x+b.width/2,b.y+b.height/2];
             })()`;
             const expected=await evaluate(center(middle));
-            await advance(1,350);
+            await advance(1,quick?150:350);
             const picture=()=>evaluate("document.querySelector('#cube').innerHTML");
             const still=await picture();
             await advance(1,250);
@@ -241,9 +243,25 @@ async function run(driver) {
             assert.equal(result.progress,(i+1)+"/4");
             if(reduced) assert.deepEqual(result.board,boards[i]);
             else boards.push(result.board);
-            await advance(1,500);
+            if(i<3) await advance(1,200);
+            else if(reduced) assert.ok(result.front.includes("U:U"));
+            else {
+              assert.deepEqual(result.front,cue.front,"finish the turn before moving the camera");
+              // The back center stays in sight as the camera rises. Reject
+              // instant cuts, delayed cuts and a change of horizontal angle.
+              const [x,startY]=await evaluate(center("B:B"));
+              let y=startY;
+              for(let sample=0;sample<8;sample++) {
+                await advance(1,60);
+                const [nextX,nextY]=await evaluate(center("B:B"));
+                assert.ok(Math.abs(nextX-x)<1 && nextY>y && nextY-y<15,"continuous reveal");
+                y=nextY;
+              }
+              assert.ok(y-startY>50);
+            }
           }
           const end=await inspect();
+          assert.deepEqual(end.board,boards[3]);
           assert.ok(end.done && end.front.filter(id=>id.endsWith(":U")).length===9);
           await advance(10,1000);
           assert.deepEqual(await inspect(),end);

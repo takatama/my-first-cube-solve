@@ -66,7 +66,8 @@ export async function compareTempos(driver,inspect,width) {
   const {navigate,evaluate,tap}=driver;
   let reference;
   for(const [tempo,expected] of [
-    ["default",[4180,3180,3180,3180]],
+    ["default",[4180,2080,2080,2080]],
+    ["normal",[4180,3180,3180,3180]],
     ["a",[4180,2630,2080,2080]],
     ["b",[4180,2080,2080,2080]]
   ]) {
@@ -90,7 +91,9 @@ export async function compareTempos(driver,inspect,width) {
       if(i===0) assert.deepEqual(step.times,base.times);
     }
     // An accelerated demo must not speed up the practice hint.
+    await driver.advance(1,240);
     await tap("#practice");
+    await driver.advance(2,500);
     checkRestart(initial,await inspect());
     await tap("#hint");
     await driver.advance(1,480);

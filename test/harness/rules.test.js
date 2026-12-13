@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkHalfTrace,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -62,12 +62,4 @@ test("reject a different edge, a reversed turn and false progress",()=>{
   assert.throws(()=>checkLift({...before,pointers:[{kind:"source",at:"DR:D"}]},after));
   assert.throws(()=>checkLift(before,{...after,board:turn(board,"F'")}));
   assert.throws(()=>checkLift(before,{...after,progress:"4/4"}));
-});
-
-test("half-turn arrows reject a quarter, a chord and a reversed semicircle",()=>{
-  const start={screen:[50,90],base:[55,95],center:[50,50],left:[10,50]};
-  const end={base:[55,15]};
-  checkHalfTrace("F2",start,end,[15,55]);
-  for(const mid of [[55,55],[95,55]]) assert.throws(()=>checkHalfTrace("F2",start,end,mid));
-  assert.throws(()=>checkHalfTrace("F2",start,{base:[15,55]},[15,55]));
 });

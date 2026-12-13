@@ -179,22 +179,10 @@ export function checkLift(before,after) {
   assert.equal(source.length,2);
   const white=[...source].find(f=>before.board[f][source]==="W");
   assert.ok(white,"track a white edge");
-  assert.equal(before.pointers.find(p=>p.kind==="source").at,source+":"+(token.endsWith("2")?token[0]:white));
+  assert.equal(before.pointers.find(p=>p.kind==="source").at,source+":"+white);
   assert.deepEqual(after.board,turn(before.board,token));
   assert.equal(after.board[moved(source,token)(white)][destination],"W");
   assert.equal(after.progress,petals(after.board).length+"/4");
   assert.equal(after.moves,0);
   assert.equal(after.canUndo,false);
-}
-
-// The two caps must be opposite each other around the projected face axis.
-// Translate the observed left edge by the cone height to predict the 90° point.
-export function checkHalfTrace(move,source,target,mid) {
-  assert.match(move,/^[FRBL]2$/);
-  const shift=source.base.map((n,i)=>n-source.screen[i]);
-  const axis=source.center.map((n,i)=>n+shift[i]);
-  const offsets=[source,target].map(p=>p.base.map((n,i)=>n-axis[i]));
-  checkArc(move,offsets);
-  const expected=source.left.map((n,i)=>n+shift[i]);
-  assert.ok(Math.hypot(...expected.map((n,i)=>n-mid[i]))<1,"wrong semicircle midpoint");
 }

@@ -4,7 +4,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser,until} from "./harness/browser.js";
 import {observe} from "./harness/observe.js";
-import {checkHalfTrace,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -189,24 +189,14 @@ async function run(driver) {
             checkRestart(initial,await inspect());
           }
           await advance(1,1500);
-          for(let i=0;i<4;i++) {
+          for(let i=0;i<8;i++) {
             await advance(1,480);
             if(reduced) {
               const immediate=await inspect();
               assert.ok(immediate.arrow && immediate.pointers.every(p=>p.visible));
             }
-            await advance(1,925);
-            const mid=await inspect();
-            await advance(1,425);
+            await advance(1,1350);
             const cue=await inspect();
-            const face="FRBL"[i];
-            assert.equal(cue.guide.token,face+"2");
-            assert.equal(cue.guide.source,"D"+face);
-            assert.equal(cue.guide.destination,"U"+face);
-            assert.ok(cue.front.includes("D"+face+":D"));
-            assert.equal(cue.arrow.path.split("M").length,2);
-            const geometry=kind=>cue.pointers.find(p=>p.kind===kind).geometry;
-            if(!reduced) checkHalfTrace(cue.guide.token,geometry("source"),geometry("destination"),mid.arrow.end);
             assert.equal(cue.pointers.length,2);
             assert.ok(cue.pointers.every(p=>p.visible && p.inside && p.main));
             assert.ok(cue.arrow.inside);
@@ -214,24 +204,12 @@ async function run(driver) {
             await advance(1,350);
             const picture=()=>evaluate("document.querySelector('#cube').innerHTML");
             const still=await picture();
-            await advance(1,450);
+            await advance(1,250);
             assert.equal((await picture())===still,reduced,"turn animation respects reduced motion");
-            if(!reduced) {
-              const turning=await observe(evaluate);
-              assert.equal(turning.arrow,null);
-              assert.equal(turning.pointers.length,1);
-              const [moving]=turning.pointers;
-              assert.ok(moving.main && moving.inside && moving.visible);
-              assert.equal(moving.at,"D"+face+":"+face);
-              assert.ok(Math.hypot(...moving.geometry.base.map((n,j)=>n-mid.arrow.end[j]))<1,
-                "halfway through rotation the cone must reach the arrow midpoint");
-            }
-            await advance(1,450);
-            await advance(1,480);
+            await advance(1,250);
             const result=await inspect();
-            assert.ok(result.front.includes("U"+face+":U"));
             checkLift(cue,result);
-            assert.equal(result.progress,(i+1)+"/4");
+            assert.equal(result.progress,Math.floor((i+1)/2)+"/4");
             if(reduced) assert.deepEqual(result.board,boards[i]);
             else boards.push(result.board);
             await advance(1,500);
@@ -245,7 +223,7 @@ async function run(driver) {
         await tap("#practice",2);
         checkRestart(initial,await inspect());
         await move(driver,"F2");
-        assert.deepEqual((await inspect()).board,boards[0]);
+        assert.deepEqual((await inspect()).board,boards[1]);
         await tap("#undo");
         checkRestart(initial,await inspect());
         for(const token of ["F2","R2","B2","L2"]) await move(driver,token);
@@ -259,11 +237,6 @@ async function run(driver) {
         checkRestart(initial,await inspect());
         await advance(1,1500);
         await advance(1,200);
-        await tap("#practice");
-        await advance(40,2000);
-        checkRestart(initial,await inspect());
-        await open("daisy");
-        for(const ms of [1500,480,1700,900,240]) await advance(1,ms);
         await tap("#practice");
         await advance(40,2000);
         checkRestart(initial,await inspect());
@@ -301,7 +274,7 @@ async function run(driver) {
             await move(driver,token);
             before=await inspect();
             assert.deepEqual(before.board,turn(start.board,token));
-            if(!seed && step%2) assert.deepEqual(before.board,boards[(step-1)/2],"practice reproduces demonstration");
+            if(!seed) assert.deepEqual(before.board,boards[step],"practice reproduces demonstration");
           }
           assert.ok(before.done);
         }

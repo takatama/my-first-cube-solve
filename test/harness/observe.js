@@ -22,12 +22,9 @@ function read() {
     const origin=new DOMPoint(180,149).matrixTransform(svg.getScreenCTM());
     const faceCenter=new DOMPoint(...center(f+":"+f)).matrixTransform(svg.getScreenCTM());
     const radius=[faceCenter.x-origin.x,faceCenter.y-origin.y];
-    const onStage=point=>[point.x-bounds.x,point.y-bounds.y];
-    const leftId=({F:"LF",R:"FR",B:"RB",L:"BL"})[f];
-    const left=leftId && onStage(new DOMPoint(...center(leftId+":"+f)).matrixTransform(svg.getScreenCTM()));
     const cap=node.querySelector("[data-watch-cone] path:last-child").getBoundingClientRect();
     const base=cap.width ? [cap.x+cap.width/2-bounds.x,cap.y+cap.height/2-bounds.y] : null;
-    return {screen,radius,base,center:onStage(faceCenter),left,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
+    return {screen,radius,base,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
       face:center(f+":"+f)};
   }
   function inside(node) {

@@ -192,27 +192,53 @@ async function run(driver) {
             checkRestart(initial,await inspect());
           }
           await advance(1,1500);
-          for(let i=0;i<8;i++) {
+          for(let i=0;i<4;i++) {
             await advance(1,480);
             if(reduced) {
               const immediate=await inspect();
               assert.ok(immediate.arrow && immediate.pointers.every(p=>p.visible));
+            } else {
+              const start=await inspect();
+              assert.equal(start.depth.phase,"source");
+              assert.deepEqual(start.pointers.filter(p=>p.visible).map(p=>p.kind),["source"]);
+              await advance(1,925);
+              const [x,y]=await evaluate(`(() => {
+                const path=document.querySelector('#cube [data-arc=front] path');
+                const point=path.getPointAtLength(path.getTotalLength());
+                return [point.x,point.y];
+              })()`);
+              assert.ok(Math.hypot(x-151.17,y-81.3)<.5,"arc reaches the middle at half time");
             }
-            await advance(1,1350);
+            await advance(1,reduced?1350:425);
             const cue=await inspect();
+            assert.equal(cue.guide.token,"FRBL"[i]+"2");
+            assert.ok(cue.depth);
             assert.equal(cue.pointers.length,2);
             assert.ok(cue.pointers.every(p=>p.visible && p.inside && p.main));
             assert.ok(cue.arrow.inside);
             assert.deepEqual(cue.board,i?boards[i-1]:initial.board);
+            const middle=["LF:L","FR:F","RB:R","BL:B"][i];
+            const center=id=>`(() => {
+              const p=document.querySelector('#cube [data-sticker="${id}"]');
+              const b=p.getBBox();
+              return [b.x+b.width/2,b.y+b.height/2];
+            })()`;
+            const expected=await evaluate(center(middle));
             await advance(1,350);
             const picture=()=>evaluate("document.querySelector('#cube').innerHTML");
             const still=await picture();
             await advance(1,250);
             assert.equal((await picture())===still,reduced,"turn animation respects reduced motion");
+            if(!reduced) {
+              // At 90° the original white sticker must occupy the same
+              // screen position as the intermediate slot before the turn.
+              const actual=await evaluate(center(cue.guide.source+":D"));
+              assert.ok(Math.hypot(actual[0]-expected[0],actual[1]-expected[1])<1,middle);
+            }
             await advance(1,250);
             const result=await inspect();
             checkLift(cue,result);
-            assert.equal(result.progress,Math.floor((i+1)/2)+"/4");
+            assert.equal(result.progress,(i+1)+"/4");
             if(reduced) assert.deepEqual(result.board,boards[i]);
             else boards.push(result.board);
             await advance(1,500);
@@ -226,7 +252,7 @@ async function run(driver) {
         await tap("#practice",2);
         checkRestart(initial,await inspect());
         await move(driver,"F2");
-        assert.deepEqual((await inspect()).board,boards[1]);
+        assert.deepEqual((await inspect()).board,boards[0]);
         await tap("#undo");
         checkRestart(initial,await inspect());
         for(const token of ["F2","R2","B2","L2"]) await move(driver,token);
@@ -277,11 +303,16 @@ async function run(driver) {
             await move(driver,token);
             before=await inspect();
             assert.deepEqual(before.board,turn(start.board,token));
-            if(!seed) assert.deepEqual(before.board,boards[step],"practice reproduces demonstration");
+            if(!seed && step%2) assert.deepEqual(before.board,boards[(step-1)/2],"practice reproduces demonstration");
           }
           assert.ok(before.done);
         }
         await navigate("lab/?mode=daisy&view=manual","main[data-mode]");
+        await advance(1,1500);
+        await advance(1,480);
+        const manualDemo=await inspect();
+        assert.equal(manualDemo.guide.token,"F2");
+        assert.equal(manualDemo.pointers.length,0);
         await tap("#practice");
         await tap("#hint");
         const manual=await inspect();

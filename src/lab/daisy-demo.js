@@ -1,10 +1,11 @@
 import {defaultGuideTiming} from "./guidance.js";
-import {flowers,guide,complete} from "./lesson.js";
-import {guideView,turnPointers} from "./guide-view.js";
+import {flowers,complete} from "./lesson.js";
+import {turnPointers} from "./guide-view.js";
+import {faceNormals} from "../engine/cube.js";
 import {orbitView} from "../trainer/diagram.js";
 
 // Only the explanation and the pause before the next cue vary. Keep the
-// original camera and face rotation speeds even for repeated examples.
+// original camera and face rotation durations even for repeated examples.
 const normal={...defaultGuideTiming,hold:400,pause:500};
 const medium={source:400,arc:600,hold:300,pause:350};
 const quick={source:250,arc:450,hold:200,pause:200};
@@ -31,11 +32,14 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
     frame=requestAnimationFrame(tick);
   }
   function next() {
-    const timing=timingFor(tempo,flowers(cube).length);
-    const hint=guide(task,cube,0);
+    const count=flowers(cube).length;
+    const timing=timingFor(tempo,count);
+    const face="FRBL"[count];
+    const hint={source:"D"+face,destination:"U"+face,token:face+"2"};
+    const [x,,z]=faceNormals[face];
     const route=!manual && turnPointers(cube,hint);
-    const target=route && guideView(route,camera);
-    if(target) hint.pointers={...route,timing};
+    const target=route && [1.75*x-2.4*z,-1.7,1.75*z+2.4*x];
+    if(target) hint.pointers={...route,timing,half:true};
     phase(480,()=>{
       if(target) camera=target;
       show(cube,camera,hint);
@@ -44,7 +48,7 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
         phase(500,()=>{
           cube=cube.turn(hint.token);
           const done=complete(task,cube);
-          show(cube,camera,null,done);
+          show(cube,done ? initialView : camera,null,done);
           if(!done) phase(timingFor(tempo,flowers(cube).length).pause,next);
         },t=>draw(camera,hint.token,t));
       });

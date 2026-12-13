@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -72,4 +72,15 @@ test("reject face-on Daisy views even with both cones present",()=>{
     assert.throws(()=>checkObliqueGuide(areas,pointers));
   for(const patch of [{main:false},{inside:false}])
     assert.throws(()=>checkObliqueGuide({F:100,L:73,D:71},[pointers[0],{...pointers[1],...patch}]));
+});
+
+test("half turns reject overlays, a reverse arc, exposed rear cap and clipping",()=>{
+  const points=[];
+  for(const [i,p] of [[0,[226,243]],[16,[173,174]],[32,[151,81]],[48,[173,18]],[64,[226,22]]]) points[i]=p;
+  const actual={samples:["arc","cube","destination"],caps:["source"],inside:true,heading:20,headPosition:[215,16],
+    points,tips:{source:[226,206],destination:[226,59]}};
+  checkHalfDepth(actual);
+  for(const patch of [{samples:["arc","destination","destination"]},{caps:["source","destination"]},
+    {points:points.slice().reverse()},{inside:false},{heading:180}])
+    assert.throws(()=>checkHalfDepth({...actual,...patch}));
 });

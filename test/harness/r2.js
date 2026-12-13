@@ -1,4 +1,4 @@
-// Static review scene only. The eight-turn lesson still uses its normal guides.
+// Keep the approved static reference independent of the live half-turn renderer.
 import {writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 import {cubeProjection,cubeSvg} from "../../src/trainer/diagram.js";

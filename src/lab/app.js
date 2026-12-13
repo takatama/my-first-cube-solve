@@ -46,7 +46,7 @@ function reset(intro=false) {
       draw,clear:sequence.stop,tempo:params.get("tempo"),
       show(board,angle,cue,finished=false) {
         camera=angle;
-        feedback=cue ? "" : flowers(board).length>flowers(demo.cube).length ? "花びらが1枚増えたよ。" : "白い辺が中段に来たよ。";
+        feedback=cue ? "" : "花びらが1枚増えたよ。";
         demo.cube=board;
         hint=cue;
         done=finished;
@@ -61,8 +61,9 @@ function draw(angle=view(),token,fraction=0) {
   const pieceMarks=hint && !hint.pointers && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
-    ...(pointers && !token ? {...pointers,lessonPointers:true} : {})};
+    ...(pointers && !pointers.half && !token ? {...pointers,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
+  if(demo) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token) sequence.refresh(pointers,angle);
@@ -70,7 +71,7 @@ function draw(angle=view(),token,fraction=0) {
 function message() {
   if(demo && !hint) {
     if(done) return "デイジーの完成！ 同じ配置から、今度は自分でやってみよう。";
-    if(demo.cube===task.cube) return "お手本 ｜ 白い辺を下から中段へ、そして上へ。";
+    if(demo.cube===task.cube) return "お手本 ｜ 白い辺を半回転で下から上へ。";
     return feedback;
   }
   if(done) {

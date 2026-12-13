@@ -31,15 +31,21 @@ function read() {
     const box=node.getBoundingClientRect(),svg=node.ownerSVGElement.getBoundingClientRect();
     return box.left>=svg.left && box.right<=svg.right && box.top>=svg.top && box.bottom<=svg.bottom;
   }
+  const svg=document.querySelector("#cube svg");
+  const head=svg.querySelector("[data-head]");
+  function halfGeometry(node) {
+    const m=node.transform.baseVal.getItem(0).matrix;
+    return {tip:[m.e,m.f]};
+  }
   const pointers=[...document.querySelectorAll("#stage [data-pointer]")].map(node=>({
-    geometry:node.querySelector("[data-watch-cone]") ? pointerGeometry(node) : null,
+    geometry:head ? halfGeometry(node) : node.querySelector("[data-watch-cone]") ? pointerGeometry(node) : null,
     color:getComputedStyle(node.querySelector("[data-watch-cone] path") ?? node).fill,
-    inside:inside(node),kind:node.dataset.pointer,at:node.dataset.at,cone:Boolean(node.querySelector("[data-watch-cone]")),
+    inside:inside(node),kind:node.dataset.pointer,at:node.dataset.at,cone:Boolean(head ? node.querySelector("path") : node.querySelector("[data-watch-cone]")),
     visible:getComputedStyle(node).display!=="none",main:Boolean(node.closest("#cube"))
   }));
   const line=document.querySelector("#transfer g path[marker-end]");
   const xy=({x,y})=>[x,y];
-  const arrow=line.getClientRects().length ? {
+  let arrow=line.getClientRects().length ? {
     inside:inside(line),
     length:line.getTotalLength(), path:line.getAttribute("d"),
     color:getComputedStyle(line).stroke,
@@ -48,6 +54,33 @@ function read() {
     start:xy(line.getPointAtLength(0)),
     end:xy(line.getPointAtLength(line.getTotalLength()))
   } : null;
+  let depth=head ? {phase:document.querySelector("#stage").dataset.phase} : null;
+  if(depth?.phase==="complete") {
+    const parts=[...svg.querySelectorAll("[data-arc],[data-pointer]")];
+    const matrix=svg.getScreenCTM();
+    function sample(x,y) {
+      const p=new DOMPoint(x,y).matrixTransform(matrix);
+      const hit=document.elementFromPoint(p.x,p.y);
+      return hit.closest("[data-pointer]")?.dataset.pointer ??
+        (hit.closest("[data-arc]") ? "arc" : hit.closest("[data-sticker]") ? "cube" : null);
+    }
+    const path=side=>svg.querySelector('[data-arc="'+side+'"] path:nth-child(2)');
+    const points=side=>path(side).getAttribute("d").slice(1).split("L").map(pair=>pair.split(",").map(Number));
+    const box=svg.getBoundingClientRect();
+    depth={...depth,
+      samples:[sample(151,81),sample(226,56),sample(226,22)],
+      caps:[...svg.querySelectorAll("[data-pointer] ellipse")].map(n=>n.parentNode.dataset.pointer),
+      tips:Object.fromEntries(pointers.map(p=>[p.kind,p.geometry.tip])),
+      points:[...points("front"),...points("rear").slice(1)],
+      headPosition:[head.transform.baseVal.getItem(0).matrix.e,head.transform.baseVal.getItem(0).matrix.f],
+      heading:head.transform.baseVal.getItem(1).angle,
+      inside:parts.every(n=>{
+        const b=n.getBoundingClientRect(),pad=3.5*matrix.a;
+        return b.top-pad>=box.top && b.bottom+pad<=box.bottom && b.left-pad>=box.left && b.right+pad<=box.right;
+      })
+    };
+    arrow={inside:depth.inside,color:getComputedStyle(path("front")).stroke,headColor:getComputedStyle(head).fill};
+  }
   const selected=document.querySelector("#faces [aria-pressed=true]")?.dataset.face;
   const layer=[...document.querySelectorAll("#stage [data-layer]")].map(node=>node.dataset.layerSticker);
   function arcGeometry(button) {
@@ -93,7 +126,7 @@ function read() {
     }
   }
   const canUndo=!document.querySelector("#undo").disabled;
-  return {front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  return {depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

@@ -1,3 +1,4 @@
+import {halfGuide} from "./half-guide.js";
 import {moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {cubeProjection,lessonConeHeight,rotatePoint} from "../trainer/diagram.js";
 import {edgeRoute} from "./lesson.js";
@@ -86,9 +87,13 @@ export function pointSequence(stage) {
   const overlay=stage.querySelector("#transfer");
   const paths=overlay.querySelectorAll("g path");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let frame, key, progress=0, trace, angle, points;
+  let half, frame, key, progress=0, trace, angle, points;
 
   function paint() {
+    if(half) {
+      overlay.setAttribute("hidden","");
+      return half(progress);
+    }
     const visible=progress>0 && points;
     overlay.toggleAttribute("hidden",!visible);
     if(!visible) return;
@@ -99,8 +104,9 @@ export function pointSequence(stage) {
     if(pointers) {
       trace=pieceTrace(pointers);
       angle=view;
+      half=pointers.half ? halfGuide(stage.querySelector("#cube svg"),view,trace,pointers) : null;
     }
-    points=screenTrace(stage,trace,angle);
+    if(!half) points=screenTrace(stage,trace,angle);
     paint();
   }
   function stop() {

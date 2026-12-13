@@ -66,14 +66,17 @@ export function checkFrame(frame) {
   if(frame.arrow) {
     assert.equal(frame.arrow.color,purple);
     assert.equal(frame.arrow.headColor,purple);
-    const {start,end,length,head}=frame.arrow;
-    assert.equal(head,"url(#arrowhead)");
-    const source=frame.pointers.find(p=>p.kind==="source");
-    const target=frame.pointers.find(p=>p.kind==="destination");
-    assert.ok(source.visible && length>0);
-    const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
-    assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the source cone base");
-    if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
+    if(frame.depth) checkHalfDepth(frame.depth);
+    else {
+      const {start,end,length,head}=frame.arrow;
+      assert.equal(head,"url(#arrowhead)");
+      const source=frame.pointers.find(p=>p.kind==="source");
+      const target=frame.pointers.find(p=>p.kind==="destination");
+      assert.ok(source.visible && length>0);
+      const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
+      assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the source cone base");
+      if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
+    }
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
@@ -90,7 +93,7 @@ export function checkFrame(frame) {
   }
   if (frame.guide) checkGuide(frame.guide);
   if(frame.mode==="daisy" && frame.pointers.length) {
-    checkObliqueGuide(frame.faceAreas,frame.pointers);
+    checkObliqueGuide(frame.faceAreas,frame.pointers,frame.depth);
     const at=kind=>frame.pointers.find(p=>p.kind===kind).at.split(":")[1];
     assert.equal(at("destination"),moved(frame.guide.source,frame.guide.token)(at("source")));
   }
@@ -110,7 +113,7 @@ export function checkFrame(frame) {
   }
 }
 
-export function checkSelection({selected,layer,previews,board,mode,done,pointers}) {
+export function checkSelection({depth,selected,layer,previews,board,mode,done,pointers}) {
   if(!selected) {
     assert.equal(layer.length,0);
     assert.ok(previews.length===3 && previews.every(p=>p.disabled && !p.move));
@@ -132,7 +135,11 @@ export function checkSelection({selected,layer,previews,board,mode,done,pointers
   if(((mode==="edge" || mode==="guide") && !done) || (mode==="daisy" && pointers.length)) {
     assert.deepEqual(pointers.map(p=>p.kind).sort(),["destination","source"]);
     assert.ok(pointers.every(p=>p.cone));
-    for(const pointer of pointers) {
+    if(depth) {
+      assert.equal(mode,"daisy");
+      assert.equal(pointers.find(p=>p.kind==="source").at.slice(-2),":D");
+      assert.equal(pointers.find(p=>p.kind==="destination").at.slice(-2),":U");
+    } else for(const pointer of pointers) {
       const {tip,target,outward,face}=pointer.geometry;
       assert.ok(Math.hypot(tip[0]-target[0],tip[1]-target[1])<1,"cone misses sticker");
       // The renderer projects the origin to (180,149). The corresponding
@@ -190,15 +197,29 @@ export function checkLift(before,after) {
 
 // An orthographic cube projects all stickers on one face at equal area.
 // Compare the three center stickers so the rule is independent of zoom.
-export function checkObliqueGuide(areas,pointers) {
+export function checkObliqueGuide(areas,pointers,depth) {
   const sizes=Object.values(areas);
   assert.equal(sizes.length,3,"three visible faces required");
   const ratio=Math.min(...sizes)/Math.max(...sizes);
   assert.ok(ratio>=.60,"foreshortened face: "+ratio);
   for(const kind of ["source","destination"]) {
     const p=pointers.find(p=>p.kind===kind);
-    assert.ok(p?.main && areas[p.at.split(":")[1]],kind+" must be on the main cube");
+    assert.ok(p?.main && (areas[p.at.split(":")[1]] || (depth && kind==="destination" && p.at.endsWith(":U") && areas.D)),kind+" must be on the main cube");
     if(p.visible) assert.ok(p.inside,kind+" clipped");
   }
   return ratio;
+}
+
+// All four approved views differ by a rotation about the vertical axis.
+// These landmarks are measured in the reference SVG, independent of zoom.
+export function checkHalfDepth({samples,caps,points,tips,inside,heading,headPosition}) {
+  assert.deepEqual(samples,["arc","cube","destination"],"incorrect depth");
+  assert.deepEqual(caps,["source"],"back-facing cone base");
+  assert.ok(inside,"half turn clipped");
+  assert.ok(heading>0 && heading<45,"arrow direction");
+  const near=([x,y],[u,v])=>assert.ok(Math.hypot(x-u,y-v)<.5,"half turn geometry");
+  [[226,242.6],[173.1,174.25],[151.17,81.3],[173.1,18.24],[226,22]].forEach((p,i)=>near(points[i*16],p));
+  near(headPosition,[215.07,15.71]);
+  near(tips.source,[226,206]);
+  near(tips.destination,[226,58.6]);
 }

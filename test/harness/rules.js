@@ -74,6 +74,7 @@ export function checkFrame(frame) {
     const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
     assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the source cone base");
     if(frame.mode==="daisy" && frame.guide.token.endsWith("2")) {
+      for(const p of frame.pointers.filter(p=>p.visible)) checkShortCone(p.geometry);
       checkOutside(frame.arrow);
       assert.ok(source.main && target.main && frame.arrow.inside);
       assert.equal(target.at,frame.guide.destination+":U");
@@ -241,4 +242,9 @@ export function checkOutside({outline,path}) {
       assert.ok(gap>9,"arrow overlaps cube at "+p+" gap "+gap);
     }
   }
+}
+
+export function checkShortCone({base,screen,scale}) {
+  const length=Math.hypot(...base.map((v,i)=>v-screen[i]))/scale;
+  assert.ok(length<=.74*57+1,"half-turn cone exceeds quarter-turn length");
 }

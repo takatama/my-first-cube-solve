@@ -1,12 +1,23 @@
-import {faceNormals} from "../engine/cube.js";
+import {faceNormals,stickerGeometry} from "../engine/cube.js";
 import {guide,complete} from "./lesson.js";
 import {guideView,turnPointers} from "./guide-view.js";
-import {orbitView} from "../trainer/diagram.js";
+import {orbitView,cubeProjection} from "../trainer/diagram.js";
+
+// Pan just enough during the turn to bring the arriving white sticker
+// to the midpoint of the target cubie's currently visible upper rim.
+function arrivalShift([position,face],layer,start,end) {
+  const {point,normal}=stickerGeometry.find(s=>s.position===position && s.face===face);
+  const rim=point.map((v,i)=>v+.48*normal[i]+.475*layer[i]);
+  const sticker=point.map((v,i)=>v+.49*normal[i]);
+  const project=(view,p)=>cubeProjection(view).project(p).split(",").map(Number);
+  const to=project(end,sticker);
+  return project(start,rim).map((v,i)=>v-to[i]);
+}
 
 // Playback owns one pending frame. The lesson's immutable starting cube is
 // shared with practice, but turns only replace the local playback cube.
 export function demonstrate(task,initialView,manual,{show,draw,clear}) {
-  let cube=task.cube, camera=initialView, frame;
+  let cube=task.cube, camera=initialView, frame, pan=[0,0];
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   function phase(ms,finish,render) {
     const start=performance.now();
@@ -30,27 +41,35 @@ export function demonstrate(task,initialView,manual,{show,draw,clear}) {
     let target=startRoute && guideView(startRoute,camera);
     let end;
     if(pair && target) {
-      // Keep the same visible faces but look more directly at the turning
-      // layer. A longer cone clears the projected corners on both sides.
       const normal=faceNormals[first.token];
-      target=target.map((v,i)=>normal[i] || Math.sign(v)*(i===1 ? .36 : .20));
+      target=target.map((v,i)=>normal[i] || Math.sign(v)*(i===1 ? .16 : .10));
       end=target.map((v,i)=>i===1?-v:v);
-      hint.pointers={...turnPointers(cube,hint),endView:end,coneHeight:1.65};
+      const route=turnPointers(cube,hint);
+      hint.pointers={...route,endView:end,arrivalShift:arrivalShift(route.destination,normal,target,end)};
     } else if(target) hint.pointers=startRoute;
+    const offset=hint.pointers?.arrivalShift ?? [0,0];
+    const framing=t=>offset.map(v=>(t-.5)*v);
     phase(480,()=>{
       if(target) camera=target;
-      show(cube,camera,hint);
+      show(cube,camera,hint,false,framing(0));
       phase(1700,()=>{
         clear();
         phase(pair?1200:500,()=>{
           if(end) camera=end;
           cube=cube.turn(hint.token);
           const done=complete(task,cube);
-          show(cube,camera,null,done);
+          pan=framing(1);
+          show(cube,camera,null,done,pan);
           if(!done) phase(500,next);
-        },t=>draw(end?orbitView(camera,end,t):camera,hint.token,t));
+          else if(end) {
+            // Once the white sticker has landed, show all four petals.
+            const top=camera.map((v,i)=>i===1 ? .8 : v);
+            phase(500,()=>show(cube,top,null,true),
+              t=>draw(orbitView(camera,top,t),null,0,pan.map(v=>v*(1-t))));
+          }
+        },t=>draw(end?orbitView(camera,end,t):camera,hint.token,t,framing(t)));
       });
-    },t=>{ if(target) draw(orbitView(camera,target,t)); });
+    },t=>{ if(target) draw(orbitView(camera,target,t),null,0,pan.map((v,i)=>v*(1-t)-offset[i]*t/2)); });
   }
   phase(1500,next);
   return ()=>cancelAnimationFrame(frame);

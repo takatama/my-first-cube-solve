@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkOutside,checkDemoTurn,checkTrackedCone,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkShortCone,checkOutside,checkDemoTurn,checkTrackedCone,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -82,4 +82,11 @@ test("arc clearance includes the white edge and arrowhead between samples",()=>{
   checkOutside({outline,path:"M50,120L-20,120L-20,-20L50,-20"});
   for(const path of ["M50,120L50,-20","M-4,120L-4,-20","M-20,-7L50,-7"])
     assert.throws(()=>checkOutside({outline,path}),/overlaps/);
+});
+
+test("half-turn cones stay short at different screen scales",()=>{
+  for(const scale of [.7,1.2]) {
+    checkShortCone({base:[0,42*scale],screen:[0,0],scale});
+    assert.throws(()=>checkShortCone({base:[0,90*scale],screen:[0,0],scale}));
+  }
 });

@@ -219,7 +219,7 @@ async function run(driver) {
             checkDemoTurn(cue,result);
             const landingCone=cue.pointers.find(p=>p.kind==="destination");
             const actual=result.upperEdges[landingCone.at];
-            assert.ok(Math.hypot(...actual.map((n,j)=>n-landingCone.geometry.tip[j]))<1,
+            assert.ok(Math.hypot(...actual.map((n,j)=>n-landingCone.geometry.screen[j]))<1,
               "preview cone must point to the actual white sticker after the turn");
             assert.equal(result.progress,(i+1)+"/4");
             if(reduced) assert.deepEqual(result.board,boards[i]);

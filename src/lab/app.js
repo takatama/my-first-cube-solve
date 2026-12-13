@@ -44,8 +44,7 @@ function reset(intro=false) {
   if(intro) {
     demo={cube,stop:demonstrate(task,camera,params.get("view")==="manual",{
       draw,clear:sequence.stop,
-      show(board,angle,cue,finished=false,pan) {
-        demo.pan=pan;
+      show(board,angle,cue,finished=false) {
         camera=angle;
         feedback=cue ? "" : flowers(board).length>flowers(demo.cube).length ? "花びらが1枚増えたよ。" : "白い辺が中段に来たよ。";
         demo.cube=board;
@@ -57,17 +56,15 @@ function reset(intro=false) {
   }
   sync();
 }
-function draw(angle=view(),token,fraction=0,pan=demo?.pan) {
+function draw(angle=view(),token,fraction=0) {
   const focus=task.part && done ? [task.part] : [];
   const pieceMarks=hint && !hint.pointers && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !token ? {...pointers,lessonPointers:true} : {}),
     ...(token && pointers?.endView ? {sourceSticker:pointers.sourceSticker,lessonPointers:true} : {})};
-  stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle,
-    wideGuide:stage.classList.contains("wide-guide"),pan});
-  const rear=pointers?.endView ? {...options,endView:undefined,destination:undefined} : options;
-  $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...rear,view:angle.map(v=>-v)});
+  stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
+  $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token) sequence.refresh(pointers,angle);
 }
@@ -106,7 +103,6 @@ function sync() {
   orbit=null;
   const board=demo?.cube ?? cube;
   $("#demo").hidden=!demo;
-  stage.classList.toggle("wide-guide",Boolean(demo && params.get("view")!=="manual"));
   $("#actions").hidden=Boolean(demo);
   $("#flip").disabled=Boolean(demo);
   const n=history.length;

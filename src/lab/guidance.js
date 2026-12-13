@@ -43,38 +43,20 @@ export function pieceTrace({sourceSticker:[position,face],moves}) {
   return points;
 }
 
-function screenTrace(stage,trace,angle,endView,shift) {
+function screenTrace(stage,trace,angle,endView) {
   const bounds=stage.getBoundingClientRect();
   const views=[angle,angle.map(x=>-x)].map((view,i)=>{
     const svg=stage.querySelector(i?"#flip svg":"#cube svg");
     return {...cubeProjection(view),matrix:svg.getScreenCTM()};
   });
-  function projectAt(i) {
-    const {center,normal}=trace[i];
-    const t=i/(trace.length-1);
-    const visible=normal.reduce((sum,n,k)=>sum+n*views[0].camera[k],0)>=.02;
-    const side=endView || visible ? 0 : 1;
-    const {project}=endView ? cubeProjection(orbitView(angle,endView,t)) : views[side];
-    const [x,y]=project(center).split(",").map(Number);
-    const coords=shift ? new DOMPoint(x+t*shift[0],y+t*shift[1]) : new DOMPoint(x,y);
-    const point=coords.matrixTransform(views[side].matrix);
+  return trace.map(({center,normal},i)=>{
+    // For a continuous demo turn, project each cap where the moving camera
+    // will actually see it at that fraction of the turn.
+    const side=endView || normal.reduce((sum,n,i)=>sum+n*views[0].camera[i],0)>=.02 ? 0 : 1;
+    const {matrix}=views[side];
+    const {project}=endView ? cubeProjection(orbitView(angle,endView,i/(trace.length-1))) : views[side];
+    const point=new DOMPoint(...project(center).split(",").map(Number)).matrixTransform(matrix);
     return {x:point.x-bounds.left,y:point.y-bounds.top,side};
-  }
-  if(!endView) return trace.map((_,i)=>projectAt(i));
-  // A half superellipse rounds the corners without lengthening either
-  // cone. Keep the projected cap positions at 0°, 90° and 180°.
-  const last=trace.length-1;
-  const start=projectAt(0),middle=projectAt(last/2),end=projectAt(last);
-  const exponent=4.8;
-  return trace.map((_,i)=>{
-    const t=i*Math.PI/last;
-    const s=Math.sin(t),c=Math.cos(t);
-    const r=(Math.abs(s)**exponent+Math.abs(c)**exponent)**(-1/exponent);
-    function coord(k) {
-      const center=(start[k]+end[k])/2;
-      return center+r*(c*(start[k]-center)+s*(middle[k]-center));
-    }
-    return {x:coord("x"),y:coord("y"),side:0};
   });
 }
 
@@ -105,7 +87,7 @@ export function pointSequence(stage) {
   const overlay=stage.querySelector("#transfer");
   const paths=overlay.querySelectorAll("g path");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let frame, key, progress=0, trace, angle, endView, shift, points;
+  let frame, key, progress=0, trace, angle, endView, points;
 
   function paint() {
     const visible=progress>0 && points;
@@ -119,9 +101,8 @@ export function pointSequence(stage) {
       trace=pieceTrace(pointers);
       angle=view;
       endView=pointers.endView;
-      shift=pointers.arrivalShift;
     }
-    points=screenTrace(stage,trace,angle,endView,shift);
+    points=screenTrace(stage,trace,angle,endView);
     paint();
   }
   function stop() {

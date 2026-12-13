@@ -84,7 +84,4 @@ main:is([data-mode=edge],[data-mode=guide],[data-mode=daisy]) #flip { width:16% 
 
 #demo { display:grid; grid-template-columns:1fr 1fr; gap:8px }
 #practice { background:#105c50; color:white; border-color:#105c50 }
-main:has(#demo:not([hidden])) #cube { cursor:default }
-main:has(#demo:not([hidden])) #cube:not(.wide-guide) { inset-inline:14% }
-
-#cube.wide-guide { inset-inline:3% }
+main:has(#demo:not([hidden])) #cube { cursor:default; inset-inline:14% }

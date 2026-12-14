@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -83,4 +83,18 @@ test("half turns reject overlays, a reverse arc, exposed rear cap and clipping",
   for(const patch of [{samples:["arc","destination","destination"]},{caps:["source","destination"]},
     {points:points.slice().reverse()},{inside:false},{heading:180}])
     assert.throws(()=>checkHalfDepth({...actual,...patch}));
+});
+
+test("support rejects stale routes, wrong buttons and leaked answers",()=>{
+  const route={guide:{source:"DR",destination:"UR",token:inferTurn("DR","UR")},
+    selected:"R",note:"白い辺を探そう",suggestions:[],arrow:{},pointers:[{visible:true},{visible:true}]};
+  const target={move:"R2"};
+  checkSupport(route,target);
+  for(const patch of [{note:"右 半回転（R2）"},{suggestions:["R"]},{arrow:null},{guide:null}])
+    assert.throws(()=>checkSupport({...route,...patch},target));
+  assert.throws(()=>checkSupport(route));
+  const full={...target,buttons:true,answer:true};
+  checkSupport({...route,suggestions:["R","R2"]},full);
+  for(const suggestions of [[],["R","R"],["F","F2"]])
+    assert.throws(()=>checkSupport({...route,suggestions},full));
 });

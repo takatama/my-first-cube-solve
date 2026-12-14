@@ -1,3 +1,5 @@
+import {inferTurn} from "./rules.js";
+
 // Serialize plain observations so rules can also run on saved traces.
 function read() {
   const root=document.querySelector("main");
@@ -126,9 +128,17 @@ function read() {
     }
   }
   const canUndo=!document.querySelector("#undo").disabled;
-  return {depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  const suggestions=[...document.querySelectorAll("#faces button,#turns button")]
+    .filter(b=>b.getClientRects().length && getComputedStyle(b).backgroundColor==="rgb(255, 220, 113)")
+    .map(b=>b.dataset.face || b.dataset.move);
+  return {suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
-    guide:source || destination || token ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
+    guide:source || destination || token || (mode==="daisy" && pointers.length) ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};
 }
-export const observe=evaluate=>evaluate("("+read.toString()+")()");
+export async function observe(evaluate) {
+  const frame=await evaluate("("+read.toString()+")()");
+  const g=frame.guide;
+  if(g?.source && g.destination && !g.token) g.token=inferTurn(g.source,g.destination);
+  return frame;
+}

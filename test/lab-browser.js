@@ -6,7 +6,7 @@ import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
-import {checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -184,6 +184,72 @@ async function run(driver) {
         const initial=await open("daisy");
         assert.equal(initial.progress,"0/4");
         assert.ok(initial.boxes.some(b=>b.id==="practice"));
+        await tap("#practice");
+        const support=async(move=null,requested=false)=>{
+          await advance(36,100);
+          const frame=await inspect();
+          const count=petals(frame.board).length;
+          const buttons=requested || count===0;
+          checkSupport(frame,{move,buttons,answer:buttons});
+          if(move?.endsWith("2")) {
+            assert.ok(frame.depth);
+            assert.equal(petals(turn(frame.board,move)).length,count+1);
+          }
+          return frame;
+        };
+        const first=await support("F2");
+        await tap("#flip");
+        assert.match((await inspect()).note,/実線から点線へ/);
+        await tap("#flip");
+        await support("F2");
+        await tap("#hint");
+        const quarter=await support("F",true);
+        assert.deepEqual(quarter.board,first.board);
+        assert.equal(quarter.canUndo,false);
+        await tap("#reset");
+        await support("F2");
+        await tap('[data-face="F"]');
+        await support("F2");
+        await move(driver,"F2");
+        const second=await support("R2");
+        await tap('[data-face="R"]');
+        await support("R2");
+        await move(driver,"R2");
+        const two=await support();
+        assert.deepEqual(two.front,second.front,"do not aim the camera at the third answer");
+        await move(driver,"U");
+        await support();
+        await tap("#undo");
+        assert.deepEqual((await support()).board,two.board);
+        await tap("#hint");
+        const help=await support("B",true);
+        assert.deepEqual(help.board,two.board);
+        assert.equal(help.moves,two.moves);
+        await move(driver,"B");
+        await support();
+        await tap("#undo");
+        assert.equal((await support()).selected,"B","undo keeps the chosen face");
+        await move(driver,"F2");
+        assert.match((await support("F2")).note,/外れ/);
+        await tap("#undo");
+        assert.deepEqual((await support()).board,two.board);
+        await tap("#reset");
+        assert.deepEqual((await support("F2")).board,first.board);
+        for(const direction of ["F","F'"]) {
+          await tap("#reset");
+          await move(driver,direction);
+          await support(direction);
+          await move(driver,direction);
+          assert.deepEqual((await support("R2")).board,second.board);
+        }
+        await tap("#reset");
+        await move(driver,"R2");
+        await support("F2");
+        for(const token of ["F2","L2","B2"]) {
+          await move(driver,token);
+          await support();
+        }
+        await open("daisy");
         const boards=[];
         for(const reduced of [false,true]) {
           if(reduced) {
@@ -285,8 +351,12 @@ async function run(driver) {
         await advance(1,1500);
         await advance(1,200);
         await tap("#practice");
-        await advance(40,2000);
         checkRestart(initial,await inspect());
+        await advance(40,2000);
+        const afterInterrupt=await support("F2");
+        assert.deepEqual(afterInterrupt.board,initial.board);
+        assert.equal(afterInterrupt.moves,0);
+        assert.equal(afterInterrupt.canUndo,false);
         await open("daisy");
         await advance(1,1500);
         await evaluate("document.querySelector('#mode').value='sandbox';document.querySelector('#mode').dispatchEvent(new Event('change'))");
@@ -341,8 +411,12 @@ async function run(driver) {
         await tap("#hint");
         await advance(1,200);
         await tap("#reset");
-        await advance(1,2000);
-        assert.equal((await inspect()).guide,null,"interrupted camera must not restore a hint");
+        checkRestart(initial,await inspect());
+        await advance(20,100);
+        const restarted=await support("F2");
+        assert.deepEqual(restarted.board,initial.board);
+        assert.equal(restarted.moves,0);
+        assert.equal(restarted.canUndo,false);
         await move(driver,"F2");
         await tap("#hint");
         await advance(1,500);

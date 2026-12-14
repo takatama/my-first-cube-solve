@@ -223,3 +223,27 @@ export function checkHalfDepth({samples,caps,points,tips,inside,heading,headPosi
   near(tips.source,[226,206]);
   near(tips.destination,[226,58.6]);
 }
+
+// Check the learner's visible choices independently of how help was requested.
+export function checkSupport(frame,{move=null,buttons=false,answer=false}={}) {
+  const {guide,selected,suggestions,note,pointers,arrow}=frame;
+  assert.equal(guide?.token ?? null,move,"wrong guidance for this stage");
+  const expected=buttons ? [move[0],...(selected===move[0]?[move]:[])] : [];
+  assert.deepEqual(suggestions,expected,"unexpected suggested controls");
+  if(!answer) assert.doesNotMatch(note,/[URFDLB]|半回転|時計回り/);
+  if(!move) {
+    assert.equal(guide,null);
+    assert.equal(pointers.length,0);
+    assert.equal(arrow,null);
+  } else {
+    checkGuide(guide);
+    assert.ok(arrow && pointers.length===2 && pointers.every(p=>p.visible),"missing visible route");
+  }
+}
+
+// A moving edge's two positions determine the layer and angle, even
+// when the lesson deliberately withholds the notation from the learner.
+export function inferTurn(source,destination) {
+  const face=[...source].find(f=>destination.includes(f));
+  return [face,face+"'",face+"2"].find(t=>face && landing(source,t)===destination);
+}

@@ -112,3 +112,18 @@ export function guide(task,cube,index) {
   const destination=after.locate(cube.piece(source));
   return {token,reason,source,destination};
 }
+
+// Combine only a direct lift. Setup moves and sideways whites retain
+// the solver's single operation, including after a learner's detour.
+export function practiceGuide(task,cube) {
+  const count=flowers(cube).length;
+  if(count>=2) return null;
+  const next=guide(task,cube);
+  if(!next) return null;
+  const face=next.token[0];
+  const destination="U"+face;
+  const lift="FRBL".includes(face) && next.source==="D"+face &&
+    cube.sticker(next.source,"D")==="W" && cube.sticker(destination,"U")!=="W";
+  return {...next,...(lift ? {token:face+"2",destination,half:true} : {}),
+    automatic:true,visualOnly:count===1};
+}

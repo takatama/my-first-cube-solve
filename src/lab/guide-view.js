@@ -2,6 +2,12 @@ import {faceNormals,moveGeometry} from "../engine/cube.js";
 import {cubeProjection} from "../trainer/diagram.js";
 import {pieceTrace} from "./guidance.js";
 
+// The four congruent views used by halfGuide's depth split.
+export function liftView(face) {
+  const [x,,z]=faceNormals[face];
+  return [1.75*x-2.4*z,-1.7,1.75*z+2.4*x];
+}
+
 const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
 
 // Follow the same physical sticker, even when a setup move clears a slot.
@@ -25,6 +31,8 @@ export function guideView(pointers,current) {
   const face=faceNormals[pointers.moves[0][0]];
   const origin=cubeProjection(current).camera;
   function fits(view) {
+    const components=view.map(Math.abs);
+    if(Math.min(...components)<.60*Math.max(...components)) return false;
     const {camera,project}=cubeProjection(view);
     if(dot(camera,face)<.32) return false;
     return trace.every(({center,normal})=>{

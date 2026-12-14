@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -97,4 +97,19 @@ test("support rejects stale routes, wrong buttons and leaked answers",()=>{
   checkSupport({...route,suggestions:["R","R2"]},full);
   for(const suggestions of [[],["R","R"],["F","F2"]])
     assert.throws(()=>checkSupport({...route,suggestions},full));
+});
+
+test("reject transposed faces, ambiguous grips and stale instructions",()=>{
+  const row=[["U","上 U"],["L","左 L"],["F","前 F"],["R","右 R"],["B","奥 B"],["D","下 D"]];
+  checkFaceRow(row);
+  [row[1],row[3]]=[row[3],row[1]];
+  assert.throws(()=>checkFaceRow(row));
+  const cue={grips:[{move:"y",label:"←",lit:false},{move:"y'",label:"→",lit:true}],note:"→ で全体を右へ"};
+  checkGripCue(cue,"y'");
+  assert.throws(()=>checkGripCue(cue));
+  assert.throws(()=>checkGripCue({...cue,note:"← で全体を左へ"},"y'"));
+  cue.grips[0].lit=true;
+  assert.throws(()=>checkGripCue(cue,"y'"));
+  cue.grips[1].lit=false;
+  assert.throws(()=>checkGripCue(cue,"y'"));
 });

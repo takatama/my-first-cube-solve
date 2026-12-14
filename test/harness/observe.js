@@ -128,10 +128,19 @@ function read() {
     }
   }
   const canUndo=!document.querySelector("#undo").disabled;
+  const highlighted=b=>b.getClientRects().length && getComputedStyle(b).backgroundColor==="rgb(255, 220, 113)";
+  const row=id=>[...document.querySelectorAll(id+" button")].filter(b=>b.getClientRects().length)
+    .sort((a,b)=>{
+      // Narrow screens wrap the six choices onto two rows.
+      const first=a.getBoundingClientRect(),second=b.getBoundingClientRect();
+      return first.top-second.top || first.left-second.left;
+    });
+  const faceRow=row("#faces").map(b=>[b.dataset.face,b.innerText.trim()]);
+  const grips=row("#grips").map(b=>({move:b.dataset.move,label:b.innerText.trim(),lit:Boolean(highlighted(b))}));
   const suggestions=[...document.querySelectorAll("#faces button,#turns button")]
-    .filter(b=>b.getClientRects().length && getComputedStyle(b).backgroundColor==="rgb(255, 220, 113)")
+    .filter(highlighted)
     .map(b=>b.dataset.face || b.dataset.move);
-  return {suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  return {faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token || (mode==="daisy" && pointers.length) ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

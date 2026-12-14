@@ -19,7 +19,7 @@ const locked=()=>busy || Boolean(drag);
 const nextMode=()=>Object.keys(modes)[Object.keys(modes).indexOf(mode.value)+1];
 const parts=["","センター（1色）","エッジ（2色）","コーナー（3色）"];
 const label=id=>[...id].map(c=>colors[c]).join("と");
-const faces=[..."UFRLBD"];
+const faces=[..."ULFRBD"];
 const suffixes=["'","2",""];
 $("#faces").innerHTML=faces.map(f=>'<button data-face="'+f+'"><i></i>'+sides[f]+' '+f+'</button>').join("");
 $("#turns").innerHTML=["反時計回り","半回転","時計回り"].map(text=>
@@ -88,7 +88,7 @@ function draw(angle=view(),token,fraction=0) {
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token && (!pointers.half || angle===camera)) sequence.refresh(pointers,angle);
 }
-function message() {
+function message(suggestGrip) {
   if(demo && !hint) {
     if(done) return "デイジーの完成！ 同じ配置から、今度は自分でやってみよう。";
     if(demo.cube===task.cube) return "お手本 ｜ 白い辺を半回転で下から上へ。";
@@ -101,6 +101,7 @@ function message() {
     };
     return "できました！ "+(success[task.mode] ?? "工程が完成しました");
   }
+  if(suggestGrip) return "→ でキューブ全体を右に回して、白い辺を探そう。";
   if(feedback) return feedback;
   if(hint?.visualOnly) return hint.pointers && !(back && hint.pointers.half) ? "矢印を見て、どの面をどう回すか考えよう。" : "実線から点線へ。どの面を回すかな？";
   if(hint && hint.pointers && !(back && hint.pointers.half)) {
@@ -145,7 +146,11 @@ function sync() {
   if(part) progress=done?"1/1":"0/1";
   $("#progress").textContent=progress;
   pointers=task.id && !done ? edgePointers(task,cube,hint) : hint?.pointers ?? null;
-  $("#note").textContent=message();
+  // This is an introduction to a control, independent of the solution.
+  // Undoing the regrip restores the invitation along with the board.
+  const suggestGrip=guidedPractice() && !face && !hint && flowers(cube).length===2 &&
+    !history.some(previous=>flowers(previous.cube).length>=2);
+  $("#note").textContent=message(suggestGrip);
   $("#faces").hidden=$("#turns").hidden=Boolean(demo || actions || part);
   $("#walk").hidden=!actions;
   $("#walk p").textContent=actions?.[n]?.reason ?? "";
@@ -175,7 +180,10 @@ function sync() {
   $("#next").textContent=advanceMode()?"次の練習":"別の問題";
   $("#undo").classList.toggle("suggest",cross && recoverCross(cube,history.at(-1)?.cube));
   $("#grips").hidden=Boolean(demo || actions || part);
-  for(const b of $("#grips").children) b.disabled=done || guarded;
+  for(const b of $("#grips").children) {
+    b.disabled=done || guarded;
+    b.classList.toggle("suggest",suggestGrip && b.dataset.move==="y'");
+  }
   draw();
   if(!pointers) sequence.stop();
   else sequence.show(pointers);
@@ -220,7 +228,9 @@ function play(token) {
     if(task.mode==="daisy") {
       const lost=flowers(before).filter(id=>!flowers(cube).includes(id));
       if(lost.length) feedback=label(lost[0])+"の花びらが外れたよ。「戻す」でやり直せます。";
-      else if(flowers(cube).length>flowers(before).length) {
+      else if(guidedPractice() && token.startsWith("y") && flowers(cube).length===2) {
+        feedback="白い辺を見つけたら、上の空きに運ぼう。";
+      } else if(flowers(cube).length>flowers(before).length) {
         if(!guidedPractice() || flowers(cube).length>=2) feedback="白い辺が増えたよ。次の空きを探そう。";
       }
     }

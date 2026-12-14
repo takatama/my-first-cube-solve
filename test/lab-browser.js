@@ -6,7 +6,7 @@ import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
-import {checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -216,13 +216,30 @@ async function run(driver) {
         await support("R2");
         await move(driver,"R2");
         const two=await support();
+        checkGripCue(first);
+        checkGripCue(second);
+        checkGripCue(two,"y'");
+        for(const token of ["y","y'"]) {
+          await move(driver,token);
+          const rotated=await support();
+          checkGripCue(rotated);
+          assert.deepEqual(rotated.board,turn(two.board,token));
+          assert.equal(rotated.progress,"2/4");
+          await tap("#undo");
+          const restored=await support();
+          assert.deepEqual(restored.board,two.board);
+          checkGripCue(restored,"y'");
+        }
         assert.deepEqual(two.front,second.front,"do not aim the camera at the third answer");
+        await tap('[data-face="U"]');
+        checkGripCue(await inspect());
         await move(driver,"U");
-        await support();
+        checkGripCue(await support());
         await tap("#undo");
         assert.deepEqual((await support()).board,two.board);
         await tap("#hint");
         const help=await support("B",true);
+        checkGripCue(help);
         assert.deepEqual(help.board,two.board);
         assert.equal(help.moves,two.moves);
         await move(driver,"B");
@@ -231,6 +248,11 @@ async function run(driver) {
         assert.equal((await support()).selected,"B","undo keeps the chosen face");
         await move(driver,"F2");
         assert.match((await support("F2")).note,/外れ/);
+        await move(driver,"F2");
+        const recovered=await support();
+        assert.deepEqual(recovered.board,two.board);
+        checkGripCue(recovered);
+        await tap("#undo");
         await tap("#undo");
         assert.deepEqual((await support()).board,two.board);
         await tap("#reset");
@@ -249,6 +271,21 @@ async function run(driver) {
           await move(driver,token);
           await support();
         }
+        await open("daisy");
+        await tap("#practice");
+        for(const token of ["F","F","R","R"]) await move(driver,token);
+        const quarters=await support();
+        assert.deepEqual(quarters.board,two.board);
+        checkGripCue(quarters,"y'");
+        let previous=quarters;
+        for(const token of ["y'","F2","y'","F2"]) {
+          await move(driver,token);
+          const current=await support();
+          checkGripCue(current);
+          assert.deepEqual(current.board,turn(previous.board,token));
+          previous=current;
+        }
+        assert.ok(previous.done);
         await open("daisy");
         const boards=[];
         for(const reduced of [false,true]) {

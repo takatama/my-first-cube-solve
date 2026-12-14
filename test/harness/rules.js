@@ -55,7 +55,21 @@ export function layout({width,height,scroll,boxes}, previous) {
   });
 }
 
+export function checkFaceRow(row) {
+  assert.deepEqual(row,[["U","上 U"],["L","左 L"],["F","前 F"],["R","右 R"],["B","奥 B"],["D","下 D"]]);
+}
+
+export function checkGripCue({grips,note},expected=null) {
+  assert.deepEqual(grips.map(g=>[g.label,g.move]),[["←","y"],["→","y'"]]);
+  assert.deepEqual(grips.filter(g=>g.lit).map(g=>g.move),expected ? [expected] : []);
+  if(expected) {
+    assert.match(note,expected==="y'" ? /→.*全体.*右/ : /←.*全体.*左/);
+    assert.doesNotMatch(note,expected==="y'" ? /←/ : /→/);
+  } else assert.doesNotMatch(note,/[←→]/);
+}
+
 export function checkFrame(frame) {
+  if(frame.faceRow.length) checkFaceRow(frame.faceRow);
   checkSelection(frame);
   const purple="rgb(124, 58, 237)";
   if(frame.pointers.length) {

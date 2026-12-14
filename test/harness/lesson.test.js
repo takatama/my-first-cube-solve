@@ -1,0 +1,143 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {turnPointers,guideView} from "../../src/lab/guide-view.js";
+import {pieceTrace} from "../../src/lab/guidance.js";
+import {lesson, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
+import {checkGuide, petals, turn, moved} from "./rules.js";
+import {Cube} from "../../src/engine/cube.js";
+
+test("single target only, including alternative routes and regrips",()=>{
+  for(let seed=0;seed<8;seed++) {
+    const task=lesson("edge",seed);
+    assert.equal(complete(task,task.cube),false);
+    assert.equal(edgeRoute(task.cube,task.id).length,1);
+    for(const move of ["U","R","F","L","D","B","y","y'","F2","R2"]) {
+      const cube=task.cube.turn(move);
+      const route=edgeRoute(cube,task.id);
+      const final=cube.apply(route);
+      const position=final.locate(task.id);
+      assert.ok(position.startsWith("U") && final.sticker(position,"U")==="W");
+      assert.ok(complete(task,final));
+    }
+  }
+  const task=lesson("edge");
+  assert.equal(complete(task,task.cube.turn("F2")),false);
+  assert.equal(complete(task,task.cube.apply("R' R' R'")),true);
+});
+test("15 partial daisies and unseen scrambles, no stale destination",()=>{
+  const task=lesson("daisy");
+  const boards=Array.from({length:15},(_,i)=>task.cube.apply(["F2","R2","B2","L2"].filter((_,j)=>i>>j&1)));
+  for(let seed=3;seed<103;seed++) boards.push(lesson("daisy",seed).cube);
+  for(let cube of boards) {
+    for(let i=0;i<32 && !complete(task,cube);i++) {
+      const g=guide(task,cube,i);
+      checkGuide(g);
+      const route=turnPointers(cube,g);
+      const [source,f]=route.sourceSticker;
+      assert.deepEqual(route.destination,[g.destination,moved(source,g.token)(f)]);
+      const camera=guideView(route,[1.55,1.45,2.55]);
+      if(g.token.endsWith("2")) assert.equal(camera,null,"opposite normals need a fallback");
+      else {
+        assert.ok(camera);
+        assert.equal(guideView(route,camera),camera,"keep a usable view");
+      }
+      const previous=flowers(cube);
+      const after=turn(cube.snapshot(),g.token);
+      cube=cube.turn(g.token);
+      assert.deepEqual(cube.snapshot(),after);
+      assert.ok(previous.every(id=>flowers(cube).includes(id)));
+      assert.equal(flowers(cube).length,petals(after).length);
+    }
+    assert.equal(petals(cube.snapshot()).length,4);
+    assert.ok(complete(task,cube));
+  }
+});
+for(const mode of ["white-cross","three-slots","yellow-cross","yellow-alignment","three-more-corners","final-corners"]) {
+  test(mode+" tracked pieces and stage boundary",()=>{
+    for(let seed=0;seed<8;seed++) {
+      const task=lesson(mode,seed);
+      assert.ok(task.actions.length);
+      let cube=task.cube;
+      for(const [index,step] of task.actions.entries()) {
+        const g=guide(task,cube,index);
+        checkGuide(g);
+        assert.equal(g.token,step.token);
+        const next=cube.turn(step.token);
+        assert.deepEqual(next.snapshot(),turn(cube.snapshot(),step.token));
+        cube=next;
+      }
+      assert.ok(complete(task,cube,task.actions.length));
+      if(mode==="final-corners") for(const face of Object.values(cube.snapshot()))
+        assert.equal(new Set(Object.values(face)).size,1);
+    }
+  });
+}
+test("white cross hints keep aligned white edges and finish with matching sides",()=>{
+  for(let seed=0;seed<64;seed++) {
+    const task=lesson("cross",seed);
+    let cube=task.cube;
+    assert.equal(petals(cube.snapshot()).length,4);
+    const solved=c=>["F","R","B","L"].filter(f=>c.D["D"+f]==="W" && c[f]["D"+f]===c[f][f]);
+    for(let i=0;i<8 && !complete(task,cube);i++) {
+      const g=guide(task,cube,i);
+      checkGuide(g);
+      const before=solved(cube.snapshot());
+      cube=cube.turn(g.token);
+      assert.ok(before.every(f=>solved(cube.snapshot()).includes(f)));
+    }
+    assert.equal(solved(cube.snapshot()).length,4);
+    assert.ok(complete(task,cube));
+  }
+});
+
+test("the sideways example actually starts with a sideways white edge",()=>{
+  const {cube}=lesson("daisy",2);
+  assert.equal(petals(cube.snapshot()).length,3);
+  assert.ok(["UF","UR","UB","UL"].some(p=>cube.sticker(p,p[1])==="W"));
+});
+
+test("a cross edge cannot silently become a petal again",()=>{
+  const solved=new Cube().turn("x2");
+  assert.equal(recoverCross(solved.turn("y"),solved),false);
+  assert.equal(recoverCross(solved.turn("F2"),solved),true);
+});
+
+test("the cone base follows a half turn then changes axis without jumping",()=>{
+  const path=pieceTrace({sourceSticker:["UF","U"],moves:["F2","D"]});
+  const quarter=(path.length-1)/3;
+  // The entire F2 arc must clear the corners of a 3×3 face.
+  for(const {center:[x,y,z]} of path.slice(0,2*quarter+1)) {
+    assert.ok(Math.hypot(x,y)>1.5*Math.SQRT2);
+    assert.ok(Math.abs(Math.hypot(x,y)-2.23)<1e-6 && z===1);
+  }
+  const centers=[[0,2.23,1],[2.23,0,1],[0,-2.23,1],[1,-2.23,0]];
+  centers.forEach((expected,i)=>{
+    const {center}=path[i*quarter];
+    assert.ok(center.every((x,j)=>Math.abs(x-expected[j])<1e-6));
+  });
+});
+
+// Independent quarter-turn axes and intermediate sticker normals.
+for(const [face,axis,mid] of [
+  ["F",[0,0,1],[-1,0,0]], ["R",[1,0,0],[0,0,1]],
+  ["B",[0,0,-1],[1,0,0]], ["L",[-1,0,0],[0,0,-1]]
+]) test(face+"2 continues two matching quarter turns on one circle",()=>{
+  const previous=[..."FRBL".split(face)[0]].map(f=>f+"2");
+  const cube=lesson("daisy",0).cube.apply(previous);
+  const pointers=turnPointers(cube,{source:"D"+face,token:face+"2"});
+  assert.deepEqual(pointers.sourceSticker,["D"+face,"D"]);
+  assert.deepEqual(pointers.destination,["U"+face,"U"]);
+  const half=pieceTrace(pointers);
+  const twice=pieceTrace({...pointers,moves:[face,face]});
+  assert.equal(half.length,twice.length);
+  assert.ok(half.length>=3);
+  half.forEach(({center,normal},i)=>{
+    const angle=Math.PI*i/(half.length-1);
+    const expected=[mid[0]*Math.sin(angle),-Math.cos(angle),mid[2]*Math.sin(angle)];
+    for(let j=0;j<3;j++) {
+      assert.ok(Math.abs(normal[j]-expected[j])<1e-6);
+      assert.ok(Math.abs(center[j]-axis[j]-2.23*expected[j])<1e-6);
+      assert.ok(Math.abs(center[j]-twice[i].center[j])<1e-6);
+    }
+  });
+});

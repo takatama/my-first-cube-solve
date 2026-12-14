@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Cube} from "../../src/engine/cube.js";
+import {checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+
+test("face cycles independently predict every sticker",()=>{
+  const cube = new Cube().apply("F2 U B' R D2 L");
+  for(const face of [..."URFDLBxyz","Dw","Uw"]) for(const suffix of ["","'","2"]) {
+    const token=face+suffix;
+    assert.deepEqual(turn(cube.snapshot(),token),cube.turn(token).snapshot(),token);
+  }
+});
+test("a stale or reversed marker fails even when present",()=>{
+  const guide={source:"DR",destination:"UR",token:"R2"};
+  checkGuide(guide);
+  for(const destination of ["UF","DR",null]) assert.throws(()=>checkGuide({...guide,destination}));
+  assert.throws(()=>checkGuide({source:"FR",destination:"UR",token:"R'"}));
+});
+test("white corners are not petals",()=>{
+  const board=new Cube().apply("x2 F2").snapshot();
+  board.U.UFR="W";
+  assert.deepEqual(petals(board),["UF"]);
+});
+test("reject occlusion, small targets, shifts, overlap and missing controls",()=>{
+  const a={id:"A",x:0,y:0,w:48,h:48,hit:true};
+  const b={...a,x:56,id:"B"};
+  const base={width:320,height:568,scroll:[320,568],boxes:[a,b]};
+  layout(base);
+  for(const patch of [{hit:false},{w:47},{x:58},{x:55},{x:300}])
+    assert.throws(()=>layout({...base,boxes:[a,{...b,...patch}]},base));
+  assert.throws(()=>layout({...base,boxes:[]}));
+});
+
+test("miniature arrow geometry distinguishes quarter, inverse and half turns",()=>{
+  const clockwise=[[0,-50],[30,10]];
+  checkArc("F",clockwise);
+  checkArc("F2",[[0,-50],[0,50]]);
+  assert.throws(()=>checkArc("F'",clockwise),/winding/);
+  assert.throws(()=>checkArc("F2",clockwise),/half turn/);
+  assert.throws(()=>checkArc("F",[[0,0],[10,50]]),/collapsed/);
+});
+
+test("a straight chord or reversed turn cannot pass the white edge guide",()=>{
+  const from={screen:[100,50],radius:[0,-50],base:[100,25]},to={base:[175,100]};
+  checkQuarterTrace("F",from,to,[153.03,46.97]);
+  assert.throws(()=>checkQuarterTrace("F",from,to,[135.36,64.64]),/45°/);
+  assert.throws(()=>checkQuarterTrace("F",from,to,[137.5,62.5]),/45°/);
+  assert.throws(()=>checkQuarterTrace("F'",from,to,[153.03,46.97]),/winding/);
+});
+
+test("reject leaked playback state and reversed views",()=>{
+  const frame={board:new Cube().turn("x2").snapshot(),front:["U:U","F:F","R:R"],moves:0,canUndo:false,done:false,guide:null};
+  checkRestart(frame,frame);
+  for(const patch of [{board:turn(frame.board,"F")},{front:["D:D","B:B","L:L"]},{moves:1},{canUndo:true},{done:true}])
+    assert.throws(()=>checkRestart(frame,{...frame,...patch}));
+});
+test("reject a different edge, a reversed turn and false progress",()=>{
+  const board=new Cube().turn("x2").snapshot();
+  const before={board,guide:{source:"DF",destination:"LF",token:"F"},pointers:[{kind:"source",at:"DF:D"}]};
+  const after={board:turn(board,"F"),progress:"0/4",moves:0,canUndo:false};
+  checkLift(before,after);
+  assert.throws(()=>checkLift({...before,pointers:[{kind:"source",at:"DR:D"}]},after));
+  assert.throws(()=>checkLift(before,{...after,board:turn(board,"F'")}));
+  assert.throws(()=>checkLift(before,{...after,progress:"4/4"}));
+});
+
+test("reject face-on Daisy views even with both cones present",()=>{
+  const pointers=[{kind:"source",at:"DF:D"},{kind:"destination",at:"LF:L"}]
+    .map(p=>({...p,main:true,visible:true,inside:true}));
+  checkObliqueGuide({F:100,L:73,D:71},pointers);
+  for(const areas of [{F:100,L:10,D:16},{F:100,L:20,D:36},{F:100,L:73},{F:100,L:73,U:71}])
+    assert.throws(()=>checkObliqueGuide(areas,pointers));
+  for(const patch of [{main:false},{inside:false}])
+    assert.throws(()=>checkObliqueGuide({F:100,L:73,D:71},[pointers[0],{...pointers[1],...patch}]));
+});
+
+test("half turns reject overlays, a reverse arc, exposed rear cap and clipping",()=>{
+  const points=[];
+  for(const [i,p] of [[0,[226,243]],[16,[173,174]],[32,[151,81]],[48,[173,18]],[64,[226,22]]]) points[i]=p;
+  const actual={samples:["arc","cube","destination"],caps:["source"],inside:true,heading:20,headPosition:[215,16],
+    points,tips:{source:[226,206],destination:[226,59]}};
+  checkHalfDepth(actual);
+  for(const patch of [{samples:["arc","destination","destination"]},{caps:["source","destination"]},
+    {points:points.slice().reverse()},{inside:false},{heading:180}])
+    assert.throws(()=>checkHalfDepth({...actual,...patch}));
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkTurnControls,checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -144,4 +144,16 @@ test("reject camera jumps, shifted stickers and blind turn previews on selection
     {projection:before.projection.map(([id,x,...box])=>[id,x+1,...box])},
     {previews:[{...preview,arc:null}]},{previews:[{...preview,stickers:[["R:R","B"]]}]}])
     assert.throws(()=>checkStableSelection(before,{...after,...patch},"L"));
+});
+
+test("reject a lost choice, inactive turn buttons and a stale selection",()=>{
+  const active={selected:"R",previews:["R'","R2","R"].map(move=>({move,disabled:false}))};
+  const idle={previews:Array.from({length:3},()=>({disabled:true}))};
+  checkTurnControls(active,"R");
+  checkTurnControls(idle);
+  assert.throws(()=>checkTurnControls(idle,"R"));
+  assert.throws(()=>checkTurnControls({...idle,selected:"R"},"R"));
+  assert.throws(()=>checkTurnControls({...active,selected:"L"},"R"));
+  assert.throws(()=>checkTurnControls(active));
+  assert.throws(()=>checkTurnControls({previews:active.previews}));
 });

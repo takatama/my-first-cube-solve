@@ -127,6 +127,18 @@ export function guide(task,cube,index) {
   return {token,reason,source,destination};
 }
 
+function canLiftDirectly(cube,face) {
+  return "FRBL".includes(face) && cube.sticker("D"+face,"D")==="W" &&
+    cube.sticker("U"+face,"U")!=="W";
+}
+
+// Only retain the layer halfway through a lift. A different white edge
+// may already have reached the top on the first quarter turn.
+export function unfinishedLift(before,after,token) {
+  return !token.endsWith("2") && canLiftDirectly(before,token[0]) &&
+    after.sticker("U"+token[0],"U")!=="W";
+}
+
 // Combine only a direct lift. Setup moves and sideways whites retain
 // the solver's single operation, including after a learner's detour.
 export function practiceGuide(task,cube) {
@@ -136,8 +148,7 @@ export function practiceGuide(task,cube) {
   if(!next) return null;
   const face=next.token[0];
   const destination="U"+face;
-  const lift="FRBL".includes(face) && next.source==="D"+face &&
-    cube.sticker(next.source,"D")==="W" && cube.sticker(destination,"U")!=="W";
+  const lift=next.source==="D"+face && canLiftDirectly(cube,face);
   return {...next,...(lift ? {token:face+"2",destination,half:true} : {}),
     automatic:true,visualOnly:count===1};
 }

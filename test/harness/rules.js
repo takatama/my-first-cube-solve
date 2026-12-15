@@ -157,6 +157,14 @@ export function checkStableSelection(before,after,face) {
   }
 }
 
+// The scenario names the next usable face independently of the app's hint.
+export function checkTurnControls(frame,expected=null) {
+  assert.equal(frame.selected ?? null,expected,"unexpected face after turn");
+  const moves=expected ? [expected+"'",expected+"2",expected] : [];
+  assert.deepEqual(frame.previews.filter(p=>!p.disabled).map(p=>p.move),moves,
+    "wrong set of available turns");
+}
+
 export function checkSelection({depth,selected,layer,previews,board,mode,done,pointers}) {
   if(!selected) {
     assert.equal(layer.length,0);

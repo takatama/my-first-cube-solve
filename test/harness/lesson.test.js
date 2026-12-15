@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {turnPointers,guideView} from "../../src/lab/guide-view.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
-import {lesson, practiceGuide, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
+import {lesson, practiceGuide, unfinishedLift, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
 import {checkGuide, petals, turn, moved} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
 
@@ -163,6 +163,22 @@ test("practice follows current progress after detours and protects existing peta
       assert.equal(board.D[cue.source],"W");
       assert.equal(petals(after).length,count+1);
       assert.deepEqual(after,turn(turn(board,cue.token[0]),cue.token[0]));
+    }
+  }
+});
+
+test("retain only an incomplete lift that another identical quarter turn finishes",()=>{
+  const moves=["U","D","F","R","B","L","F2","R2","F'","R'","y","y'"];
+  const start=lesson("daisy").cube;
+  for(const a of moves) for(const b of moves) {
+    const cube=start.apply([a,b]);
+    const board=cube.snapshot();
+    const count=petals(board).length;
+    for(const token of moves) {
+      const once=turn(board,token);
+      const twice=turn(once,token);
+      const expected=petals(once).length===count && petals(twice).length===count+1;
+      assert.equal(unfinishedLift(cube,cube.turn(token),token),expected,[a,b,token].join(" "));
     }
   }
 });

@@ -6,7 +6,7 @@ import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
-import {checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -222,6 +222,12 @@ async function run(driver) {
         };
         await advance(1,1500);
         await rightward(initial.board.F.F);
+        // Do not use move() for the second tap: it would silently reselect the face.
+        const repeatTurn=async token=>{
+          await tap('[data-move="'+token+'"]');
+          await advance(6,100);
+          return inspect();
+        };
         const first=await support("R2");
         checkFrontRight(first,"B");
         checkRegrip(initial,first,"y'");
@@ -273,6 +279,7 @@ async function run(driver) {
         await support("R2");
         await move(driver,"R2");
         const lifted=await inspect();
+        checkTurnControls(lifted);
         assert.deepEqual(lifted.board,turn(first.board,"R2"));
         await advance(1,350);
         await rightward(lifted.board.F.F);
@@ -352,8 +359,8 @@ async function run(driver) {
         for(const direction of ["F","F'"]) {
           await tap("#reset");
           await move(driver,direction);
-          await support(direction);
-          await move(driver,direction);
+          checkTurnControls(await support(direction),"F");
+          checkTurnControls(await repeatTurn(direction));
           const alternative=await support("R2");
           assert.deepEqual(alternative.board,turn(initial.board,"F2"));
           assert.equal(alternative.moves,2);
@@ -362,15 +369,42 @@ async function run(driver) {
           await tap("#reset");
           await support("R2");
           await move(driver,direction);
-          await support(direction);
-          await move(driver,direction);
+          const middle=await support(direction);
+          checkTurnControls(middle,"R");
+          assert.equal(middle.moves,1);
+          const raised=await repeatTurn(direction);
+          checkTurnControls(raised);
+          assert.deepEqual(raised.board,lifted.board);
           const split=await support("R2");
           assert.deepEqual(split.board,second.board);
           assert.equal(split.moves,2);
           await tap("#undo");
-          assert.deepEqual((await support(direction)).board,turn(first.board,direction));
+          const undoneHalf=await support(direction);
+          assert.deepEqual(undoneHalf.board,turn(first.board,direction));
+          checkTurnControls(undoneHalf,"R");
+          checkTurnControls(await repeatTurn(direction));
         }
         await tap("#reset");
+        await support("R2");
+        await move(driver,"R");
+        const midway=await inspect();
+        checkTurnControls(midway,"R");
+        const quickRepeat=await repeatTurn("R");
+        assert.deepEqual(quickRepeat.board,lifted.board);
+        checkTurnControls(quickRepeat);
+        await tap("#undo");
+        checkTurnControls(await inspect(),"R");
+        await tap('[data-face="L"]');
+        const switchedFace=await inspect();
+        checkStableSelection(midway,switchedFace,"L");
+        checkTurnControls(switchedFace,"L");
+        await tap("#undo");
+        assert.deepEqual((await inspect()).board,first.board);
+        await move(driver,"R");
+        await move(driver,"y'");
+        checkTurnControls(await inspect());
+        await tap("#reset");
+        checkTurnControls(await inspect());
         await support("R2");
         await move(driver,"R2");
         await advance(1,350);
@@ -497,7 +531,8 @@ async function run(driver) {
         await tap("#practice");
         await advance(1,1500);
         await move(driver,"R");
-        await move(driver,"R");
+        checkTurnControls(await inspect(),"R");
+        checkTurnControls(await repeatTurn("R"));
         assert.deepEqual((await inspect()).board,boards[0]);
         await advance(1,350);
         const instant=await inspect();
@@ -511,7 +546,10 @@ async function run(driver) {
             const hint=await inspect();
             assert.equal(hint.guide.token,"R");
             assert.deepEqual(hint.board,before.board);
-            await move(driver,"R");
+            if(part===0) {
+              await move(driver,"R");
+              checkTurnControls(await inspect(),"R");
+            } else checkTurnControls(await repeatTurn("R"));
           }
           assert.deepEqual((await inspect()).board,boards[i]);
         }

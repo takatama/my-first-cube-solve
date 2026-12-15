@@ -33,12 +33,15 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
   function next() {
     const count=flowers(cube).length;
     const timing=timingFor(tempo,count);
-    const face="FRBL"[count];
+    const regrip=count>0 && !manual;
+    const face=manual ? "FRBL"[count] : "F";
     const hint={source:"D"+face,destination:"U"+face,token:face+"2"};
-    const route=!manual && turnPointers(cube,hint);
+    const ready=regrip ? cube.turn("y'") : cube;
+    const route=!manual && turnPointers(ready,hint);
     const target=route && liftView(face);
     if(target) hint.pointers={...route,timing,half:true};
     phase(480,()=>{
+      cube=ready;
       if(target) camera=target;
       show(cube,camera,hint);
       phase(timing.source+timing.arc+timing.hold,()=>{
@@ -58,7 +61,10 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
           phase(480,finish,t=>draw(orbitView(camera,result,t)));
         },t=>draw(camera,hint.token,t));
       });
-    },t=>{ if(target) draw(orbitView(camera,target,t)); });
+    },t=>{
+      if(regrip) draw(camera,"y'",t);
+      else if(target) draw(orbitView(camera,target,t));
+    });
   }
   phase(1500,next);
   return ()=>cancelAnimationFrame(frame);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -112,4 +112,15 @@ test("reject transposed faces, ambiguous grips and stale instructions",()=>{
   assert.throws(()=>checkGripCue(cue,"y'"));
   cue.grips[1].lit=false;
   assert.throws(()=>checkGripCue(cue,"y'"));
+});
+
+test("a right regrip moves smoothly and preserves progress and user history",()=>{
+  checkRightward([125,134,156,185,209,234]);
+  for(const xs of [[234,209,185,156,134,125],[125,134,156,134,156,185],[125,125,234,234,234],[125,134,null,185,209]])
+    assert.throws(()=>checkRightward(xs));
+  const before={board:new Cube().apply("x2 F2").snapshot(),progress:"1/4",moves:1,canUndo:true};
+  const after={...before,board:turn(before.board,"y'")};
+  checkRegrip(before,after,"y'");
+  for(const patch of [{board:turn(before.board,"y")},{moves:2},{progress:"2/4"},{canUndo:false}])
+    assert.throws(()=>checkRegrip(before,{...after,...patch},"y'"));
 });

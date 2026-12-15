@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {checkRestart,checkLift,checkObliqueGuide} from "./rules.js";
+import {checkRegrip,checkRestart,checkLift,checkObliqueGuide} from "./rules.js";
 
 // Observe the DOM at 10 ms intervals on the harness clock. Stop at each
 // completed guide so the normal browser audit can inspect its geometry.
@@ -35,15 +35,18 @@ async function untilTurn() {
 
 export async function measureDemo(evaluate,inspect) {
   const steps=[];
+  let previous;
   for(let i=0;i<4;i++) {
     const timing=await evaluate("("+untilGuide.toString()+")()");
     const cue=await inspect();
-    assert.equal(cue.guide.token,"FRBL"[i]+"2");
+    assert.equal(cue.guide.token,"F2");
+    if(previous) checkRegrip(previous,cue,"y'");
     const ratio=checkObliqueGuide(cue.faceAreas,cue.pointers,cue.depth);
     assert.ok(cue.arrow?.inside && cue.pointers.every(p=>p.visible));
     const finish=await evaluate("("+untilTurn.toString()+")()");
     const result=await inspect();
     checkLift(cue,result);
+    previous=result;
     assert.equal(result.progress,(i+1)+"/4");
     const times={...timing,...finish};
     assert.ok(Object.values(times).every(n=>n>0),JSON.stringify(times));

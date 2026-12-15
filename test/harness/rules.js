@@ -261,3 +261,20 @@ export function inferTurn(source,destination) {
   const face=[...source].find(f=>destination.includes(f));
   return [face,face+"'",face+"2"].find(t=>face && landing(source,t)===destination);
 }
+
+// Sample the same colored center across a change of face names.
+export function checkRightward(xs) {
+  assert.ok(xs.length>=5 && xs.every(Number.isFinite),"lost center while moving right");
+  assert.ok(xs[0]<180 && xs.at(-1)>180,"center must cross the screen");
+  for(let i=1;i<xs.length;i++) {
+    const delta=xs[i]-xs[i-1];
+    assert.ok(delta>0 && delta<32,"reversed or discontinuous horizontal movement: "+xs);
+  }
+}
+
+export function checkRegrip(before,after,token) {
+  assert.deepEqual(after.board,turn(before.board,token),"wrong regrip");
+  assert.equal(after.progress,before.progress);
+  assert.equal(after.moves,before.moves,"automatic regrip counted as input");
+  assert.equal(after.canUndo,before.canUndo);
+}

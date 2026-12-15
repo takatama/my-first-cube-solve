@@ -29,13 +29,30 @@ const guidedPractice=()=>!demo && task.mode==="daisy" && seed===0;
 
 // Leave the initial view intact briefly, as in the demonstration.
 // Any interaction cancels the pending frame through sync() or play().
-function offerPractice(delay=0) {
+function offerPractice(delay=0,before=null) {
   if(!guidedPractice() || done) return;
-  const cue=practiceGuide(task,cube);
+  // Only offer the demonstrated regrip after the matching first lift.
+  // A different first petal, manual view or an early input keeps its orientation.
+  const regrip=before && !flowers(before).length && params.get("view")!=="manual" &&
+    cube.key===task.cube.turn("F2").key;
+  const ready=regrip ? cube.turn("y'") : cube;
+  const cue=practiceGuide(task,ready);
   if(!cue) return;
   const start=performance.now();
   function offer(now) {
     if(now-start<delay) return orbit=requestAnimationFrame(offer);
+    if(regrip) {
+      const from=view(),to=liftView("F");
+      return moveToHint(from,to,"y'",()=>{
+        // Commit only on arrival. Interruption leaves the learner's board intact.
+        cube=ready;
+        camera=to;
+        back=false;
+        hint=cue;
+        hint.pointers={...turnPointers(cube,hint),half:true};
+        sync();
+      });
+    }
     hint=cue;
     if(params.get("view")==="manual") return sync();
     showDaisyHint();
@@ -235,7 +252,7 @@ function play(token) {
       }
     }
     if(task.mode==="edge" && !done) feedback="白が上を向くように矢印を見てみよう。";
-  },()=>offerPractice(350));
+  },()=>offerPractice(350,previous.cube));
 }
 function advanceMode() {
   if(!nextMode()) return false;
@@ -269,15 +286,20 @@ function showDaisyHint() {
   hint.pointers=hint.half ? {...route,half:true} : route;
   camera=to;
   back=false;
-  if(to===from || matchMedia("(prefers-reduced-motion: reduce)").matches) return sync();
+  if(to===from) return sync();
+  moveToHint(from,to,null,sync);
+}
+function moveToHint(from,to,token,finish) {
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
   sequence.stop();
   pointers=null;
-  $("#note").textContent="見やすい角度に移動中";
+  $("#note").textContent=token ? "キューブ全体を右に持ち替えています。" : "見やすい角度に移動中";
   const start=performance.now();
   function tick(now) {
     const t=Math.max(0,(now-start)/480);
-    if(t>=1) return sync();
-    draw(orbitView(from,to,t*t*(3-2*t)));
+    if(t>=1) return finish();
+    const eased=t*t*(3-2*t);
+    draw(orbitView(from,to,eased),token,eased);
     orbit=requestAnimationFrame(tick);
   }
   orbit=requestAnimationFrame(tick);

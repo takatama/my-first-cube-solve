@@ -110,6 +110,10 @@ function read() {
     const rect=path.getBoundingClientRect();
     return rect.right>flip.left && rect.bottom>flip.top;
   });
+  const projection=[...document.querySelectorAll("#cube [data-sticker]")].map(n=>{
+    const {x,y,width,height}=n.getBoundingClientRect();
+    return [n.dataset.sticker,x,y,width,height];
+  });
   const front=[...document.querySelectorAll("#cube [data-sticker]")].map(s=>s.dataset.sticker).sort();
   // Sample the painted paths, not axis-aligned bounding boxes. An oblique
   // sticker can have a large bounding box even when almost edge-on.
@@ -147,7 +151,7 @@ function read() {
   const suggestions=[...document.querySelectorAll("#faces button,#turns button")]
     .filter(highlighted)
     .map(b=>b.dataset.face || b.dataset.move);
-  return {buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  return {projection,buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token || (mode==="daisy" && pointers.length) ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

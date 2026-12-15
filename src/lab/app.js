@@ -1,4 +1,5 @@
 import "./style.css";
+import {faceNormals} from "../engine/cube.js";
 import {demonstrate} from "./daisy-demo.js";
 import {guideView,turnPointers,liftView} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
@@ -15,6 +16,12 @@ let task, cube, history, face, hint, feedback, done, back, busy, drag;
 let camera, pointers, orbit, demo;
 const sequence=pointSequence($("#stage"));
 const view=()=>back?camera.map(v=>-v):camera;
+// Keep the learner's camera. Only the turn thumbnails need the selected center.
+function previewView() {
+  const angle=view();
+  return face && angle.some((v,i)=>v*faceNormals[face][i]<0) ? angle.map(v=>-v) : angle;
+}
+const conflictingHint=()=>task.mode==="daisy" && face && hint && face!==hint.token[0];
 const locked=()=>busy || Boolean(drag);
 const nextMode=()=>Object.keys(modes)[Object.keys(modes).indexOf(mode.value)+1];
 const parts=["","センター（1色）","エッジ（2色）","コーナー（3色）"];
@@ -34,7 +41,7 @@ function offerPractice(delay=0,regripRequested=false) {
   const regrip=regripRequested && params.get("view")!=="manual";
   const ready=regrip ? cube.turn("y'") : cube;
   const cue=practiceGuide(task,ready);
-  if(!cue) return;
+  if(!cue || (face && cue.token[0]!==face)) return;
   const start=performance.now();
   function offer(now) {
     if(now-start<delay) return orbit=requestAnimationFrame(offer);
@@ -92,12 +99,12 @@ function reset(intro=false) {
 function draw(angle=view(),token,fraction=0) {
   const focus=task.part && done ? [task.part] : [];
   const reversedLift=hint?.pointers?.half && back;
-  const pieceMarks=hint && (!hint.pointers || reversedLift) && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
+  const pieceMarks=hint && !conflictingHint() && (!hint.pointers || reversedLift) && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !pointers.half && !token ? {...pointers,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
-  if(demo || pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
+  if(demo || hint?.pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token && (!pointers.half || angle===camera)) sequence.refresh(pointers,angle);
@@ -115,6 +122,7 @@ function message(suggestGrip) {
     };
     return "できました！ "+(success[task.mode] ?? "工程が完成しました");
   }
+  if(conflictingHint()) return sides[face]+"面を選択中。下の見本で回し方を選ぼう。";
   if(suggestGrip) return "→ でキューブ全体を右に回して、白い辺を探そう。";
   if(feedback) return feedback;
   if(hint?.visualOnly) return hint.pointers && !(back && hint.pointers.half) ? "矢印を見て、どの面をどう回すか考えよう。" : "実線から点線へ。どの面を回すかな？";
@@ -159,7 +167,7 @@ function sync() {
   if(task.mode==="daisy") progress=flowers(board).length+"/4";
   if(part) progress=done?"1/1":"0/1";
   $("#progress").textContent=progress;
-  pointers=task.id && !done ? edgePointers(task,cube,hint) : hint?.pointers ?? null;
+  pointers=task.id && !done ? edgePointers(task,cube,hint) : conflictingHint() ? null : hint?.pointers ?? null;
   // This is an introduction to a control, independent of the solution.
   // Undoing the regrip restores the invitation along with the board.
   const suggestGrip=guidedPractice() && !face && !hint && flowers(cube).length===2 &&
@@ -170,7 +178,7 @@ function sync() {
   $("#walk p").textContent=actions?.[n]?.reason ?? "";
   $("#step").textContent=hint ? describe(hint.token)+"  "+hint.token : "完了";
   $("#step").disabled=done;
-  const suggested=hint?.visualOnly ? null : hint?.token;
+  const suggested=conflictingHint() || hint?.visualOnly ? null : hint?.token;
   for(const button of $("#faces").children) {
     const f=button.dataset.face;
     button.setAttribute("aria-pressed",String(f===face));
@@ -178,13 +186,14 @@ function sync() {
     button.classList.toggle("suggest",suggested?.[0]===f);
     button.disabled=done || guarded;
   }
+  const preview=previewView();
   [...$("#turns").children].forEach((button,i)=>{
     const token=face && face+suffixes[i];
     if(token) button.dataset.move=token;
     else delete button.dataset.move;
     button.querySelector("strong").textContent=token ?? ["↶","180°","↷"][i];
     button.querySelector("span").innerHTML=token ? cubeSvg(cube,{
-      view:view(),token,turnArc:true,miniature:true,tight:true,dim:true,shadow:false,label:describe(token)
+      view:preview,token,turnArc:true,miniature:true,tight:true,dim:true,shadow:false,label:describe(token)
     }) : "";
     button.classList.toggle("suggest",Boolean(token && suggested===token));
     button.disabled=!token || done || guarded;
@@ -199,7 +208,8 @@ function sync() {
     b.classList.toggle("suggest",suggestGrip && b.dataset.move==="y'");
   }
   draw();
-  if(!pointers) sequence.stop();
+  if(conflictingHint()) sequence.hide();
+  else if(!pointers) sequence.stop();
   else sequence.show(pointers);
 }
 function animate(ms,render,finish,afterSync) {
@@ -226,7 +236,7 @@ function play(token) {
   sequence.stop();
   cancelAnimationFrame(orbit);
   const previous={cube,face,back,hint,feedback,camera};
-  if(hint?.token!==token) hint=null;
+  if(hint?.token!==token && !hint?.pointers?.half) hint=null;
   animate(token.endsWith("2")?520:360,t=>draw(view(),token,t),()=>{
     const before=cube;
     history.push(previous);
@@ -316,8 +326,6 @@ function activate(event) {
   }
   if(b.dataset.face) {
     face=b.dataset.face;
-    const [axis,sign]=({R:[0,1],L:[0,-1],U:[1,1],D:[1,-1],F:[2,1],B:[2,-1]})[face];
-    if(view()[axis]*sign<0) back=!back;
     feedback="";
   }
   if(b.dataset.move) return play(b.dataset.move);
@@ -342,11 +350,11 @@ function activate(event) {
     else if(task.part) { back=false; feedback="正面の"+[null,"真ん中","上の中央","右上"] [task.part.length]+"を見てみよう。"; }
     else {
       hint=guide(task,cube,history.length);
+      if(conflictingHint()) face=null;
       if(task.mode==="daisy" && hint && params.get("view")!=="manual") return showDaisyHint();
     }
   }
   sync();
-  if(b.dataset.face && !hint && guidedPractice() && practiceGuide(task,cube)?.token[0]===face) offerPractice();
 }
 stage.onpointerdown=e=>{
   if(demo || locked() || !e.isPrimary) return;

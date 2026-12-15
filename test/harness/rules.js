@@ -143,6 +143,20 @@ export function checkFrame(frame) {
   }
 }
 
+// Choosing a layer may change its emphasis, but not any projected sticker.
+export function checkStableSelection(before,after,face) {
+  assert.equal(after.selected,face);
+  assert.deepEqual(after.board,before.board);
+  assert.equal(after.moves,before.moves);
+  assert.equal(after.canUndo,before.canUndo);
+  assert.equal(after.projection.length,27);
+  assert.deepEqual(after.projection,before.projection,"selection changed the main view");
+  for(const preview of after.previews) {
+    assert.equal(preview.arc,preview.move,"direction missing on a hidden face");
+    assert.ok(preview.stickers.some(([id])=>id===face+":"+face),"preview hides the selected face");
+  }
+}
+
 export function checkSelection({depth,selected,layer,previews,board,mode,done,pointers}) {
   if(!selected) {
     assert.equal(layer.length,0);

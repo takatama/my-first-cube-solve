@@ -88,8 +88,15 @@ export function pointSequence(stage) {
   const paths=overlay.querySelectorAll("g path");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let half, frame, key, progress=0, trace, angle, points;
+  // Let the current cue finish offscreen so reselecting its face never replays it.
+  let hidden=false;
+  function hide() {
+    hidden=true;
+    overlay.setAttribute("hidden","");
+  }
 
   function paint() {
+    if(hidden) return;
     if(half) {
       overlay.setAttribute("hidden","");
       return half(progress);
@@ -102,6 +109,7 @@ export function pointSequence(stage) {
   }
   function refresh(pointers,view) {
     if(pointers) {
+      hidden=false;
       trace=pieceTrace(pointers);
       angle=view;
       half=pointers.half ? halfGuide(stage.querySelector("#cube svg"),view,trace,pointers) : null;
@@ -134,5 +142,5 @@ export function pointSequence(stage) {
     tick(start);
   }
   new ResizeObserver(()=>{ if(key) refresh(); }).observe(stage);
-  return {show,stop,refresh};
+  return {show,stop,refresh,hide};
 }

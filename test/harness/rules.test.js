@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -133,4 +133,15 @@ test("front and right must agree with the screen and painted controls",()=>{
   assert.throws(()=>checkFrontRight(frame,"O"));
   assert.throws(()=>checkFrontRight({...frame,centerX:{F:235,R:125}},"B"));
   assert.throws(()=>checkFaceColors({...frame,buttonColors:{...frame.buttonColors,R:frame.buttonColors.F}}));
+});
+
+test("reject camera jumps, shifted stickers and blind turn previews on selection",()=>{
+  const before={board:{},moves:0,canUndo:false,projection:Array.from({length:27},(_,i)=>[String(i),i,10,20,20])};
+  const preview={move:"L",arc:"L",stickers:[["L:L","G"]]};
+  const after={...before,selected:"L",previews:[preview]};
+  checkStableSelection(before,after,"L");
+  for(const patch of [{projection:before.projection.map(([id,...box])=>["back"+id,...box])},
+    {projection:before.projection.map(([id,x,...box])=>[id,x+1,...box])},
+    {previews:[{...preview,arc:null}]},{previews:[{...preview,stickers:[["R:R","B"]]}]}])
+    assert.throws(()=>checkStableSelection(before,{...after,...patch},"L"));
 });

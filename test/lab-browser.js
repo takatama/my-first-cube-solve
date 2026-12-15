@@ -6,7 +6,7 @@ import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
-import {checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -69,10 +69,18 @@ async function run(driver) {
         await advance(1,1);
         assert.equal(await visual(),before);
         assert.deepEqual((await inspect()).board,start.board);
+        await tap("#flip");
+        const reverse=await inspect();
+        assert.notDeepEqual(reverse.front,start.front);
+        for(const face of "ULBDRF") {
+          await tap('[data-face="'+face+'"]');
+          checkStableSelection(reverse,await inspect(),face);
+        }
+        await tap("#flip");
         for(const face of "ULBDRF") {
           await tap('[data-face="'+face+'"]');
           const selection=await inspect();
-          assert.equal(selection.selected,face);
+          checkStableSelection(start,selection,face);
           assert.deepEqual(selection.board,start.board);
           assert.equal(selection.moves,0);
           layout(selection,start);
@@ -217,6 +225,18 @@ async function run(driver) {
         const first=await support("R2");
         checkFrontRight(first,"B");
         checkRegrip(initial,first,"y'");
+        await tap('[data-face="L"]');
+        const left=await inspect();
+        checkStableSelection(first,left,"L");
+        checkSupport(left);
+        assert.match(left.note,/左面/);
+        await advance(20,100);
+        assert.deepEqual(await inspect(),left);
+        await tap('[data-face="R"]');
+        const restored=await inspect();
+        checkStableSelection(first,restored,"R");
+        checkSupport(restored,{move:"R2",buttons:true,answer:true});
+
         await tap("#flip");
         assert.match((await inspect()).note,/実線から点線へ/);
         await tap("#flip");
@@ -225,6 +245,28 @@ async function run(driver) {
         const quarter=await support("R",true);
         assert.deepEqual(quarter.board,first.board);
         assert.equal(quarter.canUndo,false);
+        await tap('[data-face="B"]');
+        const hidden=await inspect();
+        checkStableSelection(quarter,hidden,"B");
+        checkSupport(hidden);
+        await tap("#hint");
+        const requested=await support("R",true);
+        assert.equal(requested.selected,undefined);
+        assert.deepEqual(requested.board,first.board);
+        await tap('[data-face="L"]');
+        await move(driver,"L2");
+        assert.deepEqual((await inspect()).board,turn(first.board,"L2"));
+        await tap("#undo");
+        const undone=await inspect();
+        checkStableSelection(quarter,undone,"L");
+        checkSupport(undone);
+        await advance(25,100);
+        checkStableSelection(quarter,await inspect(),"L");
+        await tap("#reset");
+        const earlySelection=await inspect();
+        await tap('[data-face="F"]');
+        await advance(25,100);
+        checkStableSelection(earlySelection,await inspect(),"F");
         await tap("#reset");
         await support("R2");
         await tap('[data-face="R"]');

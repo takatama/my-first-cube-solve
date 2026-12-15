@@ -35,12 +35,12 @@ async function untilTurn() {
 
 export async function measureDemo(evaluate,inspect) {
   const steps=[];
-  let previous;
+  let previous=await inspect();
   for(let i=0;i<4;i++) {
     const timing=await evaluate("("+untilGuide.toString()+")()");
     const cue=await inspect();
-    assert.equal(cue.guide.token,"F2");
-    if(previous) checkRegrip(previous,cue,"y'");
+    assert.equal(cue.guide.token,"R2");
+    checkRegrip(previous,cue,"y'");
     const ratio=checkObliqueGuide(cue.faceAreas,cue.pointers,cue.depth);
     assert.ok(cue.arrow?.inside && cue.pointers.every(p=>p.visible));
     const finish=await evaluate("("+untilTurn.toString()+")()");

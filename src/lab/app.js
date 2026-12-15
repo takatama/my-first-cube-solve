@@ -29,12 +29,9 @@ const guidedPractice=()=>!demo && task.mode==="daisy" && seed===0;
 
 // Leave the initial view intact briefly, as in the demonstration.
 // Any interaction cancels the pending frame through sync() or play().
-function offerPractice(delay=0,before=null) {
+function offerPractice(delay=0,regripRequested=false) {
   if(!guidedPractice() || done) return;
-  // Only offer the demonstrated regrip after the matching first lift.
-  // A different first petal, manual view or an early input keeps its orientation.
-  const regrip=before && !flowers(before).length && params.get("view")!=="manual" &&
-    cube.key===task.cube.turn("F2").key;
+  const regrip=regripRequested && params.get("view")!=="manual";
   const ready=regrip ? cube.turn("y'") : cube;
   const cue=practiceGuide(task,ready);
   if(!cue) return;
@@ -42,7 +39,7 @@ function offerPractice(delay=0,before=null) {
   function offer(now) {
     if(now-start<delay) return orbit=requestAnimationFrame(offer);
     if(regrip) {
-      const from=view(),to=liftView("F");
+      const from=view(),to=liftView("R");
       return moveToHint(from,to,"y'",()=>{
         // Commit only on arrival. Interruption leaves the learner's board intact.
         cube=ready;
@@ -90,7 +87,7 @@ function reset(intro=false) {
     })};
   }
   sync();
-  offerPractice(1500);
+  offerPractice(1500,true);
 }
 function draw(angle=view(),token,fraction=0) {
   const focus=task.part && done ? [task.part] : [];
@@ -252,7 +249,12 @@ function play(token) {
       }
     }
     if(task.mode==="edge" && !done) feedback="白が上を向くように矢印を見てみよう。";
-  },()=>offerPractice(350,previous.cube));
+  },()=>{
+    if(!guidedPractice()) return;
+    // Regrip only on the first demonstrated lift, including R R and R' R'.
+    const firstLift=!flowers(previous.cube).length && cube.key===task.firstLift;
+    offerPractice(350,firstLift);
+  });
 }
 function advanceMode() {
   if(!nextMode()) return false;

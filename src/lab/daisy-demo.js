@@ -33,10 +33,9 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
   function next() {
     const count=flowers(cube).length;
     const timing=timingFor(tempo,count);
-    const regrip=count>0 && !manual;
-    const face=manual ? "FRBL"[count] : "F";
+    const face=manual ? "FRBL"[count] : "R";
     const hint={source:"D"+face,destination:"U"+face,token:face+"2"};
-    const ready=regrip ? cube.turn("y'") : cube;
+    const ready=manual ? cube : cube.turn("y'");
     const route=!manual && turnPointers(ready,hint);
     const target=route && liftView(face);
     if(target) hint.pointers={...route,timing,half:true};
@@ -62,8 +61,7 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
         },t=>draw(camera,hint.token,t));
       });
     },t=>{
-      if(regrip) draw(camera,"y'",t);
-      else if(target) draw(orbitView(camera,target,t));
+      if(target) draw(orbitView(camera,target,t),"y'",t);
     });
   }
   phase(1500,next);

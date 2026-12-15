@@ -136,11 +136,18 @@ function read() {
       return first.top-second.top || first.left-second.left;
     });
   const faceRow=row("#faces").map(b=>[b.dataset.face,b.innerText.trim()]);
+  const buttonColors=Object.fromEntries(row("#faces").map(b=>[b.dataset.face,getComputedStyle(b.querySelector("i")).backgroundColor]));
+  const centerX={};
+  for(const p of document.querySelectorAll("#cube [data-sticker]")) {
+    if(p.dataset.sticker.length!==3) continue;
+    const box=p.getBoundingClientRect();
+    centerX[p.dataset.sticker[0]]=box.left+box.width/2;
+  }
   const grips=row("#grips").map(b=>({move:b.dataset.move,label:b.innerText.trim(),lit:Boolean(highlighted(b))}));
   const suggestions=[...document.querySelectorAll("#faces button,#turns button")]
     .filter(highlighted)
     .map(b=>b.dataset.face || b.dataset.move);
-  return {faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  return {buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token || (mode==="daisy" && pointers.length) ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

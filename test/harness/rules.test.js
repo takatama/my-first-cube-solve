@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -123,4 +123,14 @@ test("a right regrip moves smoothly and preserves progress and user history",()=
   checkRegrip(before,after,"y'");
   for(const patch of [{board:turn(before.board,"y")},{moves:2},{progress:"2/4"},{canUndo:false}])
     assert.throws(()=>checkRegrip(before,{...after,...patch},"y'"));
+});
+
+test("front and right must agree with the screen and painted controls",()=>{
+  const frame={board:{F:{F:"O"},R:{R:"B"}},centerX:{F:125,R:235},faceRow:[["F"],["R"]],
+    buttonColors:{F:"rgb(244, 160, 77)",R:"rgb(87, 134, 201)"}};
+  checkFrontRight(frame,"B");
+  checkFaceColors(frame);
+  assert.throws(()=>checkFrontRight(frame,"O"));
+  assert.throws(()=>checkFrontRight({...frame,centerX:{F:235,R:125}},"B"));
+  assert.throws(()=>checkFaceColors({...frame,buttonColors:{...frame.buttonColors,R:frame.buttonColors.F}}));
 });

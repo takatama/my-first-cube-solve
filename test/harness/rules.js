@@ -55,6 +55,20 @@ export function layout({width,height,scroll,boxes}, previous) {
   });
 }
 
+const swatches={R:[232,112,89],B:[87,134,201],G:[61,157,105],W:[255,249,233],O:[244,160,77],Y:[248,207,70]};
+
+export function checkFaceColors({board,buttonColors,faceRow}) {
+  for(const [face] of faceRow) {
+    const rgb=buttonColors[face]?.match(/\d+/g)?.map(Number);
+    assert.deepEqual(rgb,swatches[board[face][face]],"wrong button color for "+face);
+  }
+}
+
+export function checkFrontRight({centerX,board},rightColor) {
+  assert.ok(centerX.F<centerX.R,"front must appear to the left of right");
+  assert.equal(board.R.R,rightColor,"unexpected right center");
+}
+
 export function checkFaceRow(row) {
   assert.deepEqual(row,[["U","上 U"],["L","左 L"],["F","前 F"],["R","右 R"],["B","奥 B"],["D","下 D"]]);
 }
@@ -69,7 +83,10 @@ export function checkGripCue({grips,note},expected=null) {
 }
 
 export function checkFrame(frame) {
-  if(frame.faceRow.length) checkFaceRow(frame.faceRow);
+  if(frame.faceRow.length) {
+    checkFaceRow(frame.faceRow);
+    checkFaceColors(frame);
+  }
   checkSelection(frame);
   const purple="rgb(124, 58, 237)";
   if(frame.pointers.length) {
@@ -94,7 +111,6 @@ export function checkFrame(frame) {
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
-  const swatches={R:[232,112,89],B:[87,134,201],G:[61,157,105],W:[255,249,233],O:[244,160,77],Y:[248,207,70]};
   assert.equal(new Set(frame.stickers.map(([id])=>id )).size,54);
   for (const [id,color,fill] of frame.stickers) {
     const rgb=fill.match(/\d+/g)?.map(Number);

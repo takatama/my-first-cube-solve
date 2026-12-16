@@ -4,7 +4,7 @@ import {demonstrate} from "./daisy-demo.js";
 import {guideView,turnPointers,liftView} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
-import {lesson, practiceGuide, unfinishedLift, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
+import {lesson, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
 
 const $=selector=>document.querySelector(selector);
 const root=$("main"), stage=$("#cube"), mode=$("#mode");
@@ -241,7 +241,7 @@ function play(token) {
     const before=cube;
     history.push(previous);
     cube=cube.turn(token);
-    if(!guidedPractice() || !unfinishedLift(before,cube,token)) face=null;
+    if(task.mode!=="daisy" || !keepDaisyFace(before,cube,token)) face=null;
     done=complete(task,cube,history.length);
     hint=!done && (task.actions || task.mode==="guide") ? guide(task,cube,history.length) : null;
     feedback="";

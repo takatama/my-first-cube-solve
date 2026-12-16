@@ -132,11 +132,8 @@ function canLiftDirectly(cube,face) {
     cube.sticker("U"+face,"U")!=="W";
 }
 
-// Only retain the layer halfway through a lift. A different white edge
-// may already have reached the top on the first quarter turn.
-export function unfinishedLift(before,after,token) {
-  return !token.endsWith("2") && canLiftDirectly(before,token[0]) &&
-    after.sticker("U"+token[0],"U")!=="W";
+export function keepDaisyFace(before,after,token) {
+  return !token.startsWith("y") && flowers(after).length<=flowers(before).length;
 }
 
 // Combine only a direct lift. Setup moves and sideways whites retain

@@ -346,8 +346,10 @@ async function run(driver) {
         await tap("#undo");
         assert.equal((await support()).selected,"B","undo keeps the chosen face");
         await move(driver,"F2");
-        assert.match((await support("F2")).note,/外れ/);
-        await move(driver,"F2");
+        const lostPetal=await support("F2");
+        assert.match(lostPetal.note,/外れ/);
+        checkTurnControls(lostPetal,"F");
+        checkTurnControls(await repeatTurn("F2"));
         const recovered=await support();
         assert.deepEqual(recovered.board,two.board);
         checkGripCue(recovered);
@@ -403,6 +405,30 @@ async function run(driver) {
         await move(driver,"R");
         await move(driver,"y'");
         checkTurnControls(await inspect());
+        await tap("#reset");
+        await move(driver,"U");
+        checkTurnControls(await inspect(),"U");
+        checkTurnControls(await repeatTurn("U2"),"U");
+        checkTurnControls(await repeatTurn("U"),"U");
+        assert.deepEqual((await inspect()).board,initial.board);
+        await move(driver,"F2");
+        const onePetal=await inspect();
+        assert.equal(petals(onePetal.board).length,1);
+        checkTurnControls(onePetal);
+        for(const [remove,restore] of [["F","F'"],["F2","F2"]]) {
+          await move(driver,remove);
+          const lost=await inspect();
+          assert.equal(petals(lost.board).length,0);
+          checkTurnControls(lost,"F");
+          const recovered=await repeatTurn(restore);
+          assert.deepEqual(recovered.board,onePetal.board);
+          checkTurnControls(recovered);
+          await tap("#undo");
+          checkTurnControls(await inspect(),"F");
+          checkTurnControls(await repeatTurn(restore));
+        }
+        await move(driver,"D2");
+        checkTurnControls(await inspect(),"D");
         await tap("#reset");
         checkTurnControls(await inspect());
         await support("R2");
@@ -619,6 +645,7 @@ async function run(driver) {
             await move(driver,token);
             before=await inspect();
             assert.deepEqual(before.board,turn(start.board,token));
+            checkTurnControls(before,petals(before.board).length>petals(start.board).length ? null : token[0]);
             if(!seed && step%2) assert.deepEqual(before.board,fixedBoards[(step-1)/2],"two quarter turns reproduce each fixed-orientation half turn");
           }
           assert.ok(before.done);

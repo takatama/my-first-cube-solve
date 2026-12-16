@@ -1,3 +1,5 @@
+import {inferTurn} from "./rules.js";
+
 // Serialize plain observations so rules can also run on saved traces.
 function read() {
   const root=document.querySelector("main");
@@ -108,6 +110,10 @@ function read() {
     const rect=path.getBoundingClientRect();
     return rect.right>flip.left && rect.bottom>flip.top;
   });
+  const projection=[...document.querySelectorAll("#cube [data-sticker]")].map(n=>{
+    const {x,y,width,height}=n.getBoundingClientRect();
+    return [n.dataset.sticker,x,y,width,height];
+  });
   const front=[...document.querySelectorAll("#cube [data-sticker]")].map(s=>s.dataset.sticker).sort();
   // Sample the painted paths, not axis-aligned bounding boxes. An oblique
   // sticker can have a large bounding box even when almost edge-on.
@@ -126,9 +132,33 @@ function read() {
     }
   }
   const canUndo=!document.querySelector("#undo").disabled;
-  return {depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  const highlighted=b=>b.getClientRects().length && getComputedStyle(b).backgroundColor==="rgb(255, 220, 113)";
+  const row=id=>[...document.querySelectorAll(id+" button")].filter(b=>b.getClientRects().length)
+    .sort((a,b)=>{
+      // Narrow screens wrap the six choices onto two rows.
+      const first=a.getBoundingClientRect(),second=b.getBoundingClientRect();
+      return first.top-second.top || first.left-second.left;
+    });
+  const faceRow=row("#faces").map(b=>[b.dataset.face,b.innerText.trim()]);
+  const buttonColors=Object.fromEntries(row("#faces").map(b=>[b.dataset.face,getComputedStyle(b.querySelector("i")).backgroundColor]));
+  const centerX={};
+  for(const p of document.querySelectorAll("#cube [data-sticker]")) {
+    if(p.dataset.sticker.length!==3) continue;
+    const box=p.getBoundingClientRect();
+    centerX[p.dataset.sticker[0]]=box.left+box.width/2;
+  }
+  const grips=row("#grips").map(b=>({move:b.dataset.move,label:b.innerText.trim(),lit:Boolean(highlighted(b))}));
+  const suggestions=[...document.querySelectorAll("#faces button,#turns button")]
+    .filter(highlighted)
+    .map(b=>b.dataset.face || b.dataset.move);
+  return {projection,buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
-    guide:source || destination || token ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
+    guide:source || destination || token || (mode==="daisy" && pointers.length) ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};
 }
-export const observe=evaluate=>evaluate("("+read.toString()+")()");
+export async function observe(evaluate) {
+  const frame=await evaluate("("+read.toString()+")()");
+  const g=frame.guide;
+  if(g?.source && g.destination && !g.token) g.token=inferTurn(g.source,g.destination);
+  return frame;
+}

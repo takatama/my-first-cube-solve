@@ -1,13 +1,13 @@
 # 次のセッションに貼るプロンプト
 
-Codexで `takatama/my-first-cube-solve` の `harness-first` を選び、以下の枠内を貼り付けてください。実装の開始時期は、枠の末尾に追記できます。
+Codexで `takatama/my-first-cube-solve` の `daisy-guided-practice` を選び、以下の枠内を貼り付けてください。実装の開始時期は、枠の末尾に追記できます。
 
 ```text
 MirISのキューブ教材開発を引き継いでください。日本語で相談します。
-対象は takatama/my-first-cube-solve の harness-first ブランチ、/lab/ です。
+対象は takatama/my-first-cube-solve の daisy-guided-practice ブランチ、/lab/ です。
 最初に git status -sb と git log -3 --oneline で作業先と未保存の変更を確認し、
 AGENTS.md、docs/handoff.md、docs/lab.md、docs/daisy-chapter.md を読んでください。
-引き継ぎ文書が見つからなければ origin の harness-first を確認してください。
+引き継ぎ文書が見つからなければ origin の daisy-guided-practice を確認してください。
 main、既存の41クエスト、検証済みのMirIS解法を保全してください。
 
 目標は、次の機能追加で開発者が繰り返す操作と確認を減らすことです。
@@ -18,7 +18,7 @@ main、既存の41クエスト、検証済みのMirIS解法を保全してくだ
 
 デイジーの seed 0 は完成までのお手本と同じ配置からの練習を実装済みです。
 再生・中断・初期化・別解の回帰試験を維持してください。
-採用済みのテンポB、斜め視点と半回転4手（F2 R2 B2 L2）、最後に上面を見せる連続した視点移動を維持してください。
+採用済みのテンポB、斜め視点と半回転4手（毎回右に持ち替えて右を半回転）、最後に上面を見せる連続した視点移動を維持してください。
 半回転の奥行きは docs/lab.md のR2基準図と4手の静止画で合意済みです。新しい視覚案は静止画で先に相談してください。
 
 現状との差分、先に書くテスト、実装範囲を簡潔に提示してください。

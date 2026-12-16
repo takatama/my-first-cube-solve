@@ -1,7 +1,6 @@
 import {defaultGuideTiming} from "./guidance.js";
 import {flowers,complete} from "./lesson.js";
-import {turnPointers} from "./guide-view.js";
-import {faceNormals} from "../engine/cube.js";
+import {turnPointers,liftView} from "./guide-view.js";
 import {orbitView} from "../trainer/diagram.js";
 
 // Only the explanation and the pause before the next cue vary. Keep the
@@ -34,13 +33,14 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
   function next() {
     const count=flowers(cube).length;
     const timing=timingFor(tempo,count);
-    const face="FRBL"[count];
+    const face=manual ? "FRBL"[count] : "R";
     const hint={source:"D"+face,destination:"U"+face,token:face+"2"};
-    const [x,,z]=faceNormals[face];
-    const route=!manual && turnPointers(cube,hint);
-    const target=route && [1.75*x-2.4*z,-1.7,1.75*z+2.4*x];
+    const ready=manual ? cube : cube.turn("y'");
+    const route=!manual && turnPointers(ready,hint);
+    const target=route && liftView(face);
     if(target) hint.pointers={...route,timing,half:true};
     phase(480,()=>{
+      cube=ready;
       if(target) camera=target;
       show(cube,camera,hint);
       phase(timing.source+timing.arc+timing.hold,()=>{
@@ -60,7 +60,9 @@ export function demonstrate(task,initialView,manual,{show,draw,clear,tempo}) {
           phase(480,finish,t=>draw(orbitView(camera,result,t)));
         },t=>draw(camera,hint.token,t));
       });
-    },t=>{ if(target) draw(orbitView(camera,target,t)); });
+    },t=>{
+      if(target) draw(orbitView(camera,target,t),"y'",t);
+    });
   }
   phase(1500,next);
   return ()=>cancelAnimationFrame(frame);

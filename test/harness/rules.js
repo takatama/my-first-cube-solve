@@ -55,7 +55,38 @@ export function layout({width,height,scroll,boxes}, previous) {
   });
 }
 
+const swatches={R:[232,112,89],B:[87,134,201],G:[61,157,105],W:[255,249,233],O:[244,160,77],Y:[248,207,70]};
+
+export function checkFaceColors({board,buttonColors,faceRow}) {
+  for(const [face] of faceRow) {
+    const rgb=buttonColors[face]?.match(/\d+/g)?.map(Number);
+    assert.deepEqual(rgb,swatches[board[face][face]],"wrong button color for "+face);
+  }
+}
+
+export function checkFrontRight({centerX,board},rightColor) {
+  assert.ok(centerX.F<centerX.R,"front must appear to the left of right");
+  assert.equal(board.R.R,rightColor,"unexpected right center");
+}
+
+export function checkFaceRow(row) {
+  assert.deepEqual(row,[["U","上 U"],["L","左 L"],["F","前 F"],["R","右 R"],["B","奥 B"],["D","下 D"]]);
+}
+
+export function checkGripCue({grips,note},expected=null) {
+  assert.deepEqual(grips.map(g=>[g.label,g.move]),[["←","y"],["→","y'"]]);
+  assert.deepEqual(grips.filter(g=>g.lit).map(g=>g.move),expected ? [expected] : []);
+  if(expected) {
+    assert.match(note,expected==="y'" ? /→.*全体.*右/ : /←.*全体.*左/);
+    assert.doesNotMatch(note,expected==="y'" ? /←/ : /→/);
+  } else assert.doesNotMatch(note,/[←→]/);
+}
+
 export function checkFrame(frame) {
+  if(frame.faceRow.length) {
+    checkFaceRow(frame.faceRow);
+    checkFaceColors(frame);
+  }
   checkSelection(frame);
   const purple="rgb(124, 58, 237)";
   if(frame.pointers.length) {
@@ -80,7 +111,6 @@ export function checkFrame(frame) {
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
-  const swatches={R:[232,112,89],B:[87,134,201],G:[61,157,105],W:[255,249,233],O:[244,160,77],Y:[248,207,70]};
   assert.equal(new Set(frame.stickers.map(([id])=>id )).size,54);
   for (const [id,color,fill] of frame.stickers) {
     const rgb=fill.match(/\d+/g)?.map(Number);
@@ -111,6 +141,28 @@ export function checkFrame(frame) {
     assert.equal(frame.progress,count+"/4");
     assert.equal(frame.done,count===4);
   }
+}
+
+// Choosing a layer may change its emphasis, but not any projected sticker.
+export function checkStableSelection(before,after,face) {
+  assert.equal(after.selected,face);
+  assert.deepEqual(after.board,before.board);
+  assert.equal(after.moves,before.moves);
+  assert.equal(after.canUndo,before.canUndo);
+  assert.equal(after.projection.length,27);
+  assert.deepEqual(after.projection,before.projection,"selection changed the main view");
+  for(const preview of after.previews) {
+    assert.equal(preview.arc,preview.move,"direction missing on a hidden face");
+    assert.ok(preview.stickers.some(([id])=>id===face+":"+face),"preview hides the selected face");
+  }
+}
+
+// The scenario names the next usable face independently of the app's hint.
+export function checkTurnControls(frame,expected=null) {
+  assert.equal(frame.selected ?? null,expected,"unexpected face after turn");
+  const moves=expected ? [expected+"'",expected+"2",expected] : [];
+  assert.deepEqual(frame.previews.filter(p=>!p.disabled).map(p=>p.move),moves,
+    "wrong set of available turns");
 }
 
 export function checkSelection({depth,selected,layer,previews,board,mode,done,pointers}) {
@@ -222,4 +274,45 @@ export function checkHalfDepth({samples,caps,points,tips,inside,heading,headPosi
   near(headPosition,[215.07,15.71]);
   near(tips.source,[226,206]);
   near(tips.destination,[226,58.6]);
+}
+
+// Check the learner's visible choices independently of how help was requested.
+export function checkSupport(frame,{move=null,buttons=false,answer=false}={}) {
+  const {guide,selected,suggestions,note,pointers,arrow}=frame;
+  assert.equal(guide?.token ?? null,move,"wrong guidance for this stage");
+  const expected=buttons ? [move[0],...(selected===move[0]?[move]:[])] : [];
+  assert.deepEqual(suggestions,expected,"unexpected suggested controls");
+  if(!answer) assert.doesNotMatch(note,/[URFDLB]|半回転|時計回り/);
+  if(!move) {
+    assert.equal(guide,null);
+    assert.equal(pointers.length,0);
+    assert.equal(arrow,null);
+  } else {
+    checkGuide(guide);
+    assert.ok(arrow && pointers.length===2 && pointers.every(p=>p.visible),"missing visible route");
+  }
+}
+
+// A moving edge's two positions determine the layer and angle, even
+// when the lesson deliberately withholds the notation from the learner.
+export function inferTurn(source,destination) {
+  const face=[...source].find(f=>destination.includes(f));
+  return [face,face+"'",face+"2"].find(t=>face && landing(source,t)===destination);
+}
+
+// Sample the same colored center across a change of face names.
+export function checkRightward(xs) {
+  assert.ok(xs.length>=5 && xs.every(Number.isFinite),"lost center while moving right");
+  assert.ok(xs[0]<180 && xs.at(-1)>180,"center must cross the screen");
+  for(let i=1;i<xs.length;i++) {
+    const delta=xs[i]-xs[i-1];
+    assert.ok(delta>0 && delta<32,"reversed or discontinuous horizontal movement: "+xs);
+  }
+}
+
+export function checkRegrip(before,after,token) {
+  assert.deepEqual(after.board,turn(before.board,token),"wrong regrip");
+  assert.equal(after.progress,before.progress);
+  assert.equal(after.moves,before.moves,"automatic regrip counted as input");
+  assert.equal(after.canUndo,before.canUndo);
 }

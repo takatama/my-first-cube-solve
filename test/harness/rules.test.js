@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkTurnControls,checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -83,4 +83,77 @@ test("half turns reject overlays, a reverse arc, exposed rear cap and clipping",
   for(const patch of [{samples:["arc","destination","destination"]},{caps:["source","destination"]},
     {points:points.slice().reverse()},{inside:false},{heading:180}])
     assert.throws(()=>checkHalfDepth({...actual,...patch}));
+});
+
+test("support rejects stale routes, wrong buttons and leaked answers",()=>{
+  const route={guide:{source:"DR",destination:"UR",token:inferTurn("DR","UR")},
+    selected:"R",note:"白い辺を探そう",suggestions:[],arrow:{},pointers:[{visible:true},{visible:true}]};
+  const target={move:"R2"};
+  checkSupport(route,target);
+  for(const patch of [{note:"右 半回転（R2）"},{suggestions:["R"]},{arrow:null},{guide:null}])
+    assert.throws(()=>checkSupport({...route,...patch},target));
+  assert.throws(()=>checkSupport(route));
+  const full={...target,buttons:true,answer:true};
+  checkSupport({...route,suggestions:["R","R2"]},full);
+  for(const suggestions of [[],["R","R"],["F","F2"]])
+    assert.throws(()=>checkSupport({...route,suggestions},full));
+});
+
+test("reject transposed faces, ambiguous grips and stale instructions",()=>{
+  const row=[["U","上 U"],["L","左 L"],["F","前 F"],["R","右 R"],["B","奥 B"],["D","下 D"]];
+  checkFaceRow(row);
+  [row[1],row[3]]=[row[3],row[1]];
+  assert.throws(()=>checkFaceRow(row));
+  const cue={grips:[{move:"y",label:"←",lit:false},{move:"y'",label:"→",lit:true}],note:"→ で全体を右へ"};
+  checkGripCue(cue,"y'");
+  assert.throws(()=>checkGripCue(cue));
+  assert.throws(()=>checkGripCue({...cue,note:"← で全体を左へ"},"y'"));
+  cue.grips[0].lit=true;
+  assert.throws(()=>checkGripCue(cue,"y'"));
+  cue.grips[1].lit=false;
+  assert.throws(()=>checkGripCue(cue,"y'"));
+});
+
+test("a right regrip moves smoothly and preserves progress and user history",()=>{
+  checkRightward([125,134,156,185,209,234]);
+  for(const xs of [[234,209,185,156,134,125],[125,134,156,134,156,185],[125,125,234,234,234],[125,134,null,185,209]])
+    assert.throws(()=>checkRightward(xs));
+  const before={board:new Cube().apply("x2 F2").snapshot(),progress:"1/4",moves:1,canUndo:true};
+  const after={...before,board:turn(before.board,"y'")};
+  checkRegrip(before,after,"y'");
+  for(const patch of [{board:turn(before.board,"y")},{moves:2},{progress:"2/4"},{canUndo:false}])
+    assert.throws(()=>checkRegrip(before,{...after,...patch},"y'"));
+});
+
+test("front and right must agree with the screen and painted controls",()=>{
+  const frame={board:{F:{F:"O"},R:{R:"B"}},centerX:{F:125,R:235},faceRow:[["F"],["R"]],
+    buttonColors:{F:"rgb(244, 160, 77)",R:"rgb(87, 134, 201)"}};
+  checkFrontRight(frame,"B");
+  checkFaceColors(frame);
+  assert.throws(()=>checkFrontRight(frame,"O"));
+  assert.throws(()=>checkFrontRight({...frame,centerX:{F:235,R:125}},"B"));
+  assert.throws(()=>checkFaceColors({...frame,buttonColors:{...frame.buttonColors,R:frame.buttonColors.F}}));
+});
+
+test("reject camera jumps, shifted stickers and blind turn previews on selection",()=>{
+  const before={board:{},moves:0,canUndo:false,projection:Array.from({length:27},(_,i)=>[String(i),i,10,20,20])};
+  const preview={move:"L",arc:"L",stickers:[["L:L","G"]]};
+  const after={...before,selected:"L",previews:[preview]};
+  checkStableSelection(before,after,"L");
+  for(const patch of [{projection:before.projection.map(([id,...box])=>["back"+id,...box])},
+    {projection:before.projection.map(([id,x,...box])=>[id,x+1,...box])},
+    {previews:[{...preview,arc:null}]},{previews:[{...preview,stickers:[["R:R","B"]]}]}])
+    assert.throws(()=>checkStableSelection(before,{...after,...patch},"L"));
+});
+
+test("reject a lost choice, inactive turn buttons and a stale selection",()=>{
+  const active={selected:"R",previews:["R'","R2","R"].map(move=>({move,disabled:false}))};
+  const idle={previews:Array.from({length:3},()=>({disabled:true}))};
+  checkTurnControls(active,"R");
+  checkTurnControls(idle);
+  assert.throws(()=>checkTurnControls(idle,"R"));
+  assert.throws(()=>checkTurnControls({...idle,selected:"R"},"R"));
+  assert.throws(()=>checkTurnControls({...active,selected:"L"},"R"));
+  assert.throws(()=>checkTurnControls(active));
+  assert.throws(()=>checkTurnControls({previews:active.previews}));
 });

@@ -50,6 +50,18 @@ export function lesson(mode,seed=0) {
     return {mode,cube,id:base.piece("D"+face)};
   }
   if(mode==="daisy") {
+    if(seed===0) {
+      // Recognize the four demonstrated positions by board, not input history.
+      const rightLifts=new Set();
+      let ready=base,firstLift;
+      for(let i=0;i<4;i++) {
+        ready=ready.turn("y'");
+        rightLifts.add(ready.key);
+        ready=ready.turn("R2");
+        if(i===0) firstLift=ready.key;
+      }
+      return {mode,cube:base,rightLifts,firstLift};
+    }
     const fixed=["","R F2","F2 R2 B2 L2 F U' R"];
     const cube=seed<fixed.length ? base.apply(fixed[seed]) : new Cube().apply(scramble({seed}).moves).turn("x2");
     return {mode,cube:daisyDone(cube)?base:cube};
@@ -86,6 +98,8 @@ export function guide(task,cube,index) {
   let action=task.actions?.[index];
   if(task.id) action={token:edgeRoute(cube,task.id)[0],focus:[{piece:task.id}]};
   if(task.mode==="daisy") {
+    // The optional hint splits the demonstrated R2 at the same white edge.
+    if(task.rightLifts?.has(cube.key)) return {source:"DR",destination:"FR",token:"R"};
     const next=planStep(cube,"daisy").find(a=>a.operations.length);
     if(next) action={...next,token:next.operations[0].token};
   }
@@ -111,4 +125,27 @@ export function guide(task,cube,index) {
   const source=candidates.find(p=>after.locate(cube.piece(p))!==p);
   const destination=after.locate(cube.piece(source));
   return {token,reason,source,destination};
+}
+
+function canLiftDirectly(cube,face) {
+  return "FRBL".includes(face) && cube.sticker("D"+face,"D")==="W" &&
+    cube.sticker("U"+face,"U")!=="W";
+}
+
+export function keepDaisyFace(before,after,token) {
+  return !token.startsWith("y") && flowers(after).length<=flowers(before).length;
+}
+
+// Combine only a direct lift. Setup moves and sideways whites retain
+// the solver's single operation, including after a learner's detour.
+export function practiceGuide(task,cube) {
+  const count=flowers(cube).length;
+  if(count>=2) return null;
+  const next=guide(task,cube);
+  if(!next) return null;
+  const face=next.token[0];
+  const destination="U"+face;
+  const lift=next.source==="D"+face && canLiftDirectly(cube,face);
+  return {...next,...(lift ? {token:face+"2",destination,half:true} : {}),
+    automatic:true,visualOnly:count===1};
 }

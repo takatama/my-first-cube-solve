@@ -6,7 +6,7 @@ import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
-import {checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -69,10 +69,18 @@ async function run(driver) {
         await advance(1,1);
         assert.equal(await visual(),before);
         assert.deepEqual((await inspect()).board,start.board);
+        await tap("#flip");
+        const reverse=await inspect();
+        assert.notDeepEqual(reverse.front,start.front);
+        for(const face of "ULBDRF") {
+          await tap('[data-face="'+face+'"]');
+          checkStableSelection(reverse,await inspect(),face);
+        }
+        await tap("#flip");
         for(const face of "ULBDRF") {
           await tap('[data-face="'+face+'"]');
           const selection=await inspect();
-          assert.equal(selection.selected,face);
+          checkStableSelection(start,selection,face);
           assert.deepEqual(selection.board,start.board);
           assert.equal(selection.moves,0);
           layout(selection,start);
@@ -184,6 +192,281 @@ async function run(driver) {
         const initial=await open("daisy");
         assert.equal(initial.progress,"0/4");
         assert.ok(initial.boxes.some(b=>b.id==="practice"));
+        await tap("#practice");
+        const support=async(move=null,requested=false)=>{
+          await advance(36,100);
+          const frame=await inspect();
+          const count=petals(frame.board).length;
+          const buttons=requested || count===0;
+          checkSupport(frame,{move,buttons,answer:buttons});
+          if(move?.endsWith("2")) {
+            assert.ok(frame.depth);
+            assert.equal(petals(turn(frame.board,move)).length,count+1);
+          }
+          return frame;
+        };
+        const rightward=async color=>{
+          const centerX=()=>evaluate(`(() => {
+            const p=[...document.querySelectorAll('#cube [data-color="${color}"]')]
+              .find(node=>node.dataset.sticker.length===3);
+            if(!p) return null;
+            const box=p.getBBox();
+            return box.x+box.width/2;
+          })()`);
+          const xs=[await centerX()];
+          for(let i=0;i<8;i++) {
+            await advance(1,60);
+            xs.push(await centerX());
+          }
+          checkRightward(xs);
+        };
+        await advance(1,1500);
+        await rightward(initial.board.F.F);
+        // Do not use move() for the second tap: it would silently reselect the face.
+        const repeatTurn=async token=>{
+          await tap('[data-move="'+token+'"]');
+          await advance(6,100);
+          return inspect();
+        };
+        const first=await support("R2");
+        checkFrontRight(first,"B");
+        checkRegrip(initial,first,"y'");
+        await tap('[data-face="L"]');
+        const left=await inspect();
+        checkStableSelection(first,left,"L");
+        checkSupport(left);
+        assert.match(left.note,/左面/);
+        await advance(20,100);
+        assert.deepEqual(await inspect(),left);
+        await tap('[data-face="R"]');
+        const restored=await inspect();
+        checkStableSelection(first,restored,"R");
+        checkSupport(restored,{move:"R2",buttons:true,answer:true});
+
+        await tap("#flip");
+        assert.match((await inspect()).note,/実線から点線へ/);
+        await tap("#flip");
+        await support("R2");
+        await tap("#hint");
+        const quarter=await support("R",true);
+        assert.deepEqual(quarter.board,first.board);
+        assert.equal(quarter.canUndo,false);
+        await tap('[data-face="B"]');
+        const hidden=await inspect();
+        checkStableSelection(quarter,hidden,"B");
+        checkSupport(hidden);
+        await tap("#hint");
+        const requested=await support("R",true);
+        assert.equal(requested.selected,undefined);
+        assert.deepEqual(requested.board,first.board);
+        await tap('[data-face="L"]');
+        await move(driver,"L2");
+        assert.deepEqual((await inspect()).board,turn(first.board,"L2"));
+        await tap("#undo");
+        const undone=await inspect();
+        checkStableSelection(quarter,undone,"L");
+        checkSupport(undone);
+        await advance(25,100);
+        checkStableSelection(quarter,await inspect(),"L");
+        await tap("#reset");
+        const earlySelection=await inspect();
+        await tap('[data-face="F"]');
+        await advance(25,100);
+        checkStableSelection(earlySelection,await inspect(),"F");
+        await tap("#reset");
+        await support("R2");
+        await tap('[data-face="R"]');
+        await support("R2");
+        await move(driver,"R2");
+        const lifted=await inspect();
+        checkTurnControls(lifted);
+        assert.deepEqual(lifted.board,turn(first.board,"R2"));
+        await advance(1,350);
+        await rightward(lifted.board.F.F);
+        const second=await support("R2");
+        checkFrontRight(second,"O");
+        checkRegrip(lifted,second,"y'");
+        await tap('[data-face="R"]');
+        await support("R2");
+        await move(driver,"R2");
+        const guidedTwo=await support();
+        checkGripCue(guidedTwo,"y'");
+        const practiceBoards=[lifted.board,guidedTwo.board];
+        for(let i=0;i<2;i++) {
+          await move(driver,"y'");
+          const ready=await support();
+          checkFrontRight(ready,"GR"[i]);
+          checkGripCue(ready);
+          await move(driver,"R2");
+          const next=await support();
+          assert.equal(next.progress,(i+3)+"/4");
+          practiceBoards.push(next.board);
+        }
+        // Interrupting the very first regrip leaves the original orientation intact.
+        await tap("#reset");
+        await advance(1,1500);
+        await advance(1,240);
+        await tap("#hint");
+        const early=await support("F",true);
+        assert.deepEqual(early.board,initial.board);
+        assert.equal(early.canUndo,false);
+        // Choosing another face before the automatic regrip keeps the original orientation.
+        await tap("#reset");
+        await move(driver,"F2");
+        await move(driver,"R2");
+        const two=await support();
+        checkGripCue(first);
+        checkGripCue(second);
+        checkGripCue(two,"y'");
+        for(const token of ["y","y'"]) {
+          await move(driver,token);
+          const rotated=await support();
+          checkGripCue(rotated);
+          assert.deepEqual(rotated.board,turn(two.board,token));
+          assert.equal(rotated.progress,"2/4");
+          await tap("#undo");
+          const restored=await support();
+          assert.deepEqual(restored.board,two.board);
+          checkGripCue(restored,"y'");
+        }
+        assert.deepEqual(guidedTwo.front,second.front,"do not aim the camera at the third answer");
+        await tap('[data-face="U"]');
+        checkGripCue(await inspect());
+        await move(driver,"U");
+        checkGripCue(await support());
+        await tap("#undo");
+        assert.deepEqual((await support()).board,two.board);
+        await tap("#hint");
+        const help=await support("B",true);
+        checkGripCue(help);
+        assert.deepEqual(help.board,two.board);
+        assert.equal(help.moves,two.moves);
+        await move(driver,"B");
+        await support();
+        await tap("#undo");
+        assert.equal((await support()).selected,"B","undo keeps the chosen face");
+        await move(driver,"F2");
+        const lostPetal=await support("F2");
+        assert.match(lostPetal.note,/外れ/);
+        checkTurnControls(lostPetal,"F");
+        checkTurnControls(await repeatTurn("F2"));
+        const recovered=await support();
+        assert.deepEqual(recovered.board,two.board);
+        checkGripCue(recovered);
+        await tap("#undo");
+        await tap("#undo");
+        assert.deepEqual((await support()).board,two.board);
+        await tap("#reset");
+        assert.deepEqual((await support("R2")).board,first.board);
+        for(const direction of ["F","F'"]) {
+          await tap("#reset");
+          await move(driver,direction);
+          checkTurnControls(await support(direction),"F");
+          checkTurnControls(await repeatTurn(direction));
+          const alternative=await support("R2");
+          assert.deepEqual(alternative.board,turn(initial.board,"F2"));
+          assert.equal(alternative.moves,2);
+        }
+        for(const direction of ["R","R'"]) {
+          await tap("#reset");
+          await support("R2");
+          await move(driver,direction);
+          const middle=await support(direction);
+          checkTurnControls(middle,"R");
+          assert.equal(middle.moves,1);
+          const raised=await repeatTurn(direction);
+          checkTurnControls(raised);
+          assert.deepEqual(raised.board,lifted.board);
+          const split=await support("R2");
+          assert.deepEqual(split.board,second.board);
+          assert.equal(split.moves,2);
+          await tap("#undo");
+          const undoneHalf=await support(direction);
+          assert.deepEqual(undoneHalf.board,turn(first.board,direction));
+          checkTurnControls(undoneHalf,"R");
+          checkTurnControls(await repeatTurn(direction));
+        }
+        await tap("#reset");
+        await support("R2");
+        await move(driver,"R");
+        const midway=await inspect();
+        checkTurnControls(midway,"R");
+        const quickRepeat=await repeatTurn("R");
+        assert.deepEqual(quickRepeat.board,lifted.board);
+        checkTurnControls(quickRepeat);
+        await tap("#undo");
+        checkTurnControls(await inspect(),"R");
+        await tap('[data-face="L"]');
+        const switchedFace=await inspect();
+        checkStableSelection(midway,switchedFace,"L");
+        checkTurnControls(switchedFace,"L");
+        await tap("#undo");
+        assert.deepEqual((await inspect()).board,first.board);
+        await move(driver,"R");
+        await move(driver,"y'");
+        checkTurnControls(await inspect());
+        await tap("#reset");
+        await move(driver,"U");
+        checkTurnControls(await inspect(),"U");
+        checkTurnControls(await repeatTurn("U2"),"U");
+        checkTurnControls(await repeatTurn("U"),"U");
+        assert.deepEqual((await inspect()).board,initial.board);
+        await move(driver,"F2");
+        const onePetal=await inspect();
+        assert.equal(petals(onePetal.board).length,1);
+        checkTurnControls(onePetal);
+        for(const [remove,restore] of [["F","F'"],["F2","F2"]]) {
+          await move(driver,remove);
+          const lost=await inspect();
+          assert.equal(petals(lost.board).length,0);
+          checkTurnControls(lost,"F");
+          const recovered=await repeatTurn(restore);
+          assert.deepEqual(recovered.board,onePetal.board);
+          checkTurnControls(recovered);
+          await tap("#undo");
+          checkTurnControls(await inspect(),"F");
+          checkTurnControls(await repeatTurn(restore));
+        }
+        await move(driver,"D2");
+        checkTurnControls(await inspect(),"D");
+        await tap("#reset");
+        checkTurnControls(await inspect());
+        await support("R2");
+        await move(driver,"R2");
+        await advance(1,350);
+        await advance(1,240);
+        await tap("#undo");
+        assert.deepEqual((await support("R2")).board,first.board);
+        await move(driver,"R2");
+        await advance(1,350);
+        await advance(1,240);
+        await tap("#hint");
+        const interrupted=await support("F",true);
+        assert.deepEqual(interrupted.board,lifted.board);
+        assert.equal(interrupted.moves,1);
+        await tap("#reset");
+        await move(driver,"R2");
+        await support("F2");
+        for(const token of ["F2","L2","B2"]) {
+          await move(driver,token);
+          await support();
+        }
+        await open("daisy");
+        await tap("#practice");
+        for(const token of ["F","F","R","R"]) await move(driver,token);
+        const quarters=await support();
+        assert.deepEqual(quarters.board,two.board);
+        checkGripCue(quarters,"y'");
+        let previous=quarters;
+        for(const token of ["y'","F2","y'","F2"]) {
+          await move(driver,token);
+          const current=await support();
+          checkGripCue(current);
+          assert.deepEqual(current.board,turn(previous.board,token));
+          previous=current;
+        }
+        assert.ok(previous.done);
+        await open("daisy");
         const boards=[];
         for(const reduced of [false,true]) {
           if(reduced) {
@@ -193,7 +476,9 @@ async function run(driver) {
           }
           await advance(1,1500);
           for(let i=0;i<4;i++) {
-            await advance(1,480);
+            const beforeGrip=await inspect();
+            if(reduced) await advance(1,480);
+            else await rightward(beforeGrip.board.F.F);
             const quick=i>0;
             const midpoint=quick?475:925;
             if(reduced) {
@@ -213,13 +498,15 @@ async function run(driver) {
             }
             await advance(1,(quick?750:1350)-(reduced?0:midpoint));
             const cue=await inspect();
-            assert.equal(cue.guide.token,"FRBL"[i]+"2");
+            assert.equal(cue.guide.token,"R2");
+            checkFrontRight(cue,"BOGR"[i]);
             assert.ok(cue.depth);
             assert.equal(cue.pointers.length,2);
             assert.ok(cue.pointers.every(p=>p.visible && p.inside && p.main));
             assert.ok(cue.arrow.inside);
-            assert.deepEqual(cue.board,i?boards[i-1]:initial.board);
-            const middle=["LF:L","FR:F","RB:R","BL:B"][i];
+            assert.deepEqual(beforeGrip.board,i?boards[i-1]:initial.board);
+            checkRegrip(beforeGrip,cue,"y'");
+            const middle="FR:F";
             const center=id=>`(() => {
               const p=document.querySelector('#cube [data-sticker="${id}"]');
               const b=p.getBBox();
@@ -240,6 +527,7 @@ async function run(driver) {
             await advance(1,250);
             const result=await inspect();
             checkLift(cue,result);
+            assert.deepEqual(result.board,practiceBoards[i]);
             assert.equal(result.progress,(i+1)+"/4");
             if(reduced) assert.deepEqual(result.board,boards[i]);
             else boards.push(result.board);
@@ -247,13 +535,13 @@ async function run(driver) {
             else if(reduced) assert.ok(result.front.includes("U:U"));
             else {
               assert.deepEqual(result.front,cue.front,"finish the turn before moving the camera");
-              // The back center stays in sight as the camera rises. Reject
+              // The front center stays in sight as the camera rises. Reject
               // instant cuts, delayed cuts and a change of horizontal angle.
-              const [x,startY]=await evaluate(center("B:B"));
+              const [x,startY]=await evaluate(center("F:F"));
               let y=startY;
               for(let sample=0;sample<8;sample++) {
                 await advance(1,60);
-                const [nextX,nextY]=await evaluate(center("B:B"));
+                const [nextX,nextY]=await evaluate(center("F:F"));
                 assert.ok(Math.abs(nextX-x)<1 && nextY>y && nextY-y<15,"continuous reveal");
                 y=nextY;
               }
@@ -266,14 +554,46 @@ async function run(driver) {
           await advance(10,1000);
           assert.deepEqual(await inspect(),end);
         }
+        await tap("#practice");
+        await advance(1,1500);
+        await move(driver,"R");
+        checkTurnControls(await inspect(),"R");
+        checkTurnControls(await repeatTurn("R"));
+        assert.deepEqual((await inspect()).board,boards[0]);
+        await advance(1,350);
+        const instant=await inspect();
+        checkSupport(instant,{move:"R2"});
+        assert.deepEqual(instant.board,second.board);
+        for(let i=1;i<4;i++) {
+          if(i>1) await move(driver,"y'");
+          for(let part=0;part<2;part++) {
+            const before=await inspect();
+            await tap("#hint");
+            const hint=await inspect();
+            assert.equal(hint.guide.token,"R");
+            assert.deepEqual(hint.board,before.board);
+            if(part===0) {
+              await move(driver,"R");
+              checkTurnControls(await inspect(),"R");
+            } else checkTurnControls(await repeatTurn("R"));
+          }
+          assert.deepEqual((await inspect()).board,boards[i]);
+        }
         await cdp.send("Emulation.setEmulatedMedia",{features:[]});
+        await open("daisy");
         await tap("#practice",2);
         checkRestart(initial,await inspect());
         await move(driver,"F2");
-        assert.deepEqual((await inspect()).board,boards[0]);
+        assert.deepEqual((await inspect()).board,turn(initial.board,"F2"));
         await tap("#undo");
         checkRestart(initial,await inspect());
-        for(const token of ["F2","R2","B2","L2"]) await move(driver,token);
+        const fixedBoards=[];
+        for(const token of ["F2","R2","B2","L2"]) {
+          await move(driver,token);
+          const fixed=await inspect();
+          assert.deepEqual(fixed.board,turn(fixedBoards.at(-1) ?? initial.board,token));
+          fixedBoards.push(fixed.board);
+        }
         assert.ok((await inspect()).done);
         await open("daisy");
         await advance(1,1500);
@@ -285,8 +605,12 @@ async function run(driver) {
         await advance(1,1500);
         await advance(1,200);
         await tap("#practice");
-        await advance(40,2000);
         checkRestart(initial,await inspect());
+        await advance(40,2000);
+        const afterInterrupt=await support("R2");
+        checkRegrip(initial,afterInterrupt,"y'");
+        assert.equal(afterInterrupt.moves,0);
+        assert.equal(afterInterrupt.canUndo,false);
         await open("daisy");
         await advance(1,1500);
         await evaluate("document.querySelector('#mode').value='sandbox';document.querySelector('#mode').dispatchEvent(new Event('change'))");
@@ -321,7 +645,8 @@ async function run(driver) {
             await move(driver,token);
             before=await inspect();
             assert.deepEqual(before.board,turn(start.board,token));
-            if(!seed && step%2) assert.deepEqual(before.board,boards[(step-1)/2],"practice reproduces demonstration");
+            checkTurnControls(before,petals(before.board).length>petals(start.board).length ? null : token[0]);
+            if(!seed && step%2) assert.deepEqual(before.board,fixedBoards[(step-1)/2],"two quarter turns reproduce each fixed-orientation half turn");
           }
           assert.ok(before.done);
         }
@@ -341,8 +666,12 @@ async function run(driver) {
         await tap("#hint");
         await advance(1,200);
         await tap("#reset");
-        await advance(1,2000);
-        assert.equal((await inspect()).guide,null,"interrupted camera must not restore a hint");
+        checkRestart(initial,await inspect());
+        await advance(20,100);
+        const restarted=await support("R2");
+        checkRegrip(initial,restarted,"y'");
+        assert.equal(restarted.moves,0);
+        assert.equal(restarted.canUndo,false);
         await move(driver,"F2");
         await tap("#hint");
         await advance(1,500);

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {turnPointers,guideView} from "../../src/lab/guide-view.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
-import {lesson, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
+import {lesson, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
 import {checkGuide, petals, turn, moved} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
 
@@ -140,4 +140,44 @@ for(const [face,axis,mid] of [
       assert.ok(Math.abs(center[j]-twice[i].center[j])<1e-6);
     }
   });
+});
+
+test("practice follows current progress after detours and protects existing petals",()=>{
+  const task=lesson("daisy");
+  const moves=["U","D","F","R","B","L","F2","R2","F'","R'","y"];
+  for(const a of moves) for(const b of moves) for(const c of moves) {
+    const cube=task.cube.apply([a,b,c]);
+    const board=cube.snapshot();
+    const count=petals(board).length;
+    const cue=practiceGuide(task,cube);
+    if(count>=2) {
+      assert.equal(cue,null);
+      continue;
+    }
+    checkGuide(cue);
+    assert.equal(cue.visualOnly,count===1);
+    const after=turn(board,cue.token);
+    const colors=(state)=>petals(state).map(p=>state[p[1]][p]);
+    assert.ok(colors(board).every(color=>colors(after).includes(color)));
+    if(cue.half) {
+      assert.equal(board.D[cue.source],"W");
+      assert.equal(petals(after).length,count+1);
+      assert.deepEqual(after,turn(turn(board,cue.token[0]),cue.token[0]));
+    }
+  }
+});
+
+test("Daisy keeps the face on ties and losses, clears it on progress or regrip",()=>{
+  const moves=[..."UDFRBL"].flatMap(f=>[f,f+"'",f+"2"]).concat("y","y'");
+  const start=lesson("daisy").cube;
+  for(const a of moves) for(const b of moves) {
+    const cube=start.apply([a,b]);
+    const board=cube.snapshot();
+    const count=petals(board).length;
+    for(const token of moves) {
+      const once=turn(board,token);
+      const expected=!token.startsWith("y") && petals(once).length<=count;
+      assert.equal(keepDaisyFace(cube,cube.turn(token),token),expected,[a,b,token].join(" "));
+    }
+  }
 });

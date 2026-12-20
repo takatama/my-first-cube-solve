@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>デイジーの操作画面を比べる｜MirIS</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:1240px;margin:auto;background:#e8efeb;color:#173e38;padding:20px 16px 60px;font:16px/1.6 system-ui,sans-serif}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:clamp(22px,4vw,30px);line-height:1.4;margin:6px 0}
+small,strong{color:#306960;font-weight:700}
+a{color:#17594d;text-underline-offset:4px}
+p{max-width:50em}
+article{padding-top:18px;--count:3}
+#layers{--count:2;max-width:810px;margin:30px auto}
+nav,section div{display:grid;grid-template-columns:repeat(var(--count),1fr);gap:12px}
+nav{background:#e8efeb;position:sticky;top:0;padding:10px 0;z-index:1}
+label{background:#18564c;color:white;text-align:center;font-weight:bold;padding:9px 0;border-radius:9px}
+input,.mobile{display:none}
+section{padding:12px 0 26px;border-top:1px solid #b4cdc5;scroll-margin-top:64px}
+h3{font-size:17px;margin-bottom:10px}
+strong{font-size:14px;margin-right:10px}
+img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #d5e1dc}
+@media(max-width:760px){
+ body{padding:14px 12px 30px;font-size:15px}
+ .mobile{display:block}
+ nav{gap:6px}
+ label{cursor:pointer;background:#d3e3dc;color:#163f37;font-size:14px}
+ input{display:block;position:absolute;opacity:0}
+ nav:has(:focus-visible) label{outline:2px solid #173e38}
+ nav:has(#d:checked) [for=d],nav:has(#e:checked) [for=e],nav:has(#n:checked) [for=n],nav:has(#g:checked) [for=g],nav:has(#s:checked) [for=s]{background:#18564c;color:white}
+ section div{display:block;max-width:390px;margin:auto}
+ article:has(#d:checked) div a:not(:first-child),article:has(#e:checked) div a:not(:nth-child(2)),article:has(#n:checked) div a:not(:last-child),article:has(#g:checked) div a:not(:first-child),article:has(#s:checked) div a:not(:last-child){display:none}
+}
+</style>
+<header>
+<small>MirIS　/　デイジー　/　静止画比較</small>
+<h1>操作画面で見比べる</h1>
+<p>どの案も同じ局面です。画像を押すと拡大できます。</p>
+<p class="mobile">各見出しの下にあるボタンで表示を切り替えられます。</p>
+<a href="#layers">第1問・第2問の面選択へ</a>
+</header>
+<article id="edge">
+<h2>第3問　白と青の辺を追う</h2>
+<p>回す層だけを明るくし、緑の枠は外しました。Dはシールに沿った円、Eはパーツの縁で、タップした辺を示します。</p>
+<nav aria-label="パーツの目印">
+<input type="radio" name="mark" id="d" checked><label for="d">D　円</label>
+<input type="radio" name="mark" id="e"><label for="e">E　縁</label>
+<input type="radio" name="mark" id="n"><label for="n">印なし</label>
+</nav>
+<section id="scene1"><h3><strong>01</strong>白と青の辺をタップした直後</h3><div>
+<a href="1D.webp"><img src="1D.webp" width="780" height="1688" alt="白と青の辺をタップした直後（円）"></a>
+<a href="1E.webp"><img src="1E.webp" width="780" height="1688" alt="白と青の辺をタップした直後（縁）"></a>
+<a href="1N.webp"><img src="1N.webp" width="780" height="1688" alt="白と青の辺をタップした直後（印なし）"></a>
+</div></section>
+<section id="scene2"><h3><strong>02</strong>右面を選ぶ</h3><div>
+<a href="2D.webp"><img src="2D.webp" width="780" height="1688" alt="右面を選ぶ（円）"></a>
+<a href="2E.webp"><img src="2E.webp" width="780" height="1688" alt="右面を選ぶ（縁）"></a>
+<a href="2N.webp"><img src="2N.webp" width="780" height="1688" alt="右面を選ぶ（印なし）"></a>
+</div></section>
+<section id="scene3"><h3><strong>03</strong>右面のヒントを見る</h3><div>
+<a href="3D.webp"><img src="3D.webp" width="780" height="1688" alt="右面のヒントを見る（円）"></a>
+<a href="3E.webp"><img src="3E.webp" width="780" height="1688" alt="右面のヒントを見る（縁）"></a>
+<a href="3N.webp"><img src="3N.webp" width="780" height="1688" alt="右面のヒントを見る（印なし）"></a>
+</div></section>
+<section id="scene4"><h3><strong>04</strong>中段に出したあと、上面を選ぶ</h3><div>
+<a href="4D.webp"><img src="4D.webp" width="780" height="1688" alt="中段に出したあと、上面を選ぶ（円）"></a>
+<a href="4E.webp"><img src="4E.webp" width="780" height="1688" alt="中段に出したあと、上面を選ぶ（縁）"></a>
+<a href="4N.webp"><img src="4N.webp" width="780" height="1688" alt="中段に出したあと、上面を選ぶ（印なし）"></a>
+</div></section>
+<section id="scene5"><h3><strong>05</strong>空きを作り、前面を選ぶ</h3><div>
+<a href="5D.webp"><img src="5D.webp" width="780" height="1688" alt="空きを作り、前面を選ぶ（円）"></a>
+<a href="5E.webp"><img src="5E.webp" width="780" height="1688" alt="空きを作り、前面を選ぶ（縁）"></a>
+<a href="5N.webp"><img src="5N.webp" width="780" height="1688" alt="空きを作り、前面を選ぶ（印なし）"></a>
+</div></section>
+</article>
+<article id="layers">
+<h2>第1問・第2問　回す層を見分ける</h2>
+<p>パーツの目印がない場面で、従来の緑の枠と明暗だけの表示を比べます。</p>
+<nav aria-label="面選択の表示">
+<input type="radio" name="layer" id="g"><label for="g">緑の枠あり</label>
+<input type="radio" name="layer" id="s" checked><label for="s">明暗のみ</label>
+</nav>
+<section id="scene6"><h3><strong>06</strong>第1問　右面の半回転</h3><div>
+<a href="6G.webp"><img src="6G.webp" width="780" height="1688" alt="第1問　右面の半回転（緑の枠）"></a>
+<a href="6N.webp"><img src="6N.webp" width="780" height="1688" alt="第1問　右面の半回転（明暗のみ）"></a>
+</div></section>
+<section id="scene7"><h3><strong>07</strong>第2問　上面を選ぶ</h3><div>
+<a href="7G.webp"><img src="7G.webp" width="780" height="1688" alt="第2問　上面を選ぶ（緑の枠）"></a>
+<a href="7N.webp"><img src="7N.webp" width="780" height="1688" alt="第2問　上面を選ぶ（明暗のみ）"></a>
+</div></section>
+<section id="scene8"><h3><strong>08</strong>第2問　奥面を選ぶ</h3><div>
+<a href="8G.webp"><img src="8G.webp" width="780" height="1688" alt="第2問　奥面を選ぶ（緑の枠）"></a>
+<a href="8N.webp"><img src="8N.webp" width="780" height="1688" alt="第2問　奥面を選ぶ（明暗のみ）"></a>
+</div></section>
+</article><a href="#edge">第3問の比較に戻る</a></html>

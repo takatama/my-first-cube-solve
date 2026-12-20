@@ -728,6 +728,29 @@ async function run(driver) {
           return frame;
         };
         await checkDiscovery();
+        // Keyboard users must be able to pass discovery without a pointer.
+        const key=async(key,code,windowsVirtualKeyCode)=>{
+          for(const type of ["rawKeyDown","keyUp"])
+            await cdp.send("Input.dispatchKeyEvent",{type,key,code,windowsVirtualKeyCode});
+        };
+        const tabTo=async id=>{
+          for(let i=0;i<32;i++) {
+            await key("Tab","Tab",9);
+            if(await evaluate("document.activeElement.dataset.sticker")===id) return;
+          }
+          assert.fail("Cannot tab to "+id);
+        };
+        await tabTo("UF:F");
+        await key("Enter","Enter",13);
+        assert.match((await checkDiscovery()).note,/花びら/);
+        assert.equal(await evaluate("document.activeElement.dataset.sticker"),"UF:F");
+        for(const [id,press] of [["UR:R",[" ","Space",32]],["UR:U",["Enter","Enter",13]]]) {
+          await tabTo(id);
+          await key(...press);
+          await checkDiscovery(true);
+          assert.equal(await evaluate("document.querySelectorAll('#cube [tabindex]').length"),0);
+          await tap("#reset");
+        }
         for(const [sticker,reason] of [["UFR:R",/角/],["UF:F",/花びら/],["F:F",/センター/],["FR:R",/白/]]) {
           await pickEdge(sticker);
           assert.match((await checkDiscovery()).note,reason);

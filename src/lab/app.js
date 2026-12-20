@@ -107,6 +107,17 @@ function draw(angle=view(),token,fraction=0) {
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !pointers.half && !token ? {...pointers,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
+  if(findingEdge) {
+    stage.firstElementChild.setAttribute("role","group");
+    stage.firstElementChild.setAttribute("aria-label","花びらになっていない白い辺を選ぼう");
+    for(const sticker of stage.querySelectorAll("[data-sticker]")) {
+      const [pos,side]=sticker.dataset.sticker.split(":");
+      if(pos.length!==2) continue;
+      sticker.setAttribute("tabindex","0");
+      sticker.setAttribute("role","button");
+      sticker.setAttribute("aria-label",label(cube.piece(pos))+"の辺、"+sides[side]+"面の"+colors[cube.sticker(pos,side)]);
+    }
+  }
   if(demo || hint?.pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
@@ -409,8 +420,10 @@ function activate(event) {
 }
 stage.onpointerdown=e=>{
   if(demo || locked() || !e.isPrimary) return;
+  // Touch hit testing can snap to an adjacent focusable edge.
+  const target=findingEdge ? document.elementFromPoint(e.clientX,e.clientY) : e.target;
   if(orbit) sync();
-  drag={x:e.clientX,y:e.clientY,pointer:e.pointerId,position:e.target.dataset.sticker?.split(":")[0]};
+  drag={x:e.clientX,y:e.clientY,pointer:e.pointerId,position:target?.dataset.sticker?.split(":")[0]};
   stage.setPointerCapture(e.pointerId);
 };
 stage.onpointermove=e=>{
@@ -426,7 +439,25 @@ stage.onpointercancel=stage.onpointerup=e=>{
   const {camera,position}=drag;
   drag=null;
   if(camera) return animate(250,t=>draw(orbitView(camera,view(),t)),()=>{});
-  if(!position || e.type!=="pointerup") return;
+  if(position && e.type==="pointerup") pickPart(position);
+};
+function activateSticker(event) {
+  const id=event.target.dataset.sticker;
+  if(!findingEdge || !id || locked()) return;
+  event.preventDefault();
+  if(event.repeat) return;
+  pickPart(id.split(":")[0]);
+  // sync() replaces the SVG. Keep the learner's place after a wrong guess.
+  const next=findingEdge ? stage.querySelector('[data-sticker="'+id+'"]') : $("#faces button");
+  next.focus({preventScroll:true});
+}
+stage.addEventListener("keydown",event=>{
+  if(event.key==="Enter" || event.key===" ") activateSticker(event);
+});
+stage.addEventListener("click",event=>{
+  if(event.detail===0) activateSticker(event);
+});
+function pickPart(position) {
   if(findingEdge) {
     if(isUnraisedWhiteEdge(cube,position)) {
       findingEdge=false;
@@ -444,5 +475,5 @@ stage.onpointercancel=stage.onpointerup=e=>{
     feedback="それは"+parts[position.length]+"だよ。もう一度探そう。";
     sync();
   }
-};
+}
 start();

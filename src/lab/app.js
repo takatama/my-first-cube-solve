@@ -4,7 +4,7 @@ import {demonstrate} from "./daisy-demo.js";
 import {guideView,turnPointers,liftView} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
-import {lesson, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
+import {lesson, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
 
 const $=selector=>document.querySelector(selector);
 const root=$("main"), stage=$("#cube"), mode=$("#mode");
@@ -13,7 +13,7 @@ for(const [key,label] of Object.entries(modes)) mode.add(new Option(label,key));
 mode.value=Object.hasOwn(modes,params.get("mode"))?params.get("mode"):"sandbox";
 let seed=Number(params.get("seed"))>>>0;
 let task, cube, history, face, hint, feedback, done, back, busy, drag;
-let camera, pointers, orbit, demo;
+let camera, pointers, orbit, demo, findingEdge, trackedEdge;
 const sequence=pointSequence($("#stage"));
 const view=()=>back?camera.map(v=>-v):camera;
 // Keep the learner's camera. Only the turn thumbnails need the selected center.
@@ -74,6 +74,8 @@ function reset(intro=false) {
   cancelAnimationFrame(orbit);
   sequence.stop();
   cube=task.cube;
+  findingEdge=Boolean(task.sideways);
+  trackedEdge=null;
   history=[];
   face=null;
   camera=task.id ? edgeCamera(task,cube) : [1.55,1.45,2.55];
@@ -101,9 +103,21 @@ function draw(angle=view(),token,fraction=0) {
   const reversedLift=hint?.pointers?.half && back;
   const pieceMarks=hint && !conflictingHint() && (!hint.pointers || reversedLift) && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
+    dimOnly:task.sideways, whiteEdge:trackedEdge && cube.locate(trackedEdge),
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !pointers.half && !token ? {...pointers,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
+  if(findingEdge) {
+    stage.firstElementChild.setAttribute("role","group");
+    stage.firstElementChild.setAttribute("aria-label","花びらになっていない白い辺を選ぼう");
+    for(const sticker of stage.querySelectorAll("[data-sticker]")) {
+      const [pos,side]=sticker.dataset.sticker.split(":");
+      if(pos.length!==2) continue;
+      sticker.setAttribute("tabindex","0");
+      sticker.setAttribute("role","button");
+      sticker.setAttribute("aria-label",label(cube.piece(pos))+"の辺、"+sides[side]+"面の"+colors[cube.sticker(pos,side)]);
+    }
+  }
   if(demo || hint?.pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
@@ -147,6 +161,7 @@ function message(suggestGrip) {
   if(conflictingHint()) return sides[face]+"面を選択中。下の見本で回し方を選ぼう。";
   if(suggestGrip) return "→ でキューブ全体を右に回して、白い辺を探そう。";
   if(feedback) return feedback;
+  if(findingEdge) return "上の段で白の向きを見よう。花びらになっていない白い辺をタップしよう。";
   if(task.mode==="daisy" && seed===1) {
     const lift=lastLift(cube);
     if(!hint) return spacePrompt(lift);
@@ -187,6 +202,7 @@ function sync() {
   Object.assign(root.dataset,{mode:mode.value,done,busy,board:JSON.stringify(board.snapshot()),moves:n});
   const cross=task.mode==="cross";
   const guarded=cross && recoverCross(cube,history.at(-1)?.cube);
+  const rotationDisabled=done || guarded || findingEdge;
   const goal=demo ? "黄色のまわりに、白い花びらを4枚集めよう" :
     part ? parts[part.length]+"をタップしよう" :
     id ? label(id)+"の辺の白を、黄色の隣で上向きに" :
@@ -217,7 +233,7 @@ function sync() {
     button.setAttribute("aria-pressed",String(f===face));
     button.firstChild.style.background=palette[cube.center(f)];
     button.classList.toggle("suggest",suggested?.[0]===f);
-    button.disabled=done || guarded;
+    button.disabled=rotationDisabled;
   }
   const preview=previewView();
   [...$("#turns").children].forEach((button,i)=>{
@@ -229,7 +245,7 @@ function sync() {
       view:preview,token,turnArc:true,miniature:true,tight:true,dim:true,shadow:false,label:describe(token)
     }) : "";
     button.classList.toggle("suggest",Boolean(token && suggested===token));
-    button.disabled=!token || done || guarded;
+    button.disabled=!token || rotationDisabled;
   });
   $("#undo").disabled=!n;
   $("#hint").disabled=Boolean(actions || done || task.mode==="sandbox");
@@ -237,7 +253,7 @@ function sync() {
   $("#undo").classList.toggle("suggest",cross && recoverCross(cube,history.at(-1)?.cube));
   $("#grips").hidden=Boolean(demo || actions || part);
   for(const b of $("#grips").children) {
-    b.disabled=done || guarded;
+    b.disabled=rotationDisabled;
     b.classList.toggle("suggest",suggestGrip && b.dataset.move==="y'");
   }
   draw();
@@ -268,12 +284,13 @@ function play(token) {
   if(task.mode==="cross" && recoverCross(cube,history.at(-1)?.cube)) return;
   sequence.stop();
   cancelAnimationFrame(orbit);
-  const previous={cube,face,back,hint,feedback,camera,token};
+  const previous={cube,face,back,hint,feedback,camera,trackedEdge,token};
   if(hint?.token!==token && !hint?.pointers?.half) hint=null;
   animate(token.endsWith("2")?520:360,t=>draw(view(),token,t),()=>{
     const before=cube;
     history.push(previous);
     cube=cube.turn(token);
+    if(trackedEdge && flowers(cube).includes(trackedEdge)) trackedEdge=null;
     if(task.mode!=="daisy" || !keepDaisyFace(before,cube,token)) face=null;
     done=complete(task,cube,history.length);
     hint=!done && (task.actions || task.mode==="guide") ? guide(task,cube,history.length) : null;
@@ -376,7 +393,7 @@ function activate(event) {
   if(b.id==="flip") back=!back;
   if(b.id==="undo" && history.length) {
     sequence.stop();
-    ({cube,face,back,hint,feedback,camera}=history.pop());
+    ({cube,face,back,hint,feedback,camera,trackedEdge}=history.pop());
     done=false;
     if(guidedPractice() && !hint?.automatic) {
       hint=null;
@@ -388,6 +405,10 @@ function activate(event) {
     cancelAnimationFrame(orbit);
     feedback="";
     if(task.mode==="cross" && recoverCross(cube,history.at(-1)?.cube)) feedback="「戻す」で直前の盤面に戻ろう。";
+    else if(findingEdge) {
+      back=false;
+      feedback="上の段で白が横を向いている辺を探そう。どちらの色をタップしてもいいよ。";
+    }
     else if(task.part) { back=false; feedback="正面の"+[null,"真ん中","上の中央","右上"] [task.part.length]+"を見てみよう。"; }
     else {
       hint=guide(task,cube,history.length);
@@ -399,8 +420,10 @@ function activate(event) {
 }
 stage.onpointerdown=e=>{
   if(demo || locked() || !e.isPrimary) return;
+  // Touch hit testing can snap to an adjacent focusable edge.
+  const target=findingEdge ? document.elementFromPoint(e.clientX,e.clientY) : e.target;
   if(orbit) sync();
-  drag={x:e.clientX,y:e.clientY,pointer:e.pointerId,position:e.target.dataset.sticker?.split(":")[0]};
+  drag={x:e.clientX,y:e.clientY,pointer:e.pointerId,position:target?.dataset.sticker?.split(":")[0]};
   stage.setPointerCapture(e.pointerId);
 };
 stage.onpointermove=e=>{
@@ -416,11 +439,41 @@ stage.onpointercancel=stage.onpointerup=e=>{
   const {camera,position}=drag;
   drag=null;
   if(camera) return animate(250,t=>draw(orbitView(camera,view(),t)),()=>{});
-  if(task.part && !done && position && e.type==="pointerup") {
+  if(position && e.type==="pointerup") pickPart(position);
+};
+function activateSticker(event) {
+  const id=event.target.dataset.sticker;
+  if(!findingEdge || !id || locked()) return;
+  event.preventDefault();
+  if(event.repeat) return;
+  pickPart(id.split(":")[0]);
+  // sync() replaces the SVG. Keep the learner's place after a wrong guess.
+  const next=findingEdge ? stage.querySelector('[data-sticker="'+id+'"]') : $("#faces button");
+  next.focus({preventScroll:true});
+}
+stage.addEventListener("keydown",event=>{
+  if(event.key==="Enter" || event.key===" ") activateSticker(event);
+});
+stage.addEventListener("click",event=>{
+  if(event.detail===0) activateSticker(event);
+});
+function pickPart(position) {
+  if(findingEdge) {
+    if(isUnraisedWhiteEdge(cube,position)) {
+      findingEdge=false;
+      trackedEdge=cube.piece(position);
+      feedback="見つけたね！ 白が横を向いているね。いったん中段に出してみよう。";
+    } else if(position.length!==2) {
+      feedback=position.length===3 ? "それは角だよ。白い辺をタップしよう。" : "それはセンターだよ。白い辺をタップしよう。";
+    } else {
+      feedback=cube.piece(position).includes("W") ? "そこはもう花びらだよ。残りの白い辺を探そう。" : "この辺に白はないよ。白い辺を探そう。";
+    }
+    sync();
+  } else if(task.part && !done) {
     done=position.length===task.part.length;
     if(done) task.part=position;
     feedback="それは"+parts[position.length]+"だよ。もう一度探そう。";
     sync();
   }
-};
+}
 start();

@@ -259,10 +259,24 @@ export function cubeProjection(view,compact=false) {
   return {camera,project};
 }
 
+// Project the two unit axes of the sticker plane so the ring turns with it.
+function edgeRing(project,center,tangent,vertical) {
+  const [x,y]=project(center).split(",").map(Number);
+  const axis=v=>{
+    const [a,b]=project(add(center,v)).split(",").map(Number);
+    return [a-x,b-y];
+  };
+  const matrix=[...axis(tangent),...axis(vertical),x,y].join(" ");
+  return `<g data-edge-ring transform="matrix(${matrix})" fill="none" pointer-events="none">
+    <circle r=".239" stroke="#32192a" stroke-width=".105"/>
+    <circle r=".239" stroke="#ff4894" stroke-width=".064"/>
+  </g>`;
+}
+
 export function cubeSvg(cube, {
   view, focus = [], work = [], fixedWork = false, focusStickers = [], destination, blocked, token, fraction = 0, dim = false, shadow = true,
   label = "キューブの立体図", compact = false, showCue = true, tight = false, previewDestination = false, pieceMarks = {}, miniature = false,
-  sourceSticker, shortCues = false, selectedFace, lessonPointers = false, turnArc = false,
+  sourceSticker, shortCues = false, selectedFace, dimOnly = false, whiteEdge, lessonPointers = false, turnArc = false,
 } = {}) {
   view = view ?? slotView(work);
   const {camera, project} = cubeProjection(view,compact);
@@ -307,9 +321,13 @@ export function cubeSvg(cube, {
       if (focused && destination) focusCenters.push(screenPoint(rotate(stickerCenter)));
       const path = plate(project, rotate(stickerCenter), rotate(tangent), rotate(vertical), .406, .068);
       const ring = highlighted || outlined ? ' stroke="#fffdf4" stroke-width="3.5"' : '';
-      surface = `<path d="${path}" fill="${fill}"${ring} data-sticker="${pos}:${face}" data-color="${color}"${dimmed ? " data-dimmed" : ""}${focused ? " data-watch-focus" : ""}/>`;
-      if (selectedFace && pos.includes(selectedFace)) {
-        surface += `<path data-layer="${selectedFace}" data-layer-sticker="${pos}:${face}" d="${path}" fill="none" stroke="#faffff" stroke-width="5" pointer-events="none"/>
+      const selected=selectedFace && pos.includes(selectedFace);
+      const layer=selected ? ` data-layer="${selectedFace}" data-layer-sticker="${pos}:${face}"` : "";
+      surface = `<path d="${path}" fill="${fill}"${ring}${dimOnly ? layer : ""} data-sticker="${pos}:${face}" data-color="${color}"${dimmed ? " data-dimmed" : ""}${focused ? " data-watch-focus" : ""}/>`;
+      if (pos===whiteEdge && color==="W")
+        surface+=edgeRing(project,rotate(stickerCenter),rotate(tangent),rotate(vertical));
+      if (selected && !dimOnly) {
+        surface += `<path${layer} d="${path}" fill="none" stroke="#faffff" stroke-width="5" pointer-events="none"/>
           <path d="${path}" fill="none" stroke="#02645c" stroke-width="2.5" pointer-events="none"/>`;
       }
       if (highlighted || outlined) {

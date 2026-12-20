@@ -686,6 +686,36 @@ async function run(driver) {
         assert.match(sideways.note,/上の段.*向き/);
         assert.match(sideways.note,/花びらになっていない白い辺.*タップ/);
         const pickEdge=id=>tap('#cube [data-sticker="'+id+'"]');
+        // Locate the physical edge by both colors, independently of the chosen sticker.
+        const checkWhiteRing=async(frame,tracking=true)=>{
+          const [position]=frame.stickers.find(([id,color])=>{
+            const p=id.split(":")[0];
+            return color==="W" && p.length===2 && pieceColors(frame.board,[p])[0]==="BW";
+          });
+          const marks=await evaluate(`[...document.querySelectorAll("#stage [data-edge-ring]")].map(g=>{
+            const circle=g.querySelector("circle"), matrix=circle.getCTM();
+            const sticker=g.previousElementSibling;
+            const box=sticker.getBBox();
+            const center=new DOMPoint(box.x+box.width/2,box.y+box.height/2).matrixTransform(sticker.getCTM());
+            const {a,b,c,d,e,f}=matrix;
+            return {at:sticker.dataset.sticker,offset:Math.hypot(center.x-e,center.y-f),
+              ratio:2*Math.abs(a*d-b*c)/(a*a+b*b+c*c+d*d),visible:g.checkVisibility(),
+              main:Boolean(g.closest("#cube"))};
+          })`);
+          assert.equal(marks.length,tracking?1:0);
+          if(tracking) {
+            assert.equal(marks[0].at,position);
+            assert.equal(marks[0].main,frame.front.includes(position));
+            assert.ok(marks[0].visible && marks[0].offset<.2);
+            assert.ok(marks[0].ratio>0 && marks[0].ratio<.99,"ring should follow the sticker plane");
+          }
+          if(frame.selected) {
+            const lit=await evaluate(`[...document.querySelectorAll("#stage [data-sticker]")]
+              .filter(s=>getComputedStyle(s).opacity==="1").map(s=>s.dataset.sticker)`);
+            assert.deepEqual(lit.sort(),frame.layer.slice().sort());
+            assert.equal(await evaluate('document.querySelectorAll("#stage [data-layer]:not([data-sticker])").length'),0);
+          }
+        };
         const checkDiscovery=async(found=false)=>{
           const frame=await inspect();
           checkRestart(sideways,frame);
@@ -693,6 +723,7 @@ async function run(driver) {
           assert.equal(frame.progress,"3/4");
           assert.deepEqual(frame.projection,sideways.projection);
           assert.equal(await evaluate('document.querySelectorAll("#faces button:enabled,#grips button:enabled").length'),found?8:0);
+          await checkWhiteRing(frame,found);
           if(found) assert.match(frame.note,/見つけた.*横.*中段/);
           return frame;
         };
@@ -714,7 +745,17 @@ async function run(driver) {
         await checkDiscovery();
         await pickEdge("UR:R");
         await checkDiscovery(true);
-        await move(driver,"R");
+        await tap("#flip");
+        await checkWhiteRing(await inspect());
+        await tap("#flip");
+        await move(driver,"y");
+        await checkWhiteRing(await inspect());
+        await tap("#undo");
+        await tap('[data-face="R"]');
+        await tap('[data-move="R"]');
+        await advance(1,180);
+        await checkWhiteRing(await inspect());
+        await advance(2,100);
         await tap("#undo");
         checkTurnControls(await inspect(),"R");
         await tap("#reset");
@@ -723,11 +764,13 @@ async function run(driver) {
         await checkDiscovery(true);
         await tap('[data-face="R"]');
         const pickedSide=await inspect();
+        await checkWhiteRing(pickedSide);
         checkStableSelection(sideways,pickedSide,"R");
         assert.match(pickedSide.note,/横.*中段/);
         await tap("#hint");
         await advance(24,100);
         const frontHint=await inspect();
+        await checkWhiteRing(frontHint);
         checkSupport(frontHint,{move:"R'",buttons:true,answer:true});
         assert.deepEqual(frontHint.board,sideways.board);
         assert.equal(frontHint.moves,0);
@@ -740,10 +783,12 @@ async function run(driver) {
           await pickEdge("UR:R");
           await move(driver,out);
           const middle=await inspect();
+          await checkWhiteRing(middle);
           checkTurnControls(middle,"R");
           assert.match(middle.note,/中段.*空いて/);
           await move(driver,setup);
           const ready=await inspect();
+          await checkWhiteRing(ready);
           checkTurnControls(ready,"U");
           assert.match(ready.note,/3枚.*空いた/);
           for(const frame of [middle,ready]) {
@@ -757,6 +802,9 @@ async function run(driver) {
           await move(driver,setup);
           await move(driver,lift);
           assert.ok((await inspect()).done);
+          await checkWhiteRing(await inspect(),false);
+          await tap("#undo");
+          await checkWhiteRing(await inspect());
         }
         await tap("#reset");
         await pickEdge("UR:U");

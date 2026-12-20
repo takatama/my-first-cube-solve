@@ -2,6 +2,8 @@
 // No DOM handles, internal status, board, scenario or solver.
 export function choose(texts) {
   if(texts.some(t=>t.includes("できました！"))) return null;
+  const grip=texts.join(" ").match(/([←→]) でキューブ全体/);
+  if(grip) return grip[1];
   const token=texts.join(" ").match(/（([URFDLB]['2]?)）/)?.[1];
   if(!token) return "ヒント";
   return texts.find(t=>t.startsWith(token+" ")) ?? texts.find(t=>t.endsWith(" "+token[0]));

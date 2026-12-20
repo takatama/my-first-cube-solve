@@ -45,3 +45,23 @@ export function guideView(pointers,current) {
   const views=Array.from({length:8},(_,k)=>[1.75,1.7,2.4].map((v,i)=>k&(1<<i)?-v:v));
   return views.sort((a,b)=>dot(origin,b)-dot(origin,a)).find(fits) ?? null;
 }
+
+// Keep F and R in their familiar screen positions. Plan manual regrips,
+// preserving both the physical edge and the physical turn across each one.
+export function frontHint(cube,hint) {
+  // Opposite endpoints use the existing two-view marks, with no camera move.
+  if(hint.token==="U2") return hint;
+  const edge=cube.piece(hint.source),center=cube.center(hint.token[0]);
+  for(const grips of [[],["y'"],["y"],["y'","y'"]]) {
+    const ready=cube.apply(grips);
+    const face=Object.keys(faceNormals).find(f=>ready.center(f)===center);
+    const token=face+hint.token.slice(1);
+    const source=ready.locate(edge);
+    const cue={source,token,destination:ready.turn(token).locate(edge)};
+    const route=turnPointers(ready,cue);
+    const view=route && guideView(route,[1.75,1.7,2.4]);
+    if(view && view[0]>0 && view[2]>0)
+      return grips.reduceRight((next,token)=>({token,next}),cue);
+  }
+  throw new Error("No front view for "+hint.token+" from "+hint.source);
+}

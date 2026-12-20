@@ -835,6 +835,29 @@ async function run(driver) {
         assert.match((await inspect()).note,/下の段.*中段/);
         await move(driver,"R");
         assert.match((await inspect()).note,/中段.*空いて/);
+        // Reproduce the original back-face report even if earlier hints change.
+        const free=await open("daisy",3);
+        for(const token of ["L'","R","F'"]) await move(driver,token);
+        const rear=await inspect();
+        await tap("#hint");
+        await advance(1,500);
+        const request=await inspect();
+        assert.deepEqual(request.board,rear.board);
+        assert.equal(request.moves,rear.moves);
+        checkFrontRight(request,rear.board.R.R);
+        checkGripCue(request,"y");
+        await move(driver,"y");
+        await advance(1,500);
+        const visible=await inspect();
+        checkFrontRight(visible,rear.board.B.B);
+        assert.deepEqual(visible.board,turn(rear.board,"y"));
+        assert.equal(visible.guide.token,"R");
+        await tap("#undo");
+        const restoredGrip=await inspect();
+        assert.deepEqual(restoredGrip.board,rear.board);
+        checkGripCue(restoredGrip,"y");
+        await tap("#reset");
+        checkRestart(free,await inspect());
         for(let seed=0;seed<4;seed++) {
           let before=await open("daisy",seed);
           if(seed===2) await pickEdge("UR:R");
@@ -845,9 +868,31 @@ async function run(driver) {
           for(let step=0;!before.done && step<16;step++) {
             await tap("#hint");
             await advance(1,500);
-            const start=await inspect();
+            let start=await inspect();
             assert.deepEqual(start.board,before.board);
             assert.equal(start.moves,before.moves);
+            if(seed===3) {
+              for(let grips=0; ;grips++) {
+                checkFrontRight(start,before.board.R.R);
+                const grip=start.grips.find(g=>g.lit)?.move;
+                if(!grip) break;
+                assert.ok(grips<2,"unnecessary regrips");
+                checkGripCue(start,grip);
+                assert.equal(start.pointers.length,0);
+                await tap('[data-move="'+grip+'"]');
+                await advance(1,360);
+                const next=await inspect();
+                assert.deepEqual(next.board,turn(start.board,grip));
+                assert.equal(next.moves,start.moves+1);
+                assert.equal(next.progress,start.progress);
+                before=next;
+                // Sample the arc relative to arrival, including a change in elevation.
+                if(!next.pointers.length && !next.grips.some(g=>g.lit)) await advance(1,500);
+                start=await inspect();
+                assert.deepEqual(start.board,before.board);
+                assert.equal(start.moves,before.moves);
+              }
+            }
             assert.equal(start.pointers.length,2);
             assert.ok(start.pointers.every(p=>p.main));
             await advance(1,925);
@@ -860,6 +905,12 @@ async function run(driver) {
             const geometry=kind=>end.pointers.find(p=>p.kind===kind).geometry;
             const token=end.guide.token;
             checkQuarterTrace(token,geometry("source"),geometry("destination"),mid.arrow.end);
+            if(seed===3) {
+              await tap('[data-face="'+token[0]+'"]');
+              const selected=await inspect();
+              checkStableSelection(end,selected,token[0]);
+              checkFrontRight(selected,start.board.R.R);
+            }
             await move(driver,token);
             before=await inspect();
             assert.deepEqual(before.board,turn(start.board,token));

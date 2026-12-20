@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {turnPointers,guideView} from "../../src/lab/guide-view.js";
+import {frontHint,turnPointers,guideView} from "../../src/lab/guide-view.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
 import {lesson, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
 import {checkSpace,pieceColors,checkGuide, petals, turn, moved} from "./rules.js";
@@ -288,5 +288,34 @@ test("both stickers of the unraised white edge count, including after regrips",(
       if(expected) accepted++;
     }
     assert.equal(accepted,2);
+  }
+});
+
+test("free Daisy hints keep the physical turn and edge across manual regrips",()=>{
+  for(let seed=3;seed<103;seed++) {
+    const task=lesson("daisy",seed);
+    let cube=task.cube;
+    for(let i=0;i<24 && !complete(task,cube);i++) {
+      const original=guide(task,cube,i);
+      const edge=cube.piece(original.source);
+      let expected=turn(cube.snapshot(),original.token);
+      let cue=frontHint(cube,original);
+      for(let count=0;cue.next;count++) {
+        assert.ok(count<2);
+        assert.match(cue.token,/^y'?$/);
+        expected=turn(expected,cue.token);
+        cube=cube.turn(cue.token);
+        cue=cue.next;
+      }
+      checkGuide(cue);
+      assert.equal(cube.piece(cue.source),edge);
+      if(cue.token!=="U2") {
+        const camera=guideView(turnPointers(cube,cue),[1.55,1.45,2.55]);
+        assert.ok(camera[0]>0 && camera[2]>0);
+      }
+      cube=cube.turn(cue.token);
+      assert.deepEqual(cube.snapshot(),expected);
+    }
+    assert.equal(petals(cube.snapshot()).length,4);
   }
 });

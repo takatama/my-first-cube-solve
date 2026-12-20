@@ -1,7 +1,7 @@
 import "./style.css";
 import {faceNormals} from "../engine/cube.js";
 import {demonstrate} from "./daisy-demo.js";
-import {guideView,turnPointers,liftView} from "./guide-view.js";
+import {frontHint,guideView,turnPointers,liftView} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
 import {lesson, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
@@ -101,7 +101,7 @@ function reset(intro=false) {
 function draw(angle=view(),token,fraction=0) {
   const focus=task.part && done ? [task.part] : [];
   const reversedLift=hint?.pointers?.half && back;
-  const pieceMarks=hint && !conflictingHint() && (!hint.pointers || reversedLift) && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
+  const pieceMarks=hint && !hint.next && !conflictingHint() && (!hint.pointers || reversedLift) && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     dimOnly:task.sideways, whiteEdge:trackedEdge && cube.locate(trackedEdge),
     selectedFace:token?.startsWith("y") ? null : face,
@@ -159,6 +159,7 @@ function message(suggestGrip) {
     return "できました！ "+(success[task.mode] ?? "工程が完成しました");
   }
   if(conflictingHint()) return sides[face]+"面を選択中。下の見本で回し方を選ぼう。";
+  if(hint?.next) return hint.token==="y'" ? "→ でキューブ全体を右に回そう。" : "← でキューブ全体を左に回そう。";
   if(suggestGrip) return "→ でキューブ全体を右に回して、白い辺を探そう。";
   if(feedback) return feedback;
   if(findingEdge) return "上の段で白の向きを見よう。花びらになっていない白い辺をタップしよう。";
@@ -254,7 +255,8 @@ function sync() {
   $("#grips").hidden=Boolean(demo || actions || part);
   for(const b of $("#grips").children) {
     b.disabled=rotationDisabled;
-    b.classList.toggle("suggest",suggestGrip && b.dataset.move==="y'");
+    const grip=hint?.next && !face ? hint.token : suggestGrip ? "y'" : null;
+    b.classList.toggle("suggest",b.dataset.move===grip);
   }
   draw();
   if(conflictingHint()) sequence.hide();
@@ -318,6 +320,11 @@ function play(token) {
     }
     if(task.mode==="edge" && !done) feedback="白が上を向くように矢印を見てみよう。";
   },()=>{
+    if(previous.hint?.next && previous.hint.token===token) {
+      feedback="";
+      hint=previous.hint.next;
+      return showDaisyHint();
+    }
     if(!guidedPractice()) return;
     // Regrip only on the first demonstrated lift, including R R and R' R'.
     const firstLift=!flowers(previous.cube).length && cube.key===task.firstLift;
@@ -349,6 +356,7 @@ root.addEventListener("click",event=>{
 // A hint can move the camera, never the puzzle. A tap can interrupt the
 // transition immediately, and the pointer sequence starts only after arrival.
 function showDaisyHint() {
+  if(hint.next) return sync();
   const from=view();
   const route=turnPointers(cube,hint);
   const to=route && (hint.half ? liftView(hint.token[0]) : guideView(route,from));
@@ -412,6 +420,10 @@ function activate(event) {
     else if(task.part) { back=false; feedback="正面の"+[null,"真ん中","上の中央","右上"] [task.part.length]+"を見てみよう。"; }
     else {
       hint=guide(task,cube,history.length);
+      if(task.mode==="daisy" && seed>=3 && hint && params.get("view")!=="manual") {
+        hint=frontHint(cube,hint);
+        back=false;
+      }
       if(conflictingHint()) face=null;
       if(task.mode==="daisy" && hint && params.get("view")!=="manual") return showDaisyHint();
     }

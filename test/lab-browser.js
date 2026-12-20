@@ -684,6 +684,43 @@ async function run(driver) {
         const sideways=await open("daisy",2);
         checkSupport(sideways);
         assert.match(sideways.note,/上の段.*向き/);
+        assert.match(sideways.note,/花びらになっていない白い辺.*タップ/);
+        const pickEdge=id=>tap('#cube [data-sticker="'+id+'"]');
+        const checkDiscovery=async(found=false)=>{
+          const frame=await inspect();
+          checkRestart(sideways,frame);
+          checkSupport(frame);
+          assert.equal(frame.progress,"3/4");
+          assert.deepEqual(frame.projection,sideways.projection);
+          assert.equal(await evaluate('document.querySelectorAll("#faces button:enabled,#grips button:enabled").length'),found?8:0);
+          if(found) assert.match(frame.note,/見つけた.*横.*中段/);
+          return frame;
+        };
+        await checkDiscovery();
+        for(const [sticker,reason] of [["UFR:R",/角/],["UF:F",/花びら/],["F:F",/センター/],["FR:R",/白/]]) {
+          await pickEdge(sticker);
+          assert.match((await checkDiscovery()).note,reason);
+        }
+        await tap("#hint");
+        assert.match((await checkDiscovery()).note,/横/);
+        const point=await evaluate(`(() => {
+          const r=document.querySelector('#cube [data-sticker="UR:R"]').getBoundingClientRect();
+          return {x:r.x+r.width/2,y:r.y+r.height/2};
+        })()`);
+        for(const [type,touchPoints] of [["touchStart",[point]],["touchMove",[{...point,x:point.x-45}]],["touchEnd",[]]]) {
+          await cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+        }
+        await advance(3,100);
+        await checkDiscovery();
+        await pickEdge("UR:R");
+        await checkDiscovery(true);
+        await move(driver,"R");
+        await tap("#undo");
+        checkTurnControls(await inspect(),"R");
+        await tap("#reset");
+        await checkDiscovery();
+        await pickEdge("UR:U");
+        await checkDiscovery(true);
         await tap('[data-face="R"]');
         const pickedSide=await inspect();
         checkStableSelection(sideways,pickedSide,"R");
@@ -700,6 +737,7 @@ async function run(driver) {
         for(const [out,setup,lift,position] of [["R'","U","F'","FR"],["R","U'","B","RB"]]) {
           await tap("#reset");
           checkRestart(sideways,await inspect());
+          await pickEdge("UR:R");
           await move(driver,out);
           const middle=await inspect();
           checkTurnControls(middle,"R");
@@ -721,12 +759,14 @@ async function run(driver) {
           assert.ok((await inspect()).done);
         }
         await tap("#reset");
+        await pickEdge("UR:U");
         await move(driver,"R2");
         assert.match((await inspect()).note,/下の段.*中段/);
         await move(driver,"R");
         assert.match((await inspect()).note,/中段.*空いて/);
         for(let seed=0;seed<4;seed++) {
           let before=await open("daisy",seed);
+          if(seed===2) await pickEdge("UR:R");
           if(!seed) {
             await tap("#practice");
             before=await inspect();

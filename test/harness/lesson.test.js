@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {turnPointers,guideView} from "../../src/lab/guide-view.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
-import {lesson, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
+import {lesson, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
 import {checkSpace,pieceColors,checkGuide, petals, turn, moved} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
 
@@ -272,5 +272,21 @@ test("middle-edge space agrees with actual quarter turns after turns and regrips
       const open=["F","R","B","L"].some(f=>[f,f+"'"].some(m=>petals(turn(board,m)).length===4));
       assert.deepEqual(edge,{layer:"middle",open});
     }
+  }
+});
+
+test("both stickers of the unraised white edge count, including after regrips",()=>{
+  const task=lesson("daisy",2);
+  for(const move of ["","y","y'","y2"]) {
+    const cube=move ? task.cube.turn(move) : task.cube;
+    const board=cube.snapshot();
+    let accepted=0;
+    for(const stickers of Object.values(board)) for(const position of Object.keys(stickers)) {
+      const expected=position.length===2 && pieceColors(board,[position])[0].includes("W") &&
+        !petals(board).includes(position);
+      assert.equal(isUnraisedWhiteEdge(cube,position),expected,position);
+      if(expected) accepted++;
+    }
+    assert.equal(accepted,2);
   }
 });

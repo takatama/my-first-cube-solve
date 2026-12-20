@@ -22,6 +22,12 @@ export function recoverCross(cube,before) {
     Boolean(before && crossEdges(before).some(p=>!aligned.includes(cube.locate(before.piece(p)))));
 }
 const raised = (cube,id) => flowers(cube).includes(id);
+export function isUnraisedWhiteEdge(cube,position) {
+  if(!EDGES.includes(position)) return false;
+  const id=cube.piece(position);
+  return id.includes("W") && !raised(cube,id);
+}
+
 const turns = FACES.flatMap(face=>[face,face+"'",face+"2"]);
 
 // A single edge has only 24 distinct oriented positions.

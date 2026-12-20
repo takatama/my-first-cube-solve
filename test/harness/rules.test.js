@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkTurnControls,checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -156,4 +156,13 @@ test("reject a lost choice, inactive turn buttons and a stale selection",()=>{
   assert.throws(()=>checkTurnControls({...active,selected:"L"},"R"));
   assert.throws(()=>checkTurnControls(active));
   assert.throws(()=>checkTurnControls({previews:active.previews}));
+});
+
+test("a free destination requires the same waiting edge and the same protected pieces",()=>{
+  const board=new Cube().apply("x2 F2 B2 L2 U").snapshot();
+  for(const token of ["U'","D'"]) checkSpace(board,turn(board,token),"DR");
+  for(const token of ["U","R2","R"]) assert.throws(()=>checkSpace(board,turn(board,token),"DR"));
+  const swapped=turn(turn(board,"R2"),"U'");
+  assert.equal(petals(swapped).length,3);
+  assert.throws(()=>checkSpace(board,swapped,"DR"));
 });

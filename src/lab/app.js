@@ -4,7 +4,7 @@ import {demonstrate} from "./daisy-demo.js";
 import {guideView,turnPointers,liftView} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
-import {lesson, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
+import {lesson, lastLift, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
 
 const $=selector=>document.querySelector(selector);
 const root=$("main"), stage=$("#cube"), mode=$("#mode");
@@ -109,6 +109,14 @@ function draw(angle=view(),token,fraction=0) {
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
   if(pointers && !token && (!pointers.half || angle===camera)) sequence.refresh(pointers,angle);
 }
+function spacePrompt(lift) {
+  if(!lift) return "白い辺を探して、上げる場所が空いているか見てみよう。";
+  if(lift.open) return "下の白の真上が空いているよ。白を上げよう。";
+  if(face===lift.face) return "この白を上げると、真上の花びらはどうなるかな？";
+  if(!history.length) return "あと1枚だよ。下を向いた白い辺を探そう。";
+  return "下の白の真上には、もう花びらがあるよ。どうやって空けよう？";
+}
+
 function message(suggestGrip) {
   if(demo && !hint) {
     if(done) return "デイジーの完成！ 同じ配置から、今度は自分でやってみよう。";
@@ -116,6 +124,10 @@ function message(suggestGrip) {
     return feedback;
   }
   if(done) {
+    if(task.mode==="daisy" && seed===1 && history.every(step=>
+      flowers(task.cube).every(id=>flowers(step.cube).includes(id)))) {
+      return "できました！ 最初の3枚を残して、4枚そろったよ。";
+    }
     const success={
       parts:parts[task.part?.length]+"を発見", edge:"白が上を向いたよ。", guide:"白が上を向いたよ。",
       cross:"裏を見て、白十字と横の色を確認しよう。", daisy:"花びらが4枚そろったよ。",
@@ -125,6 +137,14 @@ function message(suggestGrip) {
   if(conflictingHint()) return sides[face]+"面を選択中。下の見本で回し方を選ぼう。";
   if(suggestGrip) return "→ でキューブ全体を右に回して、白い辺を探そう。";
   if(feedback) return feedback;
+  if(task.mode==="daisy" && seed===1) {
+    const lift=lastLift(cube);
+    if(!hint) return spacePrompt(lift);
+    if(lift && !lift.open && hint.token[0]==="U") {
+      const slot={R:"右上",L:"左上",F:"前の上",B:"奥の上"}[lift.face];
+      return slot+"を空けよう。花びらは3枚のまま ｜ "+describe(hint.token)+"（"+hint.token+"）";
+    }
+  }
   if(hint?.visualOnly) return hint.pointers && !(back && hint.pointers.half) ? "矢印を見て、どの面をどう回すか考えよう。" : "実線から点線へ。どの面を回すかな？";
   if(hint && hint.pointers && !(back && hint.pointers.half)) {
     const intent=hint.token[0]==="U" ? "上に空きを作ろう" : hint.destination.includes("U") ? "白を上に向けよう" : "白い辺を中段へ";
@@ -136,7 +156,7 @@ function message(suggestGrip) {
   if(task.mode==="cross") return "花びらの横の色とセンターを合わせてから、下へ移そう。";
   if(task.mode==="daisy") return [
     "白い角は数えないよ。先に置いた白い辺を残そう。",
-    "上の空きを探そう。入れたい所に白があれば、上の段でよけよう。",
+    null, // The second exercise uses spacePrompt.
     "上で横を向いた白は、中段に出してから上げよう。",
   ][seed] ?? "初めての配置で、白い辺を4枚集めてみよう。";
   return "回す面を正面から見た向きが基準。ドラッグで周りを確認できます。";
@@ -235,7 +255,7 @@ function play(token) {
   if(task.mode==="cross" && recoverCross(cube,history.at(-1)?.cube)) return;
   sequence.stop();
   cancelAnimationFrame(orbit);
-  const previous={cube,face,back,hint,feedback,camera};
+  const previous={cube,face,back,hint,feedback,camera,token};
   if(hint?.token!==token && !hint?.pointers?.half) hint=null;
   animate(token.endsWith("2")?520:360,t=>draw(view(),token,t),()=>{
     const before=cube;
@@ -251,7 +271,15 @@ function play(token) {
     }
     if(task.mode==="daisy") {
       const lost=flowers(before).filter(id=>!flowers(cube).includes(id));
-      if(lost.length) feedback=label(lost[0])+"の花びらが外れたよ。「戻す」でやり直せます。";
+      const prior=history.at(-2);
+      const split=seed===1 && !token.endsWith("2") && prior?.token===token && lastLift(prior.cube);
+      if(split && split.face===token[0] && !split.open) {
+        feedback="花びらが入れ替わったよ。「戻す」を2回押すと元に戻るよ。";
+      } else if(seed===1 && lost.length && flowers(before).length===flowers(cube).length) {
+        feedback="花びらが入れ替わったよ。「戻す」で上げる前に戻れるよ。";
+      } else if(seed===1 && "UD".includes(token[0]) && lastLift(cube)?.open) {
+        feedback="花びらは3枚のまま。下の白の真上が空いたよ。";
+      } else if(lost.length) feedback=label(lost[0])+"の花びらが外れたよ。「戻す」でやり直せます。";
       else if(guidedPractice() && token.startsWith("y") && flowers(cube).length===2) {
         feedback="白い辺を見つけたら、上の空きに運ぼう。";
       } else if(flowers(cube).length>flowers(before).length) {

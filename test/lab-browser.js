@@ -6,7 +6,7 @@ import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
-import {checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -618,6 +618,69 @@ async function run(driver) {
         assert.equal(switched.mode,"sandbox");
         await advance(40,2000);
         assert.deepEqual(await inspect(),switched);
+        const blocked=await open("daisy",1);
+        checkSupport(blocked);
+        assert.match(blocked.note,/あと1枚.*下/);
+        await tap('[data-face="R"]');
+        const question=await inspect();
+        checkStableSelection(blocked,question,"R");
+        assert.match(question.note,/花びら.*どうなる/);
+        await tap('[data-move="R2"]');
+        await advance(6,100);
+        const exchanged=await inspect();
+        assert.equal(exchanged.progress,"3/4");
+        checkTurnControls(exchanged,"R");
+        assert.match(exchanged.note,/入れ替わった.*戻す/);
+        await tap("#undo");
+        const restoredSpace=await inspect();
+        assert.deepEqual(restoredSpace.board,blocked.board);
+        assert.equal(restoredSpace.note,question.note);
+        checkTurnControls(restoredSpace,"R");
+        await tap("#hint");
+        await advance(24,100);
+        const setupHint=await inspect();
+        assert.deepEqual(setupHint.board,blocked.board);
+        assert.equal(setupHint.moves,0);
+        assert.match(setupHint.note,/右上.*空け/);
+        checkSpace(blocked.board,turn(blocked.board,setupHint.guide.token),"DR");
+        await move(driver,"U");
+        assert.doesNotMatch((await inspect()).note,/空いた/);
+        for(const [setup,lift] of [["U'","R2"],["D'","F2"],["U'","R"],["U'","R'"]]) {
+          await tap("#reset");
+          const fresh=await inspect();
+          checkRestart(blocked,fresh);
+          assert.equal(fresh.note,blocked.note);
+          await move(driver,setup);
+          const ready=await inspect();
+          checkSpace(blocked.board,ready.board,"DR");
+          checkTurnControls(ready,setup[0]);
+          assert.match(ready.note,/3枚.*空いた/);
+          await move(driver,lift);
+          if(lift[1]!=="2") await move(driver,lift);
+          const solved=await inspect();
+          assert.ok(solved.done);
+          assert.match(solved.note,/最初の3枚/);
+          checkTurnControls(solved,null);
+          await tap("#undo");
+          assert.equal((await inspect()).done,false);
+        }
+        await tap("#reset");
+        for(const direction of ["R","R'"]) {
+          await move(driver,direction);
+          assert.match((await inspect()).note,/外れ/);
+          await move(driver,direction);
+          const splitSwap=await inspect();
+          assert.deepEqual(splitSwap.board,exchanged.board);
+          assert.match(splitSwap.note,/入れ替わった.*戻す.*2回/);
+          await tap("#undo");
+          await tap("#undo");
+          assert.deepEqual((await inspect()).board,blocked.board);
+        }
+        await move(driver,"y'");
+        await move(driver,"U'");
+        assert.match((await inspect()).note,/3枚.*空いた/);
+        await move(driver,"B2");
+        assert.ok((await inspect()).done);
         for(let seed=0;seed<4;seed++) {
           let before=await open("daisy",seed);
           if(!seed) {

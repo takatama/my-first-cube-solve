@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {turnPointers,guideView} from "../../src/lab/guide-view.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
-import {lesson, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
-import {checkGuide, petals, turn, moved} from "./rules.js";
+import {lesson, lastLift, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
+import {checkSpace,pieceColors,checkGuide, petals, turn, moved} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
 
 test("single target only, including alternative routes and regrips",()=>{
@@ -27,6 +27,7 @@ test("single target only, including alternative routes and regrips",()=>{
 test("15 partial daisies and unseen scrambles, no stale destination",()=>{
   const task=lesson("daisy");
   const boards=Array.from({length:15},(_,i)=>task.cube.apply(["F2","R2","B2","L2"].filter((_,j)=>i>>j&1)));
+  boards.push(task.cube.apply("R F2")); // Original mixed Daisy exercise.
   for(let seed=3;seed<103;seed++) boards.push(lesson("daisy",seed).cube);
   for(let cube of boards) {
     for(let i=0;i<32 && !complete(task,cube);i++) {
@@ -179,5 +180,51 @@ test("Daisy keeps the face on ties and losses, clears it on progress or regrip",
       const expected=!token.startsWith("y") && petals(once).length<=count;
       assert.equal(keepDaisyFace(cube,cube.turn(token),token),expected,[a,b,token].join(" "));
     }
+  }
+});
+
+test("last downward edge is blocked until the learner makes room",()=>{
+  const task=lesson("daisy",1);
+  const board=task.cube.snapshot();
+  assert.equal(petals(board).length,3);
+  assert.equal(board.D.DR,"W");
+  assert.equal(board.U.UR,"W");
+  const swap=turn(board,"R2");
+  assert.equal(petals(swap).length,3);
+  assert.notDeepEqual(pieceColors(board,petals(board)),pieceColors(swap,petals(swap)));
+  for(const [setup,face] of [["U'","R"],["D'","F"]]) {
+    const ready=turn(board,setup);
+    checkSpace(board,ready,"DR");
+    const final=turn(ready,face+"2");
+    assert.equal(petals(final).length,4);
+    for(const direction of [face,face+"'"]) assert.deepEqual(turn(turn(ready,direction),direction),final);
+  }
+  for(const path of ["","R2","R","U","y","y'","U U U","F L B"]) {
+    let cube=task.cube.apply(path);
+    for(let i=0;i<24 && !complete(task,cube);i++) {
+      const hint=guide(task,cube);
+      checkGuide(hint);
+      const before=cube.snapshot(), after=turn(before,hint.token);
+      const kept=pieceColors(after,petals(after));
+      assert.ok(pieceColors(before,petals(before)).every(id=>kept.includes(id)));
+      cube=cube.turn(hint.token);
+      assert.deepEqual(cube.snapshot(),after);
+    }
+    assert.equal(petals(cube.snapshot()).length,4);
+  }
+});
+
+test("a last lift is open exactly when a direct half turn completes the Daisy",()=>{
+  const task=lesson("daisy",1);
+  const moves=[..."UDFRBL"].flatMap(f=>[f,f+"'",f+"2"]).concat("y","y'");
+  for(const a of moves) for(const b of moves) for(const c of moves) {
+    const cube=task.cube.apply([a,b,c]);
+    const board=cube.snapshot(), lift=lastLift(cube);
+    const source=["DR","DL","DF","DB"].find(p=>board.D[p]==="W");
+    assert.equal(Boolean(lift),petals(board).length===3 && Boolean(source));
+    if(!lift) continue;
+    assert.equal(lift.face,source[1]);
+    assert.equal(lift.open,petals(turn(board,lift.face+"2")).length===4);
+    if(!lift.open) checkSpace(board,turn(board,guide(task,cube).token),source);
   }
 });

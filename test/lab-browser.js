@@ -7,6 +7,7 @@ import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
 import {pieceColors,checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkBlocked} from "./harness/blocked.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -835,6 +836,27 @@ async function run(driver) {
         assert.match((await inspect()).note,/下の段.*中段/);
         await move(driver,"R");
         assert.match((await inspect()).note,/中段.*空いて/);
+        await navigate("lab/?mode=daisy&seed=3&example=blocked","main[data-mode]");
+        const occupied=await inspect();
+        await tap("#hint");
+        await advance(1,500);
+        await advance(1,1600);
+        assert.equal(await evaluate('document.querySelectorAll("#cube [data-blocked-cross]").length'),1);
+        await tap('[data-face="U"]');
+        await advance(1,3000);
+        const interruptedWarning=await inspect();
+        checkTurnControls(interruptedWarning,"U");
+        checkSupport(interruptedWarning);
+        checkGripCue(interruptedWarning);
+        assert.deepEqual(interruptedWarning.board,occupied.board);
+        await move(driver,"U'");
+        await tap("#hint");
+        await advance(1,500);
+        await advance(1,1600);
+        assert.equal(await evaluate('document.querySelectorAll("[data-blocked-cross]").length'),0);
+        assert.equal((await inspect()).guide.token,"R");
+        await tap("#reset");
+        checkRestart(occupied,await inspect());
         // Reproduce the original back-face report even if earlier hints change.
         const free=await open("daisy",3);
         for(const token of ["L'","R","F'"]) await move(driver,token);
@@ -867,7 +889,9 @@ async function run(driver) {
           }
           for(let step=0;!before.done && step<16;step++) {
             await tap("#hint");
-            await advance(1,500);
+            if(seed===3 && before.board.F.FR==="W" && before.board.U.UR==="W" && before.progress==="3/4")
+              await checkBlocked(driver,inspect,before);
+            else await advance(1,500);
             let start=await inspect();
             assert.deepEqual(start.board,before.board);
             assert.equal(start.moves,before.moves);

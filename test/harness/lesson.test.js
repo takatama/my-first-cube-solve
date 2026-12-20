@@ -319,3 +319,20 @@ test("free Daisy hints keep the physical turn and edge across manual regrips",()
     assert.equal(petals(cube.snapshot()).length,4);
   }
 });
+
+test("a blocked preview shows a real petal exchange and stops after making space",()=>{
+  const task=lesson("daisy",3);
+  const blocked=task.cube.apply("y' F' y R F' y R");
+  const cue=guide(task,blocked);
+  const before=blocked.snapshot();
+  const premature=turn(before,cue.blockedLift.token);
+  const cleared=turn(before,cue.token);
+  const after=turn(cleared,cue.blockedLift.token);
+  assert.equal(before.U.UR,"W");
+  assert.equal(premature.U.UR,"W");
+  assert.notEqual(premature.R.UR,before.R.UR);
+  assert.equal(petals(premature).length,3);
+  assert.notEqual(cleared.U.UR,"W");
+  assert.equal(petals(after).length,4);
+  assert.equal(guide(task,blocked.turn(cue.token)).blockedLift,undefined);
+});

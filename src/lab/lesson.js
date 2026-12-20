@@ -134,7 +134,16 @@ export function guide(task,cube,index) {
   const candidates=[...targets,...petals,...EDGES,...CORNERS];
   const source=candidates.find(p=>after.locate(cube.piece(p))!==p);
   const destination=after.locate(cube.piece(source));
-  return {token,reason,source,destination};
+  const cue={token,reason,source,destination};
+  // Show only the lift that this setup actually clears, in the visible slot.
+  if(task.mode==="daisy" && token[0]==="U" && targets[0]==="FR") {
+    const lift=action.operations.at(-1).token;
+    const slot="U"+lift[0];
+    if(["R","F'"].includes(lift) && cube.sticker(slot,"U")==="W" &&
+       after.sticker(slot,"U")!=="W" && cube.turn(lift).sticker(slot,"U")==="W")
+      cue.blockedLift={token:lift,source:"FR"};
+  }
+  return cue;
 }
 
 function canLiftDirectly(cube,face) {

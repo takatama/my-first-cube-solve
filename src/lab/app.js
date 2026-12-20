@@ -2,7 +2,7 @@ import "./style.css";
 import {faceNormals} from "../engine/cube.js";
 import {demonstrate} from "./daisy-demo.js";
 import {frontHint,guideView,turnPointers,liftView} from "./guide-view.js";
-import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
+import {defaultGuideTiming,edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
 import {lesson, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
 
@@ -13,7 +13,7 @@ for(const [key,label] of Object.entries(modes)) mode.add(new Option(label,key));
 mode.value=Object.hasOwn(modes,params.get("mode"))?params.get("mode"):"sandbox";
 let seed=Number(params.get("seed"))>>>0;
 let task, cube, history, face, hint, feedback, done, back, busy, drag;
-let camera, pointers, orbit, demo, findingEdge, trackedEdge;
+let camera, pointers, orbit, previewing, demo, findingEdge, trackedEdge;
 const sequence=pointSequence($("#stage"));
 const view=()=>back?camera.map(v=>-v):camera;
 // Keep the learner's camera. Only the turn thumbnails need the selected center.
@@ -66,6 +66,8 @@ function offerPractice(delay=0,regripRequested=false) {
 
 function start() {
   task=lesson(mode.value,seed);
+  if(task.mode==="daisy" && seed===3 && params.get("example")==="blocked")
+    task.cube=task.cube.apply("y' F' y R F' y R");
   reset(task.mode==="daisy" && seed===0);
 }
 function reset(intro=false) {
@@ -192,6 +194,7 @@ function message(suggestGrip) {
 }
 
 function sync() {
+  previewing=false;
   cancelAnimationFrame(orbit);
   orbit=null;
   const board=demo?.cube ?? cube;
@@ -286,6 +289,7 @@ function play(token) {
   if(task.mode==="cross" && recoverCross(cube,history.at(-1)?.cube)) return;
   sequence.stop();
   cancelAnimationFrame(orbit);
+  previewing=false;
   const previous={cube,face,back,hint,feedback,camera,trackedEdge,token};
   if(hint?.token!==token && !hint?.pointers?.half) hint=null;
   animate(token.endsWith("2")?520:360,t=>draw(view(),token,t),()=>{
@@ -339,6 +343,7 @@ function advanceMode() {
 function change(newMode,newSeed) {
   mode.value=newMode;
   seed=newSeed>>>0;
+  params.delete("example");
   window.history.replaceState(null,"","?mode="+mode.value+"&seed="+seed);
   start();
 }
@@ -353,8 +358,50 @@ root.addEventListener("pointerup",event=>{
 root.addEventListener("click",event=>{
   if(event.pointerType!=="touch" && !event.sourceCapabilities?.firesTouchEvents) activate(event);
 });
-// A hint can move the camera, never the puzzle. A tap can interrupt the
-// transition immediately, and the pointer sequence starts only after arrival.
+function previewBlocked(lift,setup) {
+  const route=turnPointers(cube,lift);
+  const to=guideView(route,view());
+  if(!to || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    hint=setup;
+    return showDaisyHint();
+  }
+  // This is a hypothetical move. Keep it out of controls and undo history.
+  hint=face=null;
+  sync();
+  previewing=true;
+  const from=view();
+  camera=to;
+  function begin() {
+    pointers=route;
+    draw();
+    sequence.show(route);
+    $("#note").textContent="この白い辺を上げると、どうなるかな？";
+    const start=performance.now();
+    const markAt=defaultGuideTiming.source+defaultGuideTiming.arc+220;
+    function tick(now) {
+      const elapsed=now-start-markAt;
+      if(elapsed>=950) {
+        hint=setup;
+        sequence.stop();
+        return showDaisyHint();
+      }
+      if(elapsed>=0) {
+        if(!route.blockedSticker) {
+          route.blockedSticker=route.destination;
+          draw();
+          $("#note").textContent="上げたい場所に、もう花びらがあるね。";
+        }
+        const scale=1+.14*Math.max(0,1-elapsed/180)**2;
+        $("#cube [data-blocked-cross]").setAttribute("transform","scale("+scale+")");
+      }
+      orbit=requestAnimationFrame(tick);
+    }
+    orbit=requestAnimationFrame(tick);
+  }
+  if(to===from) begin();
+  else moveToHint(from,to,null,begin);
+}
+
 function showDaisyHint() {
   if(hint.next) return sync();
   const from=view();
@@ -421,8 +468,11 @@ function activate(event) {
     else {
       hint=guide(task,cube,history.length);
       if(task.mode==="daisy" && seed>=3 && hint && params.get("view")!=="manual") {
+        const lift=hint.blockedLift;
         hint=frontHint(cube,hint);
         back=false;
+        if(lift && !previewing)
+          return previewBlocked(lift,hint);
       }
       if(conflictingHint()) face=null;
       if(task.mode==="daisy" && hint && params.get("view")!=="manual") return showDaisyHint();

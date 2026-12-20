@@ -260,13 +260,16 @@ export function cubeProjection(view,compact=false) {
 }
 
 // Project the two unit axes of the sticker plane so the ring turns with it.
-function edgeRing(project,center,tangent,vertical) {
+function stickerMatrix(project,center,tangent,vertical) {
   const [x,y]=project(center).split(",").map(Number);
   const axis=v=>{
     const [a,b]=project(add(center,v)).split(",").map(Number);
     return [a-x,b-y];
   };
-  const matrix=[...axis(tangent),...axis(vertical),x,y].join(" ");
+  return [...axis(tangent),...axis(vertical),x,y].join(" ");
+}
+function edgeRing(project,center,tangent,vertical) {
+  const matrix=stickerMatrix(project,center,tangent,vertical);
   return `<g data-edge-ring transform="matrix(${matrix})" fill="none" pointer-events="none">
     <circle r=".239" stroke="#32192a" stroke-width=".105"/>
     <circle r=".239" stroke="#ff4894" stroke-width=".064"/>
@@ -276,7 +279,7 @@ function edgeRing(project,center,tangent,vertical) {
 export function cubeSvg(cube, {
   view, focus = [], work = [], fixedWork = false, focusStickers = [], destination, blocked, token, fraction = 0, dim = false, shadow = true,
   label = "キューブの立体図", compact = false, showCue = true, tight = false, previewDestination = false, pieceMarks = {}, miniature = false,
-  sourceSticker, shortCues = false, selectedFace, dimOnly = false, whiteEdge, lessonPointers = false, turnArc = false,
+  sourceSticker, shortCues = false, selectedFace, dimOnly = false, whiteEdge, blockedSticker, lessonPointers = false, turnArc = false,
 } = {}) {
   view = view ?? slotView(work);
   const {camera, project} = cubeProjection(view,compact);
@@ -326,6 +329,12 @@ export function cubeSvg(cube, {
       surface = `<path d="${path}" fill="${fill}"${ring}${dimOnly ? layer : ""} data-sticker="${pos}:${face}" data-color="${color}"${dimmed ? " data-dimmed" : ""}${focused ? " data-watch-focus" : ""}/>`;
       if (pos===whiteEdge && color==="W")
         surface+=edgeRing(project,rotate(stickerCenter),rotate(tangent),rotate(vertical));
+      if (blockedSticker && pos===blockedSticker[0] && face===blockedSticker[1]) {
+        const matrix=stickerMatrix(project,rotate(stickerCenter),rotate(tangent),rotate(vertical));
+        surface+=`<g transform="matrix(${matrix}) rotate(-36)" pointer-events="none"><path data-blocked-cross
+          d="M-.215 -.215L.215 .215M-.215 .215L.215 -.215"
+          fill="none" stroke="#b22031" stroke-linecap="round" stroke-width=".112"/></g>`;
+      }
       if (selected && !dimOnly) {
         surface += `<path${layer} d="${path}" fill="none" stroke="#faffff" stroke-width="5" pointer-events="none"/>
           <path d="${path}" fill="none" stroke="#02645c" stroke-width="2.5" pointer-events="none"/>`;

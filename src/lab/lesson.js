@@ -62,7 +62,7 @@ export function lesson(mode,seed=0) {
       }
       return {mode,cube:base,rightLifts,firstLift};
     }
-    const fixed=["","R F2","F2 R2 B2 L2 F U' R"];
+    const fixed=["","F2 B2 L2 U","F2 R2 B2 L2 F U' R"];
     const cube=seed<fixed.length ? base.apply(fixed[seed]) : new Cube().apply(scramble({seed}).moves).turn("x2");
     return {mode,cube:daisyDone(cube)?base:cube};
   }
@@ -130,6 +130,16 @@ export function guide(task,cube,index) {
 function canLiftDirectly(cube,face) {
   return "FRBL".includes(face) && cube.sticker("D"+face,"D")==="W" &&
     cube.sticker("U"+face,"U")!=="W";
+}
+
+// A regrip changes the face name. A bottom turn can bring the edge
+// under a different opening. Always locate it on the current board.
+export function lastLift(cube) {
+  if(flowers(cube).length!==3) return null;
+  const source=D_EDGES.find(p=>cube.sticker(p,"D")==="W");
+  if(!source) return null;
+  const face=source[1];
+  return {face,open:canLiftDirectly(cube,face)};
 }
 
 export function keepDaisyFace(before,after,token) {

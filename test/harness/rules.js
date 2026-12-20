@@ -316,3 +316,19 @@ export function checkRegrip(before,after,token) {
   assert.equal(after.moves,before.moves,"automatic regrip counted as input");
   assert.equal(after.canUndo,before.canUndo);
 }
+
+// Compare physical pieces even when a whole layer changes position.
+export function pieceColors(board,positions) {
+  return positions.map(p=>sorted([...p].map(f=>board[f][p]))).sort();
+}
+
+export function checkSpace(before,after,source) {
+  const target=pieceColors(before,[source]);
+  assert.equal(before.D[source],"W");
+  assert.equal(before.U["U"+source[1]],"W");
+  assert.deepEqual(pieceColors(after,petals(after)),pieceColors(before,petals(before)));
+  const below=["DF","DR","DB","DL"].find(p=>after.D[p]==="W" &&
+    pieceColors(after,[p])[0]===target[0]);
+  assert.ok(below,"lost the waiting edge");
+  assert.notEqual(after.U["U"+below[1]],"W","still blocked");
+}

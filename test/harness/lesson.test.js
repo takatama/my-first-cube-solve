@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {turnPointers,guideView} from "../../src/lab/guide-view.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
-import {lesson, lastLift, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
+import {lesson, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
 import {checkSpace,pieceColors,checkGuide, petals, turn, moved} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
 
@@ -226,5 +226,51 @@ test("a last lift is open exactly when a direct half turn completes the Daisy",(
     assert.equal(lift.face,source[1]);
     assert.equal(lift.open,petals(turn(board,lift.face+"2")).length===4);
     if(!lift.open) checkSpace(board,turn(board,guide(task,cube).token),source);
+  }
+});
+
+test("the sideways hint brings the same edge into view and recovers after detours",()=>{
+  const task=lesson("daisy",2);
+  const board=task.cube.snapshot();
+  const first=guide(task,task.cube);
+  assert.equal(first.source,"UR");
+  assert.equal(first.destination,"FR");
+  assert.equal(turn(board,first.token).R.FR,"W");
+  assert.deepEqual(pieceColors(board,["UR"]),pieceColors(turn(board,first.token),["FR"]));
+  for(const path of ["","R","R'","R2","R' U'","R U","y","y'","F2","B L"]) {
+    let cube=task.cube.apply(path);
+    for(let i=0;i<24 && !complete(task,cube);i++) {
+      const g=guide(task,cube);
+      checkGuide(g);
+      const before=cube.snapshot(), after=turn(before,g.token);
+      const kept=pieceColors(after,petals(after));
+      assert.ok(pieceColors(before,petals(before)).every(id=>kept.includes(id)));
+      cube=cube.turn(g.token);
+      assert.deepEqual(cube.snapshot(),after);
+    }
+    assert.equal(petals(cube.snapshot()).length,4,path);
+  }
+});
+
+test("middle-edge space agrees with actual quarter turns after turns and regrips",()=>{
+  const start=lesson("daisy",2).cube;
+  const moves=[..."UDFRBL"].flatMap(f=>[f,f+"'",f+"2"]).concat("y","y'");
+  for(const a of moves) for(const b of moves) for(const c of moves) {
+    const cube=start.apply([a,b,c]), board=cube.snapshot();
+    const edge=sidewaysEdge(cube);
+    const count=petals(board).length;
+    if(count!==3 || ["DF","DR","DB","DL"].some(p=>board.D[p]==="W")) {
+      assert.equal(edge,null);
+      continue;
+    }
+    const top=["UF","UR","UB","UL"].find(p=>board[p[1]][p]==="W");
+    const bottom=["DF","DR","DB","DL"].find(p=>board[p[1]][p]==="W");
+    const p=top ?? bottom;
+    if(p) {
+      assert.deepEqual(edge,{layer:p[0],white:p[1],color:board[p[0]][p]});
+    } else {
+      const open=["F","R","B","L"].some(f=>[f,f+"'"].some(m=>petals(turn(board,m)).length===4));
+      assert.deepEqual(edge,{layer:"middle",open});
+    }
   }
 });

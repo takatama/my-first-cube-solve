@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>白と青の辺を追う｜MirIS 第3問の静止画比較</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px 16px 48px;max-width:1160px;background:#f6f5ec;color:#173e38;font:16px/1.65 system-ui,sans-serif}
+header{border-bottom:1px solid #afc8bd;padding-bottom:16px}
+small{color:#31675c;font-weight:700;letter-spacing:.08em}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,36px);margin:6px 0}
+h2{font-size:19px;padding:18px 0 6px}
+b{font-size:14px;margin-right:12px;color:#417469}
+nav,div{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+nav{position:sticky;top:0;background:#f6f5ec;padding:10px 0;z-index:1}
+label{border-radius:10px;color:white;background:#17554b;text-align:center;padding:9px 0;font-weight:700}
+input{display:none}
+img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid #ccdbd2}
+section{border-top:1px solid #ccdbd2;scroll-margin-top:64px}
+section p{color:#365b51;font-size:14px}
+div{margin:12px 0 18px}
+.mobile{display:none}
+@media(max-width:730px){
+ body{padding:14px 12px 36px}
+ .mobile{display:block}
+ nav{gap:5px}
+ label{background:#dce9e2;color:#173e38;cursor:pointer;font-size:14px}
+ input{display:block;position:absolute;opacity:0}
+ nav:has(:focus-visible) label{outline:2px solid #173e38}
+ nav:has(#a:checked) [for=a],nav:has(#b:checked) [for=b],nav:has(#c:checked) [for=c]{background:#17554b;color:white}
+ div{display:block;max-width:400px;margin:8px auto 16px}
+ body:has(#a:checked) div a:not(:first-child),body:has(#b:checked) div a:not(:nth-child(2)),body:has(#c:checked) div a:not(:last-child){display:none}
+}
+</style>
+<header>
+<small>MirIS　/　デイジー 第3問　/　静止画比較</small>
+<h1>白と青の辺を追う</h1>
+<p>選んだ辺が右上から中段に移ります。緑の枠は回す面、紫の矢印はヒントです。</p>
+<p class="mobile">A・B・C のボタンで表示を切り替えられます。</p>
+</header>
+<nav aria-label="強調方法">
+<input id="a" type="radio" name="style" checked><label for="a">A　太い枠</label>
+<input id="b" type="radio" name="style"><label for="b">B　小さな印</label>
+<input id="c" type="radio" name="style"><label for="c">C　周囲を淡く</label>
+</nav>
+<section id="scene1"><h2><b>01</b>タップ直後</h2><p>右上の白と青は、同じ辺のシールです。</p><div>
+<a href="1A.png"><img src="1A.png" width="716" height="844" alt="A案　タップ直後を拡大"></a>
+<a href="1B.png"><img src="1B.png" width="716" height="844" alt="B案　タップ直後を拡大"></a>
+<a href="1C.png"><img src="1C.png" width="716" height="844" alt="C案　タップ直後を拡大"></a>
+</div></section>
+<section id="scene2"><h2><b>02</b>右面を選択</h2><p>選んだ辺は、緑の枠が付いた右面の中にあります。</p><div>
+<a href="2A.png"><img src="2A.png" width="716" height="844" alt="A案　右面を選択を拡大"></a>
+<a href="2B.png"><img src="2B.png" width="716" height="844" alt="B案　右面を選択を拡大"></a>
+<a href="2C.png"><img src="2C.png" width="716" height="844" alt="C案　右面を選択を拡大"></a>
+</div></section>
+<section id="scene3"><h2><b>03</b>ヒントを表示</h2><p>紫の矢印が青いシールから伸びます。</p><div>
+<a href="3A.png"><img src="3A.png" width="716" height="844" alt="A案　ヒントを表示を拡大"></a>
+<a href="3B.png"><img src="3B.png" width="716" height="844" alt="B案　ヒントを表示を拡大"></a>
+<a href="3C.png"><img src="3C.png" width="716" height="844" alt="C案　ヒントを表示を拡大"></a>
+</div></section>
+<section id="scene4"><h2><b>04</b>中段に出して上面を選択</h2><p>白と青の辺は手前の中段にあります。上段を回して空きを作るところです。</p><div>
+<a href="4A.png"><img src="4A.png" width="716" height="844" alt="A案　中段に出して上面を選択を拡大"></a>
+<a href="4B.png"><img src="4B.png" width="716" height="844" alt="B案　中段に出して上面を選択を拡大"></a>
+<a href="4C.png"><img src="4C.png" width="716" height="844" alt="C案　中段に出して上面を選択を拡大"></a>
+</div></section>
+</html>

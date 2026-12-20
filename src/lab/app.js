@@ -4,7 +4,7 @@ import {demonstrate} from "./daisy-demo.js";
 import {guideView,turnPointers,liftView} from "./guide-view.js";
 import {edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
-import {lesson, lastLift, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
+import {lesson, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
 
 const $=selector=>document.querySelector(selector);
 const root=$("main"), stage=$("#cube"), mode=$("#mode");
@@ -117,6 +117,16 @@ function spacePrompt(lift) {
   return "下の白の真上には、もう花びらがあるよ。どうやって空けよう？";
 }
 
+function sidewaysPrompt(edge) {
+  if(!edge) return "白い辺を探して、上げる場所が空いているか見てみよう。";
+  if(edge.layer==="U") return face===edge.white
+    ? "横を向いた白を、いったん中段に出してみよう。"
+    : "あと1枚。上の段にある白い辺を探そう。白はどの向きかな？";
+  if(edge.layer==="D") return "下の段で白が横を向いているよ。中段に出してみよう。";
+  return edge.open ? "花びらは3枚のまま。上げる場所が空いたよ。"
+    : "白は中段にあるよ。上げる場所は空いているかな？";
+}
+
 function message(suggestGrip) {
   if(demo && !hint) {
     if(done) return "デイジーの完成！ 同じ配置から、今度は自分でやってみよう。";
@@ -145,6 +155,12 @@ function message(suggestGrip) {
       return slot+"を空けよう。花びらは3枚のまま ｜ "+describe(hint.token)+"（"+hint.token+"）";
     }
   }
+  if(task.sideways) {
+    const edge=sidewaysEdge(cube);
+    if(!hint) return sidewaysPrompt(edge);
+    if(edge?.layer==="U" && hint.pointers)
+      return "白と"+colors[edge.color]+"の辺を中段へ ｜ "+describe(hint.token)+"（"+hint.token+"）";
+  }
   if(hint?.visualOnly) return hint.pointers && !(back && hint.pointers.half) ? "矢印を見て、どの面をどう回すか考えよう。" : "実線から点線へ。どの面を回すかな？";
   if(hint && hint.pointers && !(back && hint.pointers.half)) {
     const intent=hint.token[0]==="U" ? "上に空きを作ろう" : hint.destination.includes("U") ? "白を上に向けよう" : "白い辺を中段へ";
@@ -154,11 +170,8 @@ function message(suggestGrip) {
   if(task.part) return "色の数は、ひとつのパーツについている色の数だよ。";
   if(task.id) return face ? sides[face]+"面を選択中。回し方を選ぼう。" : "白い辺を動かす面を選ぼう。";
   if(task.mode==="cross") return "花びらの横の色とセンターを合わせてから、下へ移そう。";
-  if(task.mode==="daisy") return [
-    "白い角は数えないよ。先に置いた白い辺を残そう。",
-    null, // The second exercise uses spacePrompt.
-    "上で横を向いた白は、中段に出してから上げよう。",
-  ][seed] ?? "初めての配置で、白い辺を4枚集めてみよう。";
+  if(task.mode==="daisy") return seed===0 ? "白い角は数えないよ。先に置いた白い辺を残そう。"
+    : "初めての配置で、白い辺を4枚集めてみよう。";
   return "回す面を正面から見た向きが基準。ドラッグで周りを確認できます。";
 }
 

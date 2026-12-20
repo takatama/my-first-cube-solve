@@ -64,7 +64,7 @@ export function lesson(mode,seed=0) {
     }
     const fixed=["","F2 B2 L2 U","F2 R2 B2 L2 F U' R"];
     const cube=seed<fixed.length ? base.apply(fixed[seed]) : new Cube().apply(scramble({seed}).moves).turn("x2");
-    return {mode,cube:daisyDone(cube)?base:cube};
+    return {mode,cube:daisyDone(cube)?base:cube,sideways:seed===2};
   }
   if(mode==="cross") {
     const initial=new Cube().apply(scramble({seed}).moves).turn("x2");
@@ -100,6 +100,10 @@ export function guide(task,cube,index) {
   if(task.mode==="daisy") {
     // The optional hint splits the demonstrated R2 at the same white edge.
     if(task.rightLifts?.has(cube.key)) return {source:"DR",destination:"FR",token:"R"};
+    // Bring the sideways edge to the visible front-right slot. After a
+    // different turn or regrip, use the solver on the actual board.
+    if(task.sideways && flowers(cube).length===3 && cube.sticker("UR","R")==="W")
+      return {source:"UR",destination:"FR",token:"R'"};
     const next=planStep(cube,"daisy").find(a=>a.operations.length);
     if(next) action={...next,token:next.operations[0].token};
   }
@@ -140,6 +144,17 @@ export function lastLift(cube) {
   if(!source) return null;
   const face=source[1];
   return {face,open:canLiftDirectly(cube,face)};
+}
+
+// Only the other face of a middle edge can turn its white sticker up.
+export function sidewaysEdge(cube) {
+  if(flowers(cube).length!==3) return null;
+  const position=EDGES.find(p=>[...p].some(f=>"FRBL".includes(f) && cube.sticker(p,f)==="W"));
+  if(!position) return null;
+  const white=[...position].find(f=>cube.sticker(position,f)==="W");
+  const other=[...position].find(f=>f!==white);
+  if(other==="U" || other==="D") return {layer:other,white,color:cube.sticker(position,other)};
+  return {layer:"middle",open:cube.sticker("U"+other,"U")!=="W"};
 }
 
 export function keepDaisyFace(before,after,token) {

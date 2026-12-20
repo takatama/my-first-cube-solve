@@ -6,7 +6,7 @@ import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
-import {checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {pieceColors,checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -681,6 +681,50 @@ async function run(driver) {
         assert.match((await inspect()).note,/3枚.*空いた/);
         await move(driver,"B2");
         assert.ok((await inspect()).done);
+        const sideways=await open("daisy",2);
+        checkSupport(sideways);
+        assert.match(sideways.note,/上の段.*向き/);
+        await tap('[data-face="R"]');
+        const pickedSide=await inspect();
+        checkStableSelection(sideways,pickedSide,"R");
+        assert.match(pickedSide.note,/横.*中段/);
+        await tap("#hint");
+        await advance(24,100);
+        const frontHint=await inspect();
+        checkSupport(frontHint,{move:"R'",buttons:true,answer:true});
+        assert.deepEqual(frontHint.board,sideways.board);
+        assert.equal(frontHint.moves,0);
+        assert.match(frontHint.note,/白.*青.*中段/);
+        assert.equal(frontHint.pointers.find(p=>p.kind==="source").at,"UR:U");
+        assert.equal(frontHint.pointers.find(p=>p.kind==="destination").at,"FR:F");
+        for(const [out,setup,lift,position] of [["R'","U","F'","FR"],["R","U'","B","RB"]]) {
+          await tap("#reset");
+          checkRestart(sideways,await inspect());
+          await move(driver,out);
+          const middle=await inspect();
+          checkTurnControls(middle,"R");
+          assert.match(middle.note,/中段.*空いて/);
+          await move(driver,setup);
+          const ready=await inspect();
+          checkTurnControls(ready,"U");
+          assert.match(ready.note,/3枚.*空いた/);
+          for(const frame of [middle,ready]) {
+            assert.deepEqual(pieceColors(frame.board,[position]),pieceColors(sideways.board,["UR"]));
+            assert.deepEqual(pieceColors(frame.board,petals(frame.board)),pieceColors(sideways.board,petals(sideways.board)));
+          }
+          await tap("#undo");
+          const restoredMiddle=await inspect();
+          assert.deepEqual(restoredMiddle.board,middle.board);
+          assert.equal(restoredMiddle.note,middle.note);
+          await move(driver,setup);
+          await move(driver,lift);
+          assert.ok((await inspect()).done);
+        }
+        await tap("#reset");
+        await move(driver,"R2");
+        assert.match((await inspect()).note,/下の段.*中段/);
+        await move(driver,"R");
+        assert.match((await inspect()).note,/中段.*空いて/);
         for(let seed=0;seed<4;seed++) {
           let before=await open("daisy",seed);
           if(!seed) {

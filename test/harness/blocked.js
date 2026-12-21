@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import {checkQuarterTrace,petals,turn} from "./rules.js";
 
 // Verify the counterfactual using sticker cycles rather than the solver.
-export async function checkBlocked(driver,inspect,before) {
+export async function checkBlocked(driver,inspect,before,token="R",source="FR",white="F",checkTarget) {
+  const slot="U"+token[0];
   const {advance,evaluate}=driver;
   const read=async()=>{
     const frame=await inspect();
     assert.deepEqual(frame.board,before.board);
     assert.equal(frame.moves,before.moves);
     assert.equal(frame.canUndo,before.canUndo);
+    if(checkTarget) await checkTarget(frame);
     assert.deepEqual(frame.suggestions,[]);
     assert.ok(!frame.grips.some(g=>g.lit));
     return frame;
@@ -17,19 +19,19 @@ export async function checkBlocked(driver,inspect,before) {
     const mark=document.querySelector("#cube [data-blocked-cross]");
     if(!mark) return 0;
     const r=mark.getBoundingClientRect();
-    const box=document.querySelector('#cube [data-sticker="UR:U"]').getBoundingClientRect();
+    const box=document.querySelector('#cube [data-sticker="${slot}:U"]').getBoundingClientRect();
     if(Math.hypot(r.x+r.width/2-box.x-box.width/2,r.y+r.height/2-box.y-box.height/2)>1) return -1;
     const m=mark.getScreenCTM();
     return Math.abs(m.a*m.d-m.b*m.c)/(m.a*m.a+m.b*m.b+m.c*m.c+m.d*m.d)<.47 ? r.width : -1;
   })()`);
   if((await inspect()).note==="見やすい角度に移動中") await advance(1,500);
   const start=await read();
-  assert.equal(start.guide.token,"R");
-  assert.equal(start.pointers.find(p=>p.kind==="source").at,"FR:F");
-  assert.equal(start.pointers.find(p=>p.kind==="destination").at,"UR:U");
-  assert.equal(start.board.F.FR,"W");
-  assert.equal(start.board.U.UR,"W");
-  assert.equal(petals(turn(start.board,"R")).length,petals(start.board).length);
+  assert.equal(start.guide.token,token);
+  assert.equal(start.pointers.find(p=>p.kind==="source").at,source+":"+white);
+  assert.equal(start.pointers.find(p=>p.kind==="destination").at,slot+":U");
+  assert.equal(start.board[white][source],"W");
+  assert.equal(start.board.U[slot],"W");
+  assert.equal(petals(turn(start.board,token)).length,petals(start.board).length);
   assert.equal(start.arrow,null);
   await advance(1,925);
   const mid=await read();
@@ -38,7 +40,7 @@ export async function checkBlocked(driver,inspect,before) {
   const end=await read();
   assert.ok(end.pointers.every(p=>p.visible && p.main && p.inside));
   const geometry=k=>end.pointers.find(p=>p.kind===k).geometry;
-  checkQuarterTrace("R",geometry("source"),geometry("destination"),mid.arrow.end);
+  checkQuarterTrace(token,geometry("source"),geometry("destination"),mid.arrow.end);
   assert.equal(await size(),0);
   await advance(1,240);
   await read();

@@ -850,6 +850,44 @@ async function run(driver) {
         assert.match((await inspect()).note,/下の段.*中段/);
         await move(driver,"R");
         assert.match((await inspect()).note,/中段.*空いて/);
+        await tap("#reset");
+        await pickEdge("UR:U");
+        await move(driver,"R");
+        const rearEdge=await inspect();
+        await tap("#hint");
+        await checkBlocked(driver,inspect,rearEdge,"B","RB","R",checkWhiteRing);
+        await advance(1,480);
+        assert.equal((await inspect()).guide.token,"U'");
+        await tap("#undo");
+        const undoneExit=await inspect();
+        assert.deepEqual(undoneExit.board,sideways.board);
+        assert.equal(undoneExit.moves,0);
+        checkTurnControls(undoneExit,"R");
+        await checkWhiteRing(undoneExit);
+
+        await navigate("lab/?mode=daisy&seed=2&example=blocked","main[data-mode]");
+        const frontEdge=await inspect();
+        assert.deepEqual(frontEdge.board,turn(sideways.board,"R'"));
+        await checkWhiteRing(frontEdge);
+        await tap("#hint");
+        await advance(1,500);
+        await advance(1,1600);
+        assert.equal(await evaluate('document.querySelectorAll("#cube [data-blocked-cross]").length'),1);
+        await tap('[data-face="U"]');
+        await advance(1,3000);
+        const skipped=await inspect();
+        checkSupport(skipped);
+        checkTurnControls(skipped,"U");
+        await checkWhiteRing(skipped);
+        await move(driver,"U");
+        await tap("#hint");
+        await advance(1,500);
+        await advance(1,1600);
+        assert.equal(await evaluate('document.querySelectorAll("[data-blocked-cross]").length'),0);
+        assert.equal((await inspect()).guide.token,"F'");
+        await tap("#reset");
+        checkRestart(frontEdge,await inspect());
+        await checkWhiteRing(await inspect());
         await navigate("lab/?mode=daisy&seed=3&example=blocked","main[data-mode]");
         const occupied=await inspect();
         await tap("#hint");
@@ -904,6 +942,13 @@ async function run(driver) {
           for(let step=0;!before.done && step<16;step++) {
             await tap("#hint");
             if(seed===1 && step===0) await checkBlockedHalf(driver,inspect,before);
+            else if(seed===2 && before.board.R.FR==="W" && before.board.U.UF==="W") {
+              await checkBlocked(driver,inspect,before,"F'","FR","R",checkWhiteRing);
+              await advance(1,480);
+              const setup=await inspect();
+              await checkWhiteRing(setup);
+              assert.equal(setup.guide.token,"U");
+            }
             else if(seed===3 && before.board.F.FR==="W" && before.board.U.UR==="W" && before.progress==="3/4")
               await checkBlocked(driver,inspect,before);
             else await advance(1,500);

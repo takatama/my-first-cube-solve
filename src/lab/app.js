@@ -78,6 +78,11 @@ function reset(intro=false) {
   cube=task.cube;
   findingEdge=Boolean(task.sideways);
   trackedEdge=null;
+  if(task.sideways && params.get("example")==="blocked") {
+    trackedEdge=cube.piece("UR");
+    cube=cube.turn("R'");
+    findingEdge=false;
+  }
   history=[];
   face=null;
   camera=task.id ? edgeCamera(task,cube) : [1.55,1.45,2.55];
@@ -431,6 +436,7 @@ function moveToHint(from,to,token,finish) {
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
   sequence.stop();
   pointers=null;
+  if(previewing) draw(from); // Clear the warning before the camera starts moving.
   $("#note").textContent=token ? "キューブ全体を右に持ち替えています。" : "見やすい角度に移動中";
   const start=performance.now();
   function tick(now) {
@@ -485,6 +491,9 @@ function activate(event) {
         if(lift && !lift.open)
           return previewBlocked({source:"D"+lift.face,token:lift.face+"2"},hint);
       }
+      if(task.sideways && hint?.blockedLift && !previewing && params.get("view")!=="manual" &&
+         cube.piece(hint.blockedLift.source)===trackedEdge)
+        return previewBlocked(hint.blockedLift,hint);
       if(task.mode==="daisy" && seed>=3 && hint && params.get("view")!=="manual") {
         const lift=hint.blockedLift;
         hint=frontHint(cube,hint);

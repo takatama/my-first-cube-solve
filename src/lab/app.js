@@ -106,7 +106,7 @@ function draw(angle=view(),token,fraction=0) {
   const pieceMarks=hint && !hint.next && !conflictingHint() && (!hint.pointers || reversedLift) && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
     blockedSticker:pointers?.half && !token ? pointers.blockedSticker : null,
-    dimOnly:task.sideways, whiteEdge:trackedEdge && cube.locate(trackedEdge),
+    whiteEdge:trackedEdge && cube.locate(trackedEdge),
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !pointers.half && !token ? {...pointers,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});

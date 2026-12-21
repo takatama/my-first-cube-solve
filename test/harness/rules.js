@@ -165,13 +165,19 @@ export function checkTurnControls(frame,expected=null) {
     "wrong set of available turns");
 }
 
-export function checkSelection({depth,selected,layer,previews,board,mode,done,pointers}) {
+export function checkSelection({depth,selected,layer,layerOutlines,layerOpacity,previews,board,mode,done,pointers}) {
   if(!selected) {
     assert.equal(layer.length,0);
     assert.ok(previews.length===3 && previews.every(p=>p.disabled && !p.move));
   } else {
     const expected=positions.filter(p=>p.includes(selected)).flatMap(p=>[...p].map(f=>p+":"+f));
     assert.deepEqual([...layer].sort(),expected.sort(),"selected layer must include all 21 stickers");
+    assert.equal(layerOutlines,0,"face selection added outlines");
+    assert.equal(layerOpacity.length,54);
+    for(const [id,opacity] of layerOpacity) {
+      if(expected.includes(id)) assert.equal(opacity,1,id+" should stay bright");
+      else assert.ok(opacity>0 && opacity<1,id+" must remain visible but dimmed");
+    }
     assert.deepEqual(previews.map(p=>p.move),[selected+"'",selected+"2",selected]);
     for(const preview of previews) {
       assert.equal(preview.cue,preview.move);

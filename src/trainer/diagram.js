@@ -279,7 +279,7 @@ function edgeRing(project,center,tangent,vertical) {
 export function cubeSvg(cube, {
   view, focus = [], work = [], fixedWork = false, focusStickers = [], destination, blocked, token, fraction = 0, dim = false, shadow = true,
   label = "キューブの立体図", compact = false, showCue = true, tight = false, previewDestination = false, pieceMarks = {}, miniature = false,
-  sourceSticker, shortCues = false, selectedFace, dimOnly = false, whiteEdge, blockedSticker, lessonPointers = false, turnArc = false,
+  sourceSticker, shortCues = false, selectedFace, whiteEdge, blockedSticker, lessonPointers = false, turnArc = false,
 } = {}) {
   view = view ?? slotView(work);
   const {camera, project} = cubeProjection(view,compact);
@@ -326,7 +326,7 @@ export function cubeSvg(cube, {
       const ring = highlighted || outlined ? ' stroke="#fffdf4" stroke-width="3.5"' : '';
       const selected=selectedFace && pos.includes(selectedFace);
       const layer=selected ? ` data-layer="${selectedFace}" data-layer-sticker="${pos}:${face}"` : "";
-      surface = `<path d="${path}" fill="${fill}"${ring}${dimOnly ? layer : ""} data-sticker="${pos}:${face}" data-color="${color}"${dimmed ? " data-dimmed" : ""}${focused ? " data-watch-focus" : ""}/>`;
+      surface = `<path d="${path}" fill="${fill}"${ring}${layer} data-sticker="${pos}:${face}" data-color="${color}"${dimmed ? " data-dimmed" : ""}${focused ? " data-watch-focus" : ""}/>`;
       if (pos===whiteEdge && color==="W")
         surface+=edgeRing(project,rotate(stickerCenter),rotate(tangent),rotate(vertical));
       if (blockedSticker && pos===blockedSticker[0] && face===blockedSticker[1]) {
@@ -334,10 +334,6 @@ export function cubeSvg(cube, {
         surface+=`<g transform="matrix(${matrix}) rotate(-36)" pointer-events="none"><path data-blocked-cross
           d="M-.215 -.215L.215 .215M-.215 .215L.215 -.215"
           fill="none" stroke="#b22031" stroke-linecap="round" stroke-width=".112"/></g>`;
-      }
-      if (selected && !dimOnly) {
-        surface += `<path${layer} d="${path}" fill="none" stroke="#faffff" stroke-width="5" pointer-events="none"/>
-          <path d="${path}" fill="none" stroke="#02645c" stroke-width="2.5" pointer-events="none"/>`;
       }
       if (highlighted || outlined) {
         const inner = plate(project, rotate(stickerCenter), rotate(tangent), rotate(vertical), .394, .052);

@@ -85,6 +85,9 @@ function read() {
   }
   const selected=document.querySelector("#faces [aria-pressed=true]")?.dataset.face;
   const layer=[...document.querySelectorAll("#stage [data-layer]")].map(node=>node.dataset.layerSticker);
+  const layerOutlines=document.querySelectorAll("#stage [data-layer]:not([data-sticker])").length;
+  const layerOpacity=selected ? [...document.querySelectorAll("#stage [data-sticker]")].map(s=>
+    [s.dataset.sticker,Number(getComputedStyle(s).opacity)]) : [];
   function arcGeometry(button) {
     const path=button.querySelector("[data-turn-arc] path");
     if(!path) return null;
@@ -151,7 +154,7 @@ function read() {
   const suggestions=[...document.querySelectorAll("#faces button,#turns button")]
     .filter(highlighted)
     .map(b=>b.dataset.face || b.dataset.move);
-  return {projection,buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  return {projection,buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,layerOutlines,layerOpacity,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token || (mode==="daisy" && pointers.length) ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

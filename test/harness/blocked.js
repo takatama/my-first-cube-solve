@@ -52,3 +52,83 @@ export async function checkBlocked(driver,inspect,before) {
   await advance(1,400);
   assert.equal(await size(),0);
 }
+
+// The lower view is covered by checkHalfDepth. During the tilt the two
+// endpoints mirror one another across the horizontal center of the SVG.
+export async function checkBlockedHalf({advance,evaluate},inspect,before) {
+  await advance(1,480);
+  const start=await inspect();
+  assert.equal(start.guide?.token,"R2");
+  assert.equal(start.board.D.DR,"W");
+  assert.equal(start.board.U.UR,"W");
+  assert.deepEqual(start.suggestions,[]);
+  assert.equal(start.pointers.find(p=>p.kind==="source").at,"DR:D");
+  assert.equal(start.pointers.find(p=>p.kind==="destination").visible,false);
+  await advance(1,1300);
+  const lower=await inspect();
+  assert.ok(lower.depth && lower.arrow);
+  const sample=()=>evaluate(`(() => {
+    const svg=document.querySelector("#cube svg");
+    const center=node=>{
+      const b=node.getBBox(),m=new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(node.getScreenCTM());
+      return m.matrixTransform(svg.getScreenCTM().inverse());
+    };
+    const mark=svg.querySelector("[data-blocked-cross]");
+    const sticker=svg.querySelector('[data-sticker="UR:U"]');
+    const dest=svg.querySelector('[data-pointer="destination"]');
+    const tip=dest.transform.baseVal.getItem(0).matrix;
+    const paths=[...svg.querySelectorAll('[data-arc] path:nth-child(2)')];
+    const base=dest.querySelector("ellipse");
+    const segments=paths.map(p=>p.getAttribute("d").slice(1).split("L").map(x=>x.split(",").map(Number)));
+    if(segments[0][0][0]<segments[1][0][0]) segments.reverse();
+    const hit=(x,y)=>{
+      const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());
+      const el=document.elementFromPoint(p.x,p.y);
+      return el.closest("[data-pointer]")?.dataset.pointer ?? (el.closest("[data-arc]")?"arc":"cube");
+    };
+    return {board:JSON.parse(document.querySelector("main").dataset.board),
+      points:[...segments[0],...segments[1].slice(1)],
+      y:tip.f,x:tip.e,cap:!!base,inside:paths.every(p=>p.getBBox().y>3 && p.getBBox().y+p.getBBox().height<295),
+      aligned:sticker && Math.hypot(center(sticker).x-tip.e,center(sticker).y-tip.f)<.2,
+      samples:[hit(151,217),hit(226,242),hit(226,276)],
+      cross:mark && [center(mark).x,center(mark).y,mark.getBoundingClientRect().width]};
+  })()`);
+  const radius=Math.hypot(1.75,2.4);
+  for(let i=0;i<8;i++){
+    await advance(1,60);
+    const frame=await sample();
+    assert.deepEqual(frame.board,before.board);
+    assert.equal(frame.points.length,65);
+    assert.ok(frame.inside);
+    const t=(i+1)/8;
+    const elevation=(2*t*t*(3-2*t)-1)*Math.atan2(1.7,radius);
+    const expected=149-57*(1.49*Math.cos(elevation)-1.75/radius*Math.sin(elevation));
+    assert.ok(Math.abs(frame.x-226)<.5 && Math.abs(frame.y-expected)<.1);
+    // Independent circle in the right layer, projected at the measured tilt.
+    for(let j=0;j<=64;j++){
+      const a=j*Math.PI/64,z=2.23*Math.sin(a);
+      const x=180+57*(2.4-1.75*z)/radius;
+      const y=149+57*(2.23*Math.cos(a)*Math.cos(elevation)+(1.75+2.4*z)/radius*Math.sin(elevation));
+      assert.ok(Math.hypot(frame.points[j][0]-x,frame.points[j][1]-y)<.1,"detached half arc");
+    }
+    assert.equal(frame.cross,null);
+  }
+  const top=await sample();
+  assert.ok(top.aligned && top.cap);
+  assert.deepEqual(top.samples,["arc","cube","source"]);
+  await advance(1,220);
+  const peak=await sample();
+  await advance(1,200);
+  const settled=await sample();
+  assert.ok(Math.hypot(settled.cross[0]-top.x,settled.cross[1]-top.y)<.2);
+  assert.ok(peak.cross[2]>settled.cross[2]*1.1);
+  await advance(1,600);
+  assert.deepEqual((await sample()).cross,settled.cross);
+  await advance(1,150);
+  await advance(1,480);
+  assert.equal(await evaluate('document.querySelectorAll("[data-blocked-cross]").length'),0);
+  const setup=await inspect();
+  assert.deepEqual(setup.board,before.board);
+  assert.equal(setup.moves,before.moves);
+  assert.equal(setup.canUndo,before.canUndo);
+}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {checkRegrip,checkRestart,checkLift,checkObliqueGuide} from "./rules.js";
+import {checkGripCue,turn,checkRegrip,checkRestart,checkLift,checkObliqueGuide} from "./rules.js";
 
 // Observe the DOM at 10 ms intervals on the harness clock. Stop at each
 // completed guide so the normal browser audit can inspect its geometry.
@@ -99,6 +99,17 @@ export async function compareTempos(driver,inspect,width) {
     await driver.advance(2,500);
     checkRestart(initial,await inspect());
     await tap("#hint");
+    // The early request precedes practice's automatic regrip. Follow the
+    // explicit cue before timing the same 550 ms + 750 ms guide.
+    const cue=await inspect();
+    checkGripCue(cue,"y'");
+    assert.deepEqual(cue.board,initial.board);
+    assert.equal(cue.moves,0);
+    await tap(`[data-move="y'"]`);
+    await driver.advance(1,360);
+    const aligned=await inspect();
+    assert.deepEqual(aligned.board,turn(initial.board,"y'"));
+    assert.equal(aligned.moves,1);
     await driver.advance(1,480);
     await driver.advance(1,550);
     assert.equal((await inspect()).arrow,null);

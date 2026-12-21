@@ -53,6 +53,7 @@ export async function checkBlocked(driver,inspect,before,token="R",source="FR",w
   await read();
   await advance(1,400);
   assert.equal(await size(),0);
+  return source==="FR" ? "blocked-front" : "blocked-rear";
 }
 
 // The lower view is covered by checkHalfDepth. During the tilt the two
@@ -133,4 +134,5 @@ export async function checkBlockedHalf({advance,evaluate},inspect,before) {
   assert.deepEqual(setup.board,before.board);
   assert.equal(setup.moves,before.moves);
   assert.equal(setup.canUndo,before.canUndo);
+  return "blocked-half";
 }

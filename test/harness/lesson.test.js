@@ -291,8 +291,8 @@ test("both stickers of the unraised white edge count, including after regrips",(
   }
 });
 
-test("free Daisy hints keep the physical turn and edge across manual regrips",()=>{
-  for(let seed=3;seed<103;seed++) {
+test("Daisy hints keep the physical turn and edge across manual regrips",()=>{
+  for(let seed=0;seed<103;seed++) {
     const task=lesson("daisy",seed);
     let cube=task.cube;
     for(let i=0;i<24 && !complete(task,cube);i++) {

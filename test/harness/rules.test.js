@@ -1,3 +1,4 @@
+import {recordChecks,requireCoverage} from "./coverage.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
@@ -165,4 +166,31 @@ test("a free destination requires the same waiting edge and the same protected p
   const swapped=turn(turn(board,"R2"),"U'");
   assert.equal(petals(swapped).length,3);
   assert.throws(()=>checkSpace(board,swapped,"DR"));
+});
+
+test("coverage rejects skipped exercises and individual checks even with other passing frames",()=>{
+  const records=new Map();
+  const frame={faceRow:[["R"]],mode:"daisy",selected:"R",suggestions:["R"],guide:{},arrow:{}};
+  const checks=new Set(["controls","orientation","selection","guide","arc"]);
+  for(const seed of [0,1,2,3]) {
+    assert.throws(()=>requireCoverage(records,"daisy"),/Missing Daisy/);
+    recordChecks(records,{...frame,seed},checks);
+    recordChecks(records,{...frame,seed,done:true,guide:null},new Set([...checks,"completion"]));
+    records.get(seed).add("quarter");
+    if(seed===1) records.get(seed).add("blocked-half");
+    if(seed===2 || seed===3) records.get(seed).add("blocked-front");
+    if(seed===2) {
+      records.get(seed).add("blocked-rear");
+      records.get(seed).add("ring");
+    }
+    for(const omitted of checks)
+      assert.throws(()=>recordChecks(records,{...frame,seed},new Set([...checks].filter(c=>c!==omitted))),/Unchecked/);
+  }
+  requireCoverage(records,"daisy");
+  assert.throws(()=>requireCoverage(records),/Missing sandbox/);
+  for(const mode of ["sandbox","guide","edge","cross"])
+    recordChecks(records,{...frame,mode},checks);
+  requireCoverage(records);
+  records.get(2).delete("orientation");
+  assert.throws(()=>requireCoverage(records,"daisy"),/Daisy 3 checks: orientation/);
 });

@@ -105,7 +105,8 @@ function draw(angle=view(),token,fraction=0) {
   const reversedLift=hint?.pointers?.half && back;
   const pieceMarks=hint && !hint.next && !conflictingHint() && (!hint.pointers || reversedLift) && !task.id ? {source:hint.source,destination:token?[]:hint.destination} : {};
   const options={focus,pieceMarks,token,fraction,showCue:false,tight:true,shadow:false,
-    dimOnly:task.sideways, whiteEdge:trackedEdge && cube.locate(trackedEdge),
+    blockedSticker:pointers?.half && !token ? pointers.blockedSticker : null,
+    whiteEdge:trackedEdge && cube.locate(trackedEdge),
     selectedFace:token?.startsWith("y") ? null : face,
     ...(pointers && !pointers.half && !token ? {...pointers,lessonPointers:true} : {})};
   stage.innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle});
@@ -120,10 +121,11 @@ function draw(angle=view(),token,fraction=0) {
       sticker.setAttribute("aria-label",label(cube.piece(pos))+"の辺、"+sides[side]+"面の"+colors[cube.sticker(pos,side)]);
     }
   }
-  if(demo || hint?.pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
+  if(previewing && pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 298");
+  else if(demo || hint?.pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
-  if(pointers && !token && (!pointers.half || angle===camera)) sequence.refresh(pointers,angle);
+  if(pointers && !token && (!pointers.half || previewing || angle===camera)) sequence.refresh(pointers,angle);
 }
 function spacePrompt(lift) {
   if(!lift) return "白い辺を探して、上げる場所が空いているか見てみよう。";
@@ -360,7 +362,9 @@ root.addEventListener("click",event=>{
 });
 function previewBlocked(lift,setup) {
   const route=turnPointers(cube,lift);
-  const to=guideView(route,view());
+  const tilt=lift.token.endsWith("2") ? 480 : 0;
+  const to=tilt ? liftView(lift.token[0]) : guideView(route,view());
+  if(tilt) route.half=true;
   if(!to || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     hint=setup;
     return showDaisyHint();
@@ -370,6 +374,7 @@ function previewBlocked(lift,setup) {
   sync();
   previewing=true;
   const from=view();
+  back=false;
   camera=to;
   function begin() {
     pointers=route;
@@ -377,8 +382,16 @@ function previewBlocked(lift,setup) {
     sequence.show(route);
     $("#note").textContent="この白い辺を上げると、どうなるかな？";
     const start=performance.now();
-    const markAt=defaultGuideTiming.source+defaultGuideTiming.arc+220;
+    const arcEnd=defaultGuideTiming.source+defaultGuideTiming.arc;
+    const markAt=arcEnd+tilt+220;
+    const upper=[to[0],-to[1],to[2]];
     function tick(now) {
+      // Keep the half-turn trace attached to the stationary cube throughout.
+      if(tilt && camera===to && now-start>arcEnd) {
+        const t=Math.min(1,(now-start-arcEnd)/tilt);
+        if(t===1) camera=upper;
+        draw(t===1 ? upper : orbitView(to,upper,t*t*(3-2*t)));
+      }
       const elapsed=now-start-markAt;
       if(elapsed>=950) {
         hint=setup;
@@ -467,6 +480,11 @@ function activate(event) {
     else if(task.part) { back=false; feedback="正面の"+[null,"真ん中","上の中央","右上"] [task.part.length]+"を見てみよう。"; }
     else {
       hint=guide(task,cube,history.length);
+      if(task.mode==="daisy" && seed===1 && hint?.token[0]==="U" && !previewing && params.get("view")!=="manual") {
+        const lift=lastLift(cube);
+        if(lift && !lift.open)
+          return previewBlocked({source:"D"+lift.face,token:lift.face+"2"},hint);
+      }
       if(task.mode==="daisy" && seed>=3 && hint && params.get("view")!=="manual") {
         const lift=hint.blockedLift;
         hint=frontHint(cube,hint);

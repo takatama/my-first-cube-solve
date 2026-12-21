@@ -60,7 +60,7 @@ i { display:block; margin:auto; width:19px; height:12px; border-radius:4px; bord
 }
 
 /* The selected layer keeps its colors. Other stickers recede without losing their hue. */
-#stage svg:has([data-layer]) [data-sticker]:not([data-layer]):not(:has(+ [data-layer])) { opacity:.48 }
+#stage svg:has([data-layer]) [data-sticker]:not([data-layer]) { opacity:.48 }
 #transfer { position:absolute; inset:0; pointer-events:none; color:var(--guide-color) }
 #stage:not([data-phase=complete]) [data-pointer=destination] { display:none }
 main:is([data-mode=edge],[data-mode=guide]) #note { min-height:36px }

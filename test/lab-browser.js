@@ -7,7 +7,7 @@ import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {observe} from "./harness/observe.js";
 import {pieceColors,checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
-import {checkBlocked} from "./harness/blocked.js";
+import {checkBlocked,checkBlockedHalf} from "./harness/blocked.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
 const only=process.argv[2]==="--only" ? process.argv[3] : null;
@@ -621,6 +621,20 @@ async function run(driver) {
         assert.deepEqual(await inspect(),switched);
         const blocked=await open("daisy",1);
         checkSupport(blocked);
+        await tap("#hint");
+        await advance(1,480);
+        await advance(1,1540);
+        await tap("#reset");
+        await advance(1,3500);
+        checkRestart(blocked,await inspect());
+        await move(driver,"U'");
+        await tap("#hint");
+        await advance(1,500);
+        const clearHint=await inspect();
+        assert.equal(clearHint.guide.token,"R");
+        assert.equal(clearHint.depth,null);
+        await tap("#reset");
+        checkRestart(blocked,await inspect());
         assert.match(blocked.note,/あと1枚.*下/);
         await tap('[data-face="R"]');
         const question=await inspect();
@@ -638,7 +652,7 @@ async function run(driver) {
         assert.equal(restoredSpace.note,question.note);
         checkTurnControls(restoredSpace,"R");
         await tap("#hint");
-        await advance(24,100);
+        await checkBlockedHalf(driver,inspect,restoredSpace);
         const setupHint=await inspect();
         assert.deepEqual(setupHint.board,blocked.board);
         assert.equal(setupHint.moves,0);
@@ -889,7 +903,8 @@ async function run(driver) {
           }
           for(let step=0;!before.done && step<16;step++) {
             await tap("#hint");
-            if(seed===3 && before.board.F.FR==="W" && before.board.U.UR==="W" && before.progress==="3/4")
+            if(seed===1 && step===0) await checkBlockedHalf(driver,inspect,before);
+            else if(seed===3 && before.board.F.FR==="W" && before.board.U.UR==="W" && before.progress==="3/4")
               await checkBlocked(driver,inspect,before);
             else await advance(1,500);
             let start=await inspect();

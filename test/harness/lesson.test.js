@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {frontHint,turnPointers,guideView} from "../../src/lab/guide-view.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
-import {lesson, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
+import {lesson, crossPrompt, replayDaisy, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, guide, complete, edgeRoute, flowers, recoverCross} from "../../src/lab/lesson.js";
 import {checkSpace,pieceColors,checkGuide, petals, turn, moved} from "./rules.js";
 import {Cube} from "../../src/engine/cube.js";
 
@@ -357,4 +357,23 @@ test("the sideways warning follows the same white edge after either exit and reg
     assert.equal(petals(turn(cleared,lift.token)).length,4);
     assert.equal(guide(task,cube.turn(setup.token)).blockedLift,undefined);
   }
+});
+
+test("cross discovery follows actual side matches after regrips and upper turns",()=>{
+  const seen=new Set();
+  for(const path of ["L' R F' B U' B","R2 L' R F' B U' B","L' R F' B U' y R"]) {
+    const start=replayDaisy(3,path);
+    assert.equal(start.key,lesson("daisy",3).cube.apply(path).key);
+    for(const base of [start,new Cube().apply("x2 F2 R2 B2 L2")]) {
+      for(const grip of ["","y","y2","y'"]) for(const up of ["","U","U2","U'"]) {
+        const cube=base.apply(grip).apply(up);
+        const b=cube.snapshot();
+        const n=[..."FRBL"].filter(f=>b[f]["U"+f]===b[f][f]).length;
+        seen.add(n);
+        assert.equal(crossPrompt(cube).includes("上段"),n===0);
+      }
+    }
+  }
+  assert.deepEqual(seen,new Set([0,1,2,4]));
+  for(const path of ["","F","x2","bad","F U ?"]) assert.equal(replayDaisy(3,path),null);
 });

@@ -7,7 +7,7 @@ import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
 import {recordChecks,requireCoverage} from "./harness/coverage.js";
 import {observe} from "./harness/observe.js";
-import {pieceColors,checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
+import {checkChapterStart,pieceColors,checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {checkBlocked,checkBlockedHalf} from "./harness/blocked.js";
 import {move,followText,explore,textInterface} from "./harness/players.js";
 
@@ -1107,13 +1107,49 @@ async function run(driver) {
         assert.ok((await inspect()).done);
       }
       if(!only || only==="cross") {
+        for(const [kind,path] of [
+          ["transfer","L' R F' B U' B"],
+          ["alternative","R2 L' R F' B U' B"],
+          ["regrip","L' R F' B U' y R"]
+        ]) {
+          await open("daisy",3);
+          for(const token of path.split(" ")) await move(driver,token);
+          const end=await inspect();
+          assert.ok(end.done);
+          await tap("#next");
+          const start=await inspect();
+          checkChapterStart(end,start,"cross");
+          assert.match(start.note,/花びら.*センター/);
+          assert.equal(start.suggestions.length,0);
+          await move(driver,"U");
+          await tap("#undo");
+          const undone=await inspect();
+          assert.deepEqual(undone.board,start.board);
+          assert.equal(undone.moves,0);
+          assert.equal(undone.canUndo,false);
+          assert.equal(undone.selected,"U");
+          const checks=coverage.get("cross");
+          checks.add(kind);
+          await move(driver,"U");
+          await tap("#reset");
+          checkChapterStart(start,await inspect(),"cross");
+          checks.add(kind+"-reset");
+          await move(driver,"U");
+          await navigate(await evaluate("location.href"),"main[data-mode]");
+          checkChapterStart(start,await inspect(),"cross");
+          checks.add(kind+"-reload");
+        }
         const cross=await open("cross");
+        const checks=coverage.get("cross");
+        assert.equal(petals(cross.board).length,4);
+        checks.add("standalone");
         await tap('[data-face="F"]');
         checkTurnControls(await inspect(),"F");
         await move(driver,"F");
         assert.match((await inspect()).note,/戻す/);
         await tap("#undo");
         assert.deepEqual((await inspect()).board,cross.board);
+        checks.add("recovery");
         for(let i=0;i<8;i++) {
           await tap("#hint");
           const guided=await inspect();
@@ -1121,6 +1157,7 @@ async function run(driver) {
           if((await inspect()).done) break;
         }
         assert.ok((await inspect()).done);
+        checks.add("completion");
       }
       if(!only || only==="examples") {
         for(const mode of ["white-cross","three-slots","yellow-cross","yellow-alignment","three-more-corners","final-corners"]) {

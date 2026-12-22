@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const controls=["controls","selection"];
 const daisy=[...controls,"orientation","guide","arc","quarter","completion"];
 const required=new Map([
-  ["sandbox",controls],["guide",controls],["edge",controls],["cross",controls],
+  ["sandbox",controls],["guide",controls],["edge",controls],["cross",[...controls,"transfer","alternative","regrip","transfer-reset","transfer-reload","alternative-reset","alternative-reload","regrip-reset","regrip-reload","standalone","recovery","completion"]],
   [0,daisy],
   [1,[...daisy,"blocked-half"]],
   [2,[...daisy,"blocked-front","blocked-rear","ring"]],

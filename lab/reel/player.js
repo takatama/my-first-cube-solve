@@ -1,0 +1,47 @@
+import {draw} from "./render.js";
+import {duration} from "./score.js";
+import {music,rate} from "./music.js";
+const $=s=>document.querySelector(s);
+const canvas=$("canvas"),slider=$("input");
+let audio,buffer,source,gain,start,id,time=0,muted=false;
+function show(t){
+  time=t;slider.value=t;
+  $("output").textContent=t.toFixed(1)+" / "+duration+"秒";
+  draw(canvas,t);
+}
+function stop(){
+  cancelAnimationFrame(id);
+  source?.stop();source=null;
+  $("#play").textContent="再生";
+}
+function frame(){
+  show(Math.min(duration,performance.now()/1000-start));
+  if(time>=duration)stop();
+  else id=requestAnimationFrame(frame);
+}
+function play(){
+  if(source)return stop();
+  if(!audio){
+    audio=new AudioContext();
+    gain=audio.createGain();gain.connect(audio.destination);
+    buffer=audio.createBuffer(1,rate*duration,rate);
+    buffer.copyToChannel(music(),0);
+  }
+  audio.resume();
+  gain.gain.value=muted?0:1;
+  source=audio.createBufferSource();source.buffer=buffer;source.connect(gain);
+  if(time>=duration)time=0;
+  start=performance.now()/1000-time;
+  source.start(0,time);
+  $("#play").textContent="停止";
+  frame();
+}
+canvas.onclick=$("#play").onclick=play;
+$("#reset").onclick=()=>{stop();show(0)};
+$("#mute").onclick=()=>{
+  muted=!muted;
+  if(gain)gain.gain.value=muted?0:1;
+  $("#mute").textContent=muted?"消音中":"音あり";
+};
+slider.oninput=()=>{stop();show(+slider.value)};
+show(0);

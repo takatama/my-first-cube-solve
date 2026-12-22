@@ -1,0 +1,32 @@
+import {duration,shots,goals} from "./score.js";
+export const rate=44100;
+export function music(){
+  const pcm=new Float32Array(rate*duration);
+  const wave=x=>Math.sin(2*Math.PI*x);
+  let seed=9;
+  const noise=()=>((seed=seed*16807%2147483647)/1073741824-1);
+  function note(at,len,gain,fn){
+    for(let i=0,k=Math.round(at*rate);i<len*rate && k+i<pcm.length;i++){
+      const t=i/rate;
+      pcm[k+i]+=gain*fn(t)*Math.min(1,t*800)*Math.exp(-5*t/len);
+    }
+  }
+  const pluck=(at,f,g)=>note(at,.85,g,t=>wave(f*t+.09*wave(f*2*t)*Math.exp(-18*t))+.2*wave(f*3*t));
+  for(let i=0;i<28;i++){
+    const t=i/2,f=[130.81,110,87.31,98,130.81,87.31,130.81][i>>2];
+    note(t,.42,.38,x=>wave(51*x+2.9*(1-Math.exp(-35*x))));
+    note(t+.04,.65,.21,x=>wave(f*x)+.34*wave(2*f*x));
+    note(t+.25,.08,.075,noise);
+    if(i%2)note(t,.17,.12,noise);
+    if(i<22 && i!==10)pluck(t+.25,f*[4,6,8,6][i%4],.103);
+  }
+  for(const {end} of shots){
+    note(end-.043,.06,.14,noise);
+    note(end,.079,.35,t=>noise()*.5+wave(780*t)+.4*wave(1670*t));
+  }
+  for(const goal of goals) [523.25,659.25,784,1046.5].forEach((f,i)=>{
+    pluck(goal+i*.089,f,.23);
+    pluck(goal+i*.089+.18,f,.055);
+  });
+  return pcm.map((v,i)=>Math.tanh(v*1.45)*Math.min(1,(pcm.length-i)/22050));
+}

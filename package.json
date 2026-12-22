@@ -21,7 +21,9 @@
     "test:rules": "node --test test/harness/rules.test.js",
     "test:lessons": "node --test test/harness/lesson.test.js",
     "test:lab": "node --experimental-websocket test/lab-browser.js",
-    "harness:lab": "npm run test:rules && npm run test:lessons && npm run test:lab"
+    "harness:lab": "npm run test:rules && npm run test:lessons && npm run test:reel && npm run test:lab",
+    "test:reel": "node --test test/reel.test.js",
+    "export:reel": "node scripts/export-reel.js"
   },
   "devDependencies": {
     "vite": "^8.0.14"

@@ -11,14 +11,14 @@ export function liftView(face) {
 const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
 
 // Follow the same physical sticker, even when a setup move clears a slot.
-// A sticker parallel to the turn axis would trace a circle inside the face.
+// For an upper turn follow the petal itself, keeping both ends on top.
 export function turnPointers(cube,{source,token}) {
   const {axis}=moveGeometry(token);
   if(!faceNormals[token[0]] || !source.includes(token[0])) return null;
   const after=cube.turn(token);
   const end=after.locate(cube.piece(source));
   const faces=[...source].filter(f=>!faceNormals[f][axis]);
-  const face=faces.find(f=>cube.sticker(source,f)==="W") ?? faces[0];
+  const face=token[0]==="U" ? "U" : faces.find(f=>cube.sticker(source,f)==="W") ?? faces[0];
   if(!face) return null;
   const target=[...end].find(f=>after.sticker(end,f)===cube.sticker(source,face));
   return {sourceSticker:[source,face],destination:[end,target],moves:[token]};
@@ -28,6 +28,11 @@ export function turnPointers(cube,{source,token}) {
 // Keep a usable view, otherwise minimize the angle from the current camera.
 export function guideView(pointers,current) {
   const trace=pieceTrace(pointers);
+  if(pointers.sourceSticker[1]==="U" && pointers.moves[0][0]==="U") {
+    if(pointers.moves[0]==="U2") return null;
+    const top=[1.75,2.6,2.4];
+    return top.every((v,i)=>v===current[i]) ? current : top;
+  }
   const face=faceNormals[pointers.moves[0][0]];
   const origin=cubeProjection(current).camera;
   function fits(view) {
@@ -49,19 +54,19 @@ export function guideView(pointers,current) {
 // Keep F and R in their familiar screen positions. Plan manual regrips,
 // preserving both the physical edge and the physical turn across each one.
 export function frontHint(cube,hint) {
-  // Opposite endpoints use the existing two-view marks, with no camera move.
-  if(hint.token==="U2") return hint;
+  // The entire upper layer is visible from above. U2 keeps its two-view marks.
+  if(hint.token[0]==="U") return hint;
   const edge=cube.piece(hint.source),center=cube.center(hint.token[0]);
   for(const grips of [[],["y'"],["y"],["y'","y'"]]) {
     const ready=cube.apply(grips);
     const face=Object.keys(faceNormals).find(f=>ready.center(f)===center);
     const token=face+hint.token.slice(1);
     const source=ready.locate(edge);
-    const cue={source,token,destination:ready.turn(token).locate(edge)};
+    const cue={...hint,source,token,destination:ready.turn(token).locate(edge)};
     const route=turnPointers(ready,cue);
-    const view=route && guideView(route,[1.75,1.7,2.4]);
+    const view=hint.half ? liftView(face) : route && guideView(route,[1.75,1.7,2.4]);
     if(view && view[0]>0 && view[2]>0)
-      return grips.reduceRight((next,token)=>({token,next}),cue);
+      return grips.reduceRight((next,token)=>({token,next,automatic:hint.automatic}),cue);
   }
   throw new Error("No front view for "+hint.token+" from "+hint.source);
 }

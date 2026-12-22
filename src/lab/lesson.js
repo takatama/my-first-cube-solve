@@ -135,13 +135,17 @@ export function guide(task,cube,index) {
   const source=candidates.find(p=>after.locate(cube.piece(p))!==p);
   const destination=after.locate(cube.piece(source));
   const cue={token,reason,source,destination};
-  // Show only the lift that this setup actually clears, in the visible slot.
-  if(task.mode==="daisy" && token[0]==="U" && targets[0]==="FR") {
+  // Independent practice previews the visible slot. In the sideways exercise
+  // the chosen edge can also be at the back or have moved after a regrip.
+  const middle=targets[0];
+  if(task.mode==="daisy" && token[0]==="U" && action.rule==="lift-with-space" &&
+     (task.sideways || middle==="FR")) {
     const lift=action.operations.at(-1).token;
     const slot="U"+lift[0];
-    if(["R","F'"].includes(lift) && cube.sticker(slot,"U")==="W" &&
-       after.sticker(slot,"U")!=="W" && cube.turn(lift).sticker(slot,"U")==="W")
-      cue.blockedLift={token:lift,source:"FR"};
+    const premature=cube.turn(lift);
+    if(cube.sticker(slot,"U")==="W" && after.sticker(slot,"U")!=="W" &&
+       premature.piece(slot)===cube.piece(middle) && premature.sticker(slot,"U")==="W")
+      cue.blockedLift={token:lift,source:middle};
   }
   return cue;
 }

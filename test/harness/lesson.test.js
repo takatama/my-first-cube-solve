@@ -291,8 +291,8 @@ test("both stickers of the unraised white edge count, including after regrips",(
   }
 });
 
-test("free Daisy hints keep the physical turn and edge across manual regrips",()=>{
-  for(let seed=3;seed<103;seed++) {
+test("Daisy hints keep the physical turn and edge across manual regrips",()=>{
+  for(let seed=0;seed<103;seed++) {
     const task=lesson("daisy",seed);
     let cube=task.cube;
     for(let i=0;i<24 && !complete(task,cube);i++) {
@@ -335,4 +335,26 @@ test("a blocked preview shows a real petal exchange and stops after making space
   assert.notEqual(cleared.U.UR,"W");
   assert.equal(petals(after).length,4);
   assert.equal(guide(task,blocked.turn(cue.token)).blockedLift,undefined);
+});
+
+test("the sideways warning follows the same white edge after either exit and regrips",()=>{
+  const task=lesson("daisy",2);
+  const edge=task.cube.piece("UR");
+  for(const exit of ["R'","R"]) for(const grip of [[],["y"],["y'"],["y","y"]]) {
+    const cube=task.cube.turn(exit).apply(grip);
+    const setup=guide(task,cube);
+    const lift=setup.blockedLift;
+    assert.ok(lift,"missing blocked lift after "+[exit,...grip].join(" "));
+    assert.equal(cube.piece(lift.source),edge);
+    const destination="U"+lift.token[0];
+    const board=cube.snapshot(),premature=turn(board,lift.token);
+    assert.equal(board.U[destination],"W");
+    assert.equal(premature.U[destination],"W");
+    assert.deepEqual(pieceColors(premature,[destination]),[edge]);
+    assert.equal(petals(premature).length,3);
+    const cleared=turn(board,setup.token);
+    assert.notEqual(cleared.U[destination],"W");
+    assert.equal(petals(turn(cleared,lift.token)).length,4);
+    assert.equal(guide(task,cube.turn(setup.token)).blockedLift,undefined);
+  }
 });

@@ -1,10 +1,24 @@
 # MirIS Lab 開発引き継ぎ
 
-2026-12-14 追記。PR #7 マージ済みの main（129e382）から daisy-guided-practice を作成。seed 0 の練習に[段階的な案内](lab.md#seed-0-の一緒にやる)を追加した。PR #8 でお手本と練習を右への持ち替えに統一。以下の harness-first は前セッションの記録。
-
-2026-12-13 更新。4手版の変更前は `8c41363`。新しいセッションでは [貼り付け用プロンプト](next-session.md) を使う。動作と検証方法は [Lab仕様](lab.md)、次の設計案は [デイジーの章](daisy-chapter.md) に分けてある。
+[次のセッション用プロンプト](next-session.md) ・ [Lab仕様](lab.md) ・ [共通の品質条件](lab-quality.md)
 
 ## 現在地
+
+PR #14 の実装基準は `3fe4ec8`。デイジーの4問を実装済み。seed は問題の開始配置を選ぶ値で、最初の3問は教材用の配置。第2問で上段に空きを作り、第3問で横向きの白い辺をタップして白いシールの円を追い、第4問で初見の配置を解く。行き先が埋まっている説明は円錐・円弧・円錐・×印の順。上段の90度回転では上面の花びらを追う。
+
+面選択時は対象の21枚を保ち、他の33枚だけを暗くする。枠は追加しない。デイジーでは花びらが増えたら選択を解除し、同数・減少なら維持する。持ち替え・初期化で解除し、戻すと復元する。通常の操作案内では前面が左、右面が右。必要な持ち替えを案内し、同じ辺と回転面を追う。
+
+### 次の設計課題
+
+`/lab/?mode=daisy&seed=3` を完成して「次の練習」を押すと、`advanceMode` → `change` → `start` で `lesson("cross",0)` が新たなスクランブルから花びらを作る。完成した盤面は渡していない。`cross` は白十字の自力課題で、`white-cross` はお手本。単独起動との違いを整理し、実装前に相談する。
+
+比較用に第4問の初期状態から `L' R F' B U' B` で完成した例では、遷移後に54枚中35枚の色が変わった。これは再現例の一つ。別解・持ち替えを含め、遷移前後で位置と面ごとの色を比較する。白十字では下向きの白と横のセンターの一致を確認する。章をまたぐ履歴・初期化・再読込の仕様は未決定。
+
+### 検証の基準
+
+`3fe4ec8` では `npm run harness` が完走し、既存41クエスト、判定18件、教材26件、ブラウザ3幅で累計2,047画面と実時間試験が成功。エラー・UX警告0件。`npm run verify:miris` は異なる10,000配置で失敗0件。画面数は参考値。新しい検査は `test/harness/coverage.js` の必須項目と、検査漏れで失敗する試験にも追加する。
+
+### 第1問の仕様と既存機能
 
 **デイジーの seed 0 で、お手本から同じ配置の練習へ進める。** 再生は `src/lab/daisy-demo.js` が担当し、練習の盤面・手数・履歴と分けている。お手本は承認済みの斜め視点で 「右に持ち替え、右を半回転」（`y' R2`）を4回繰り返す。練習の自動持ち替えは開始時と、お手本どおりに1枚目を作った直後。練習のヒントは90度ずつ。[テンポB](lab.md#デイジーのテンポ比較)を標準に採用。4手目の直後は側面を保ちながら480msで上面を見せる。白十字への盤面の引き継ぎは未着手。
 
@@ -19,22 +33,16 @@
 
 ## 作業先と再開手順
 
-リポジトリは [takatama/my-first-cube-solve](https://github.com/takatama/my-first-cube-solve/tree/harness-first)。作業ブランチは `harness-first`。引き継ぎ時点で `origin/main` とローカルの `archive/quests-41` は `1126642` を指す。後者はリモートに存在しない。別環境では基準コミットを参照する。現在の main が同じとは限らない。
+[takatama/my-first-cube-solve](https://github.com/takatama/my-first-cube-solve) の最新の main を使う。`harness-first`、`daisy-guided-practice`、`daisy-sideways-warning` は過去の作業ブランチ。未保存の変更を保護し、PR #14 の反映を確認してから新規ブランチを作る。以下は名前の一例。
 
 ```sh
 git status -sb
-git log -3 --oneline
-git ls-remote --heads origin harness-first main
+git fetch origin main:refs/remotes/origin/main
+git log -3 --oneline origin/main
+git switch -c daisy-to-white-cross origin/main
 ```
 
-ローカルに作業ブランチがない新規環境では、作業ツリーの変更を保護したうえで以下を使える。
-
-```sh
-git fetch origin refs/heads/harness-first:refs/remotes/origin/harness-first
-git switch --track origin/harness-first
-```
-
-既にブランチがあれば `git switch harness-first`。履歴や他の変更を上書きしない。環境準備は [README](../README.md) と [AGENTS.md](../AGENTS.md) を確認する。コミットとPRは英語、利用者との相談は日本語。
+環境準備は [README](../README.md) と [AGENTS.md](../AGENTS.md) を確認する。コミットとPRは英語、利用者との相談は日本語。
 
 ## コードの読み順
 
@@ -97,6 +105,8 @@ npm run harness
 - 自動判定できるずれや操作不能はCodexが修正する。人には「お手本の後、最初に何を動かすか分かったか」など、今回の設計判断に必要な一点を尋ねる。報告された迷いは可能な限り次のテストに変える。
 
 ## Cloudflareでの比較
+
+以下は過去の比較例。最新の確認には作業中のPRに対応する配信先を使う。
 
 - [デイジー・自動視点](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=daisy)
 - [デイジー・テンポB](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=daisy&tempo=b)

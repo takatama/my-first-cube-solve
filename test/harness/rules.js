@@ -38,6 +38,7 @@ export function checkGuide({source,destination,token}) {
   assert.ok(source && destination && token, "missing guide");
   assert.notEqual(source,destination,"stationary target");
   assert.equal(destination,landing(source,token),"wrong destination");
+  return "guide";
 }
 
 export function layout({width,height,scroll,boxes}, previous) {
@@ -62,11 +63,13 @@ export function checkFaceColors({board,buttonColors,faceRow}) {
     const rgb=buttonColors[face]?.match(/\d+/g)?.map(Number);
     assert.deepEqual(rgb,swatches[board[face][face]],"wrong button color for "+face);
   }
+  return "controls";
 }
 
 export function checkFrontRight({centerX,board},rightColor) {
   assert.ok(centerX.F<centerX.R,"front must appear to the left of right");
   assert.equal(board.R.R,rightColor,"unexpected right center");
+  return "orientation";
 }
 
 export function checkFaceRow(row) {
@@ -83,11 +86,16 @@ export function checkGripCue({grips,note},expected=null) {
 }
 
 export function checkFrame(frame) {
+  const checked=new Set();
   if(frame.faceRow.length) {
     checkFaceRow(frame.faceRow);
-    checkFaceColors(frame);
+    checked.add(checkFaceColors(frame));
+    if(frame.mode==="daisy" && !frame.reverse &&
+       (frame.selected || frame.suggestions.length || frame.grips.some(g=>g.lit))) {
+      checked.add(checkFrontRight(frame,frame.stickers.find(([id])=>id==="R:R")?.[1]));
+    }
   }
-  checkSelection(frame);
+  checked.add(checkSelection(frame));
   const purple="rgb(124, 58, 237)";
   if(frame.pointers.length) {
     assert.equal(frame.obscured,false,"rear view overlaps the cube");
@@ -108,6 +116,7 @@ export function checkFrame(frame) {
       assert.ok(distance(source.geometry.base,start)<10,"arrow must start near the source cone base");
       if(target.visible) assert.ok(distance(target.geometry.base,end)<10,"arrow must reach the destination cone base");
     }
+    checked.add("arc");
   }
   layout(frame);
   assert.equal(frame.stickers.length,54);
@@ -121,7 +130,7 @@ export function checkFrame(frame) {
     const [position,face] = id.split(":");
     assert.equal(color,frame.board[face][position],id);
   }
-  if (frame.guide) checkGuide(frame.guide);
+  if (frame.guide) checked.add(checkGuide(frame.guide));
   if(frame.mode==="daisy" && frame.pointers.length) {
     checkObliqueGuide(frame.faceAreas,frame.pointers,frame.depth);
     const at=kind=>frame.pointers.find(p=>p.kind===kind).at.split(":")[1];
@@ -140,7 +149,9 @@ export function checkFrame(frame) {
     const count = petals(frame.board).length;
     assert.equal(frame.progress,count+"/4");
     assert.equal(frame.done,count===4);
+    if(frame.done) checked.add("completion");
   }
+  return checked;
 }
 
 // Choosing a layer may change its emphasis, but not any projected sticker.
@@ -210,6 +221,7 @@ export function checkSelection({depth,selected,layer,layerOutlines,layerOpacity,
     else assert.equal(board[f][p],"W");
     assert.ok(pointers.some(p=>p.visible));
   } else assert.equal(pointers.length,0);
+  return selected ? "selection" : "clear";
 }
 
 // The projected face can be oblique, but clockwise winding in screen space
@@ -221,13 +233,18 @@ export function checkArc(move,[[x,y],[u,v]]) {
 }
 
 // Measure the rotation axis from the sticker and face centers, then use
-// the rendedestination cone bases to predict the projected 45° position.
+// the rendered cone bases to predict the projected 45° position.
 export function checkQuarterTrace(move,source,target,tip) {
-  const axis=source.screen.map((x,i)=>x-source.radius[i]);
+  // For a cone on the turning face the circle is above that face. Its
+  // center is offset from the cone base by the sticker-to-center vector.
+  const axis=source.side===move[0]
+    ? source.base.map((x,i)=>x+source.faceScreen[i]-source.screen[i])
+    : source.screen.map((x,i)=>x-source.radius[i]);
   const [a,b]=[source,target].map(({base})=>base.map((x,i)=>x-axis[i]));
   checkArc(move,[a,b]);
   const expected=axis.map((x,i)=>x+(a[i]+b[i])*Math.SQRT1_2);
   assert.ok(Math.hypot(...expected.map((x,i)=>x-tip[i]))<1,"arrow misses the 45° position");
+  return "quarter";
 }
 
 export function checkRestart(initial,current) {

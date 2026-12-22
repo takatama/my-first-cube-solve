@@ -26,7 +26,7 @@ function read() {
     const radius=[faceCenter.x-origin.x,faceCenter.y-origin.y];
     const cap=node.querySelector("[data-watch-cone] path:last-child").getBoundingClientRect();
     const base=cap.width ? [cap.x+cap.width/2-bounds.x,cap.y+cap.height/2-bounds.y] : null;
-    return {screen,radius,base,tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
+    return {screen,radius,base,side:f,faceScreen:[faceCenter.x-bounds.x,faceCenter.y-bounds.y],tip:[marker.e,marker.f],target:center(node.dataset.at),outward:[rotation.c,rotation.d],
       face:center(f+":"+f)};
   }
   function inside(node) {
@@ -154,7 +154,9 @@ function read() {
   const suggestions=[...document.querySelectorAll("#faces button,#turns button")]
     .filter(highlighted)
     .map(b=>b.dataset.face || b.dataset.move);
-  return {projection,buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,layerOutlines,layerOpacity,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
+  const seed=Number(new URL(location.href).searchParams.get("seed"));
+  const reverse=document.querySelector("#flip small").textContent==="表を見る";
+  return {seed,reverse,projection,buttonColors,centerX,faceRow,grips,suggestions,depth,front,faceAreas,canUndo,mode,pointers,arrow,obscured,selected,layer,layerOutlines,layerOpacity,previews,board:JSON.parse(board),busy:busy==="true",moves:Number(moves),done:done==="true",
     progress:document.querySelector("#progress").textContent,note,stickers,
     guide:source || destination || token || (mode==="daisy" && pointers.length) ? {source:source ?? at("source"),destination:destination ?? at("destination"),token}:null,
     width:innerWidth,height:innerHeight,scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],boxes};

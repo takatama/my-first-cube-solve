@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {withBrowser,until} from "./harness/browser.js";
 import {compareTempos} from "./harness/tempo.js";
 import {checkR2} from "./harness/r2.js";
+import {recordChecks,requireCoverage} from "./harness/coverage.js";
 import {observe} from "./harness/observe.js";
 import {pieceColors,checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkRightward,checkRegrip,checkGripCue,checkSupport,petals,checkRestart,checkLift,checkFrame,checkQuarterTrace,layout,turn,landing} from "./harness/rules.js";
 import {checkBlocked,checkBlockedHalf} from "./harness/blocked.js";
@@ -41,10 +42,11 @@ if(process.argv[2] && !only) {
 async function run(driver) {
   const {cdp,tap,touchPoint,navigate,evaluate,advance}=driver;
   const frames=[];
+  const coverage=new Map();
   const inspect=async()=>{
     const frame=await observe(evaluate);
     frames.push(frame);
-    checkFrame(frame);
+    recordChecks(coverage,frame,checkFrame(frame));
     return frame;
   };
   const open=async(mode,seed=0)=>{
@@ -119,6 +121,8 @@ async function run(driver) {
       }
       if(!only || only==="guide") {
         await open("guide");
+        await tap('[data-face="R"]');
+        checkTurnControls(await inspect(),"R");
         await move(driver,"R");
         assert.ok((await inspect()).done);
       }
@@ -199,6 +203,31 @@ async function run(driver) {
           const frame=await inspect();
           const count=petals(frame.board).length;
           const buttons=requested || count===0;
+          // A hidden route may ask for a regrip first. Check the same physical
+          // move and level of assistance, then undo to keep testing the detour.
+          const grip=frame.grips.find(g=>g.lit)?.move;
+          if(move && grip) {
+            checkGripCue(frame,grip);
+            assert.equal(frame.guide,null);
+            await driver.tap('[data-move="'+grip+'"]');
+            await advance(36,100);
+            const aligned=await inspect();
+            assert.deepEqual(aligned.board,turn(frame.board,grip));
+            assert.equal(aligned.moves,frame.moves+1);
+            const expected=landing(move[0],grip)+move.slice(1);
+            checkSupport(aligned,{move:expected,buttons,answer:buttons});
+            assert.deepEqual(turn(aligned.board,expected),turn(turn(frame.board,move),grip));
+            if(move.endsWith("2")){
+              assert.ok(aligned.depth);
+              assert.equal(petals(turn(aligned.board,expected)).length,count+1);
+            }
+            await tap("#undo");
+            const restored=await inspect();
+            assert.deepEqual(restored.board,frame.board);
+            assert.equal(restored.selected,frame.selected);
+            assert.equal(restored.moves,frame.moves);
+            return frame;
+          }
           checkSupport(frame,{move,buttons,answer:buttons});
           if(move?.endsWith("2")) {
             assert.ok(frame.depth);
@@ -339,7 +368,7 @@ async function run(driver) {
         assert.deepEqual((await support()).board,two.board);
         await tap("#hint");
         const help=await support("B",true);
-        checkGripCue(help);
+        checkGripCue(help,"y");
         assert.deepEqual(help.board,two.board);
         assert.equal(help.moves,two.moves);
         await move(driver,"B");
@@ -596,6 +625,12 @@ async function run(driver) {
           fixedBoards.push(fixed.board);
         }
         assert.ok((await inspect()).done);
+        await tap("#reset");
+        for(const [i,side] of [..."FRBL"].entries()) {
+          await move(driver,side);
+          await move(driver,side);
+          assert.deepEqual((await inspect()).board,fixedBoards[i],"fixed-orientation half turn");
+        }
         await open("daisy");
         await advance(1,1500);
         await advance(1,480);
@@ -723,6 +758,7 @@ async function run(driver) {
             assert.equal(marks[0].main,frame.front.includes(position));
             assert.ok(marks[0].visible && marks[0].offset<.2);
             assert.ok(marks[0].ratio>0 && marks[0].ratio<.99,"ring should follow the sticker plane");
+            coverage.get(frame.seed).add("ring");
           }
           if(frame.selected) {
             const lit=await evaluate(`[...document.querySelectorAll("#stage [data-sticker]")]
@@ -850,6 +886,58 @@ async function run(driver) {
         assert.match((await inspect()).note,/下の段.*中段/);
         await move(driver,"R");
         assert.match((await inspect()).note,/中段.*空いて/);
+        await tap("#reset");
+        await pickEdge("UR:U");
+        await move(driver,"R");
+        const rearEdge=await inspect();
+        await tap("#hint");
+        coverage.get(rearEdge.seed).add(await checkBlocked(driver,inspect,rearEdge,"B","RB","R",checkWhiteRing));
+        await advance(1,480);
+        assert.equal((await inspect()).guide.token,"U'");
+        await move(driver,"U'");
+        const clearedRear=await inspect();
+        await tap("#hint");
+        await advance(1,500);
+        const rearGrip=await inspect();
+        checkGripCue(rearGrip,"y");
+        assert.deepEqual(rearGrip.board,clearedRear.board);
+        await move(driver,"y");
+        await advance(1,500);
+        const rearLift=await inspect();
+        assert.equal(rearLift.guide.token,"R");
+        assert.deepEqual(turn(rearLift.board,"R"),turn(turn(clearedRear.board,"B"),"y"));
+        await tap("#undo");
+        await tap("#undo");
+        await tap("#undo");
+        const undoneExit=await inspect();
+        assert.deepEqual(undoneExit.board,sideways.board);
+        assert.equal(undoneExit.moves,0);
+        checkTurnControls(undoneExit,"R");
+        await checkWhiteRing(undoneExit);
+
+        await navigate("lab/?mode=daisy&seed=2&example=blocked","main[data-mode]");
+        const frontEdge=await inspect();
+        assert.deepEqual(frontEdge.board,turn(sideways.board,"R'"));
+        await checkWhiteRing(frontEdge);
+        await tap("#hint");
+        await advance(1,500);
+        await advance(1,1600);
+        assert.equal(await evaluate('document.querySelectorAll("#cube [data-blocked-cross]").length'),1);
+        await tap('[data-face="U"]');
+        await advance(1,3000);
+        const skipped=await inspect();
+        checkSupport(skipped);
+        checkTurnControls(skipped,"U");
+        await checkWhiteRing(skipped);
+        await move(driver,"U");
+        await tap("#hint");
+        await advance(1,500);
+        await advance(1,1600);
+        assert.equal(await evaluate('document.querySelectorAll("[data-blocked-cross]").length'),0);
+        assert.equal((await inspect()).guide.token,"F'");
+        await tap("#reset");
+        checkRestart(frontEdge,await inspect());
+        await checkWhiteRing(await inspect());
         await navigate("lab/?mode=daisy&seed=3&example=blocked","main[data-mode]");
         const occupied=await inspect();
         await tap("#hint");
@@ -901,16 +989,28 @@ async function run(driver) {
             await tap("#practice");
             before=await inspect();
           }
+          const undoGrips=[];
+          let priorLift;
           for(let step=0;!before.done && step<16;step++) {
             await tap("#hint");
-            if(seed===1 && step===0) await checkBlockedHalf(driver,inspect,before);
+            if(seed===1 && step===0) coverage.get(before.seed).add(await checkBlockedHalf(driver,inspect,before));
+            else if(seed===2 && before.board.R.FR==="W" && before.board.U.UF==="W") {
+              coverage.get(before.seed).add(await checkBlocked(driver,inspect,before,"F'","FR","R",checkWhiteRing));
+              await advance(1,480);
+              const setup=await inspect();
+              await checkWhiteRing(setup);
+              assert.equal(setup.guide.token,"U");
+            }
             else if(seed===3 && before.board.F.FR==="W" && before.board.U.UR==="W" && before.progress==="3/4")
-              await checkBlocked(driver,inspect,before);
-            else await advance(1,500);
+              coverage.get(before.seed).add(await checkBlocked(driver,inspect,before));
             let start=await inspect();
+            if(start.note==="見やすい角度に移動中") {
+              await advance(1,480);
+              start=await inspect();
+            }
             assert.deepEqual(start.board,before.board);
             assert.equal(start.moves,before.moves);
-            if(seed===3) {
+            {
               for(let grips=0; ;grips++) {
                 checkFrontRight(start,before.board.R.R);
                 const grip=start.grips.find(g=>g.lit)?.move;
@@ -924,6 +1024,7 @@ async function run(driver) {
                 assert.deepEqual(next.board,turn(start.board,grip));
                 assert.equal(next.moves,start.moves+1);
                 assert.equal(next.progress,start.progress);
+                undoGrips.unshift(grip==="y"?"y'":"y");
                 before=next;
                 // Sample the arc relative to arrival, including a change in elevation.
                 if(!next.pointers.length && !next.grips.some(g=>g.lit)) await advance(1,500);
@@ -943,8 +1044,13 @@ async function run(driver) {
             assert.equal(end.arrow.path.split("M").length,2,"one continuous path");
             const geometry=kind=>end.pointers.find(p=>p.kind===kind).geometry;
             const token=end.guide.token;
-            checkQuarterTrace(token,geometry("source"),geometry("destination"),mid.arrow.end);
-            if(seed===3) {
+            if(token[0]==="U") {
+              const source=end.pointers.find(p=>p.kind==="source").at;
+              assert.equal(source.slice(-2),":U");
+              assert.equal(end.board.U[source.split(":")[0]],"W","show the existing petal moving");
+            }
+            coverage.get(end.seed).add(checkQuarterTrace(token,geometry("source"),geometry("destination"),mid.arrow.end));
+            {
               await tap('[data-face="'+token[0]+'"]');
               const selected=await inspect();
               checkStableSelection(end,selected,token[0]);
@@ -954,7 +1060,15 @@ async function run(driver) {
             before=await inspect();
             assert.deepEqual(before.board,turn(start.board,token));
             checkTurnControls(before,petals(before.board).length>petals(start.board).length ? null : token[0]);
-            if(!seed && step%2) assert.deepEqual(before.board,fixedBoards[(step-1)/2],"two quarter turns reproduce each fixed-orientation half turn");
+            if(!seed) {
+              const originalFace=undoGrips.reduce(landing,token[0]);
+              if(step%2===0) priorLift={board:undoGrips.reduce(turn,start.board),side:originalFace};
+              else {
+                assert.equal(originalFace,priorLift.side);
+                assert.deepEqual(undoGrips.reduce(turn,before.board),turn(priorLift.board,priorLift.side+"2"),
+                  "two quarter turns reproduce the same physical half turn");
+              }
+            }
           }
           assert.ok(before.done);
         }
@@ -994,6 +1108,8 @@ async function run(driver) {
       }
       if(!only || only==="cross") {
         const cross=await open("cross");
+        await tap('[data-face="F"]');
+        checkTurnControls(await inspect(),"F");
         await move(driver,"F");
         assert.match((await inspect()).note,/戻す/);
         await tap("#undo");
@@ -1022,6 +1138,9 @@ async function run(driver) {
           if(width===390) assert.ok(frame.done);
         }
       }
+      requireCoverage(coverage,only);
+      if(coverage.size) console.log(width,height,"coverage passed",Object.fromEntries([...coverage].map(([k,v])=>[k,v.size])));
+      coverage.clear();
       if(frames.length) console.log(width,height,"passed",frames.length,"frames");
     }
     if(!only || only==="r2") {

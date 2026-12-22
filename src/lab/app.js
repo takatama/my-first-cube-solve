@@ -59,6 +59,7 @@ function offerPractice(delay=0,regripRequested=false) {
     }
     hint=cue;
     if(params.get("view")==="manual") return sync();
+    hint=frontHint(cube,cue);
     showDaisyHint();
   }
   orbit=requestAnimationFrame(offer);
@@ -78,6 +79,11 @@ function reset(intro=false) {
   cube=task.cube;
   findingEdge=Boolean(task.sideways);
   trackedEdge=null;
+  if(task.sideways && params.get("example")==="blocked") {
+    trackedEdge=cube.piece("UR");
+    cube=cube.turn("R'");
+    findingEdge=false;
+  }
   history=[];
   face=null;
   camera=task.id ? edgeCamera(task,cube) : [1.55,1.45,2.55];
@@ -121,7 +127,8 @@ function draw(angle=view(),token,fraction=0) {
       sticker.setAttribute("aria-label",label(cube.piece(pos))+"の辺、"+sides[side]+"面の"+colors[cube.sticker(pos,side)]);
     }
   }
-  if(previewing && pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 298");
+  if(pointers?.sourceSticker[1]==="U" && pointers.moves[0][0]==="U") stage.firstElementChild.setAttribute("viewBox","35 0 290 298");
+  else if(previewing && pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 298");
   else if(demo || hint?.pointers?.half) stage.firstElementChild.setAttribute("viewBox","35 0 290 295");
   $("#flip span").innerHTML=cubeSvg(demo?.cube ?? cube,{...options,view:angle.map(v=>-v)});
   $("#flip small").textContent=demo?"反対側":back?"表を見る":"裏を見る";
@@ -162,8 +169,11 @@ function message(suggestGrip) {
     };
     return "できました！ "+(success[task.mode] ?? "工程が完成しました");
   }
-  if(conflictingHint()) return sides[face]+"面を選択中。下の見本で回し方を選ぼう。";
-  if(hint?.next) return hint.token==="y'" ? "→ でキューブ全体を右に回そう。" : "← でキューブ全体を左に回そう。";
+  if(conflictingHint() && !(hint.next && hint.automatic)) return sides[face]+"面を選択中。下の見本で回し方を選ぼう。";
+  if(hint?.next) {
+    const grip=hint.token==="y'" ? "→ でキューブ全体を右に回そう。" : "← でキューブ全体を左に回そう。";
+    return feedback ? feedback+" "+grip : grip;
+  }
   if(suggestGrip) return "→ でキューブ全体を右に回して、白い辺を探そう。";
   if(feedback) return feedback;
   if(findingEdge) return "上の段で白の向きを見よう。花びらになっていない白い辺をタップしよう。";
@@ -260,7 +270,7 @@ function sync() {
   $("#grips").hidden=Boolean(demo || actions || part);
   for(const b of $("#grips").children) {
     b.disabled=rotationDisabled;
-    const grip=hint?.next && !face ? hint.token : suggestGrip ? "y'" : null;
+    const grip=hint?.next && (!face || hint.automatic) ? hint.token : suggestGrip ? "y'" : null;
     b.classList.toggle("suggest",b.dataset.move===grip);
   }
   draw();
@@ -431,6 +441,7 @@ function moveToHint(from,to,token,finish) {
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
   sequence.stop();
   pointers=null;
+  if(previewing) draw(from); // Clear the warning before the camera starts moving.
   $("#note").textContent=token ? "キューブ全体を右に持ち替えています。" : "見やすい角度に移動中";
   const start=performance.now();
   function tick(now) {
@@ -451,6 +462,8 @@ function activate(event) {
     return;
   }
   if(b.dataset.face) {
+    if(previewing && (camera[0]<0 || camera[2]<0)) camera=[1.75,1.7,2.4];
+    if(hint?.next && hint.automatic) hint=null;
     face=b.dataset.face;
     feedback="";
   }
@@ -485,11 +498,14 @@ function activate(event) {
         if(lift && !lift.open)
           return previewBlocked({source:"D"+lift.face,token:lift.face+"2"},hint);
       }
-      if(task.mode==="daisy" && seed>=3 && hint && params.get("view")!=="manual") {
+      if(task.sideways && hint?.blockedLift && !previewing && params.get("view")!=="manual" &&
+         cube.piece(hint.blockedLift.source)===trackedEdge)
+        return previewBlocked(hint.blockedLift,hint);
+      if(task.mode==="daisy" && hint && params.get("view")!=="manual") {
         const lift=hint.blockedLift;
         hint=frontHint(cube,hint);
         back=false;
-        if(lift && !previewing)
+        if(seed>=3 && lift && !previewing)
           return previewBlocked(lift,hint);
       }
       if(conflictingHint()) face=null;

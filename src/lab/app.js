@@ -4,7 +4,7 @@ import {demonstrate} from "./daisy-demo.js";
 import {frontHint,guideView,turnPointers,liftView} from "./guide-view.js";
 import {defaultGuideTiming,edgeCamera,edgePointers,pointSequence} from "./guidance.js";
 import {cubeSvg, palette, dragView, orbitView} from "../trainer/diagram.js";
-import {lesson, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
+import {lesson, replayDaisy, crossPrompt, isUnraisedWhiteEdge, lastLift, sidewaysEdge, practiceGuide, keepDaisyFace, modes, sides, colors, guide, complete, flowers, describe, crossEdges, recoverCross} from "./lesson.js";
 
 const $=selector=>document.querySelector(selector);
 const root=$("main"), stage=$("#cube"), mode=$("#mode");
@@ -65,10 +65,11 @@ function offerPractice(delay=0,regripRequested=false) {
   orbit=requestAnimationFrame(offer);
 }
 
-function start() {
-  task=lesson(mode.value,seed);
+const blockedStart="y' F' y R F' y R";
+function start(entry=null) {
+  task=entry ?? lesson(mode.value,seed);
   if(task.mode==="daisy" && seed===3 && params.get("example")==="blocked")
-    task.cube=task.cube.apply("y' F' y R F' y R");
+    task.cube=task.cube.apply(blockedStart);
   reset(task.mode==="daisy" && seed===0);
 }
 function reset(intro=false) {
@@ -86,8 +87,9 @@ function reset(intro=false) {
   }
   history=[];
   face=null;
-  camera=task.id ? edgeCamera(task,cube) : [1.55,1.45,2.55];
-  back=busy=done=false;
+  camera=task.camera ?? (task.id ? edgeCamera(task,cube) : [1.55,1.45,2.55]);
+  back=task.back ?? false;
+  busy=done=false;
   feedback="";
   hint=task.mode==="guide" || task.actions ? guide(task,cube,0) : null;
   if(intro) {
@@ -199,7 +201,7 @@ function message(suggestGrip) {
   if(hint) return (task.id?"白い辺を移そう ｜ ":"実線から点線へ ｜ ")+describe(hint.token)+"（"+hint.token+"）";
   if(task.part) return "色の数は、ひとつのパーツについている色の数だよ。";
   if(task.id) return face ? sides[face]+"面を選択中。回し方を選ぼう。" : "白い辺を動かす面を選ぼう。";
-  if(task.mode==="cross") return "花びらの横の色とセンターを合わせてから、下へ移そう。";
+  if(task.mode==="cross") return crossPrompt(cube);
   if(task.mode==="daisy") return seed===0 ? "白い角は数えないよ。先に置いた白い辺を残そう。"
     : "初めての配置で、白い辺を4枚集めてみよう。";
   return "回す面を正面から見た向きが基準。ドラッグで周りを確認できます。";
@@ -352,12 +354,23 @@ function advanceMode() {
   if(task.mode==="sandbox" || task.actions) return true;
   return done && (task.part ? seed%3===2 : task.mode==="guide" || seed>=(task.mode==="daisy"?3:2));
 }
-function change(newMode,newSeed) {
+function change(newMode,newSeed,carry=false) {
+  const query=new URLSearchParams({mode:newMode,seed:newSeed>>>0});
+  let entry=null;
+  if(carry) {
+    entry={mode:"cross",cube,camera,back};
+    const moves=history.map(step=>step.token);
+    if(seed===3 && params.get("example")==="blocked") moves.unshift(blockedStart);
+    query.set("from",seed);
+    query.set("path",moves.join(" "));
+    query.set("camera",camera.join(","));
+    if(back) query.set("back","1");
+  }
   mode.value=newMode;
   seed=newSeed>>>0;
   params.delete("example");
-  window.history.replaceState(null,"","?mode="+mode.value+"&seed="+seed);
-  start();
+  window.history.replaceState(null,"","?"+query);
+  start(entry);
 }
 mode.onchange=()=>locked()?mode.value=task.mode:change(mode.value,0);
 // Chromium may suppress the synthetic click immediately after a touch drag.
@@ -469,8 +482,8 @@ function activate(event) {
   }
   if(b.dataset.move) return play(b.dataset.move);
   if(b.id==="step") return play(hint.token);
-  if(b.id==="reset") return task.mode==="daisy" ? reset() : start();
-  if(b.id==="next") return advanceMode()?change(nextMode(),0):change(task.mode,seed+1);
+  if(b.id==="reset") return task.mode==="daisy" || task.mode==="cross" ? reset() : start();
+  if(b.id==="next") return advanceMode()?change(nextMode(),0,task.mode==="daisy" && done):change(task.mode,seed+1);
   if(b.id==="flip") back=!back;
   if(b.id==="undo" && history.length) {
     sequence.stop();
@@ -572,4 +585,12 @@ function pickPart(position) {
     sync();
   }
 }
-start();
+function restoredEntry() {
+  if(mode.value!=="cross" || !params.has("path")) return null;
+  const cube=replayDaisy(Number(params.get("from")),params.get("path"));
+  if(!cube) return null;
+  const angle=(params.get("camera") ?? "").split(",").map(Number);
+  const camera=angle.length===3 && angle.every(v=>Math.abs(v)>=0.5 && Math.abs(v)<=4) ? angle : undefined;
+  return {mode:"cross",cube,camera,back:params.get("back")==="1"};
+}
+start(restoredEntry());

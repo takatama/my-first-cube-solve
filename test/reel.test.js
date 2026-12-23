@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {turn,petals} from "./harness/rules.js";
-import {shots,goals,scene,duration,beats} from "../lab/reel/score.js";
+import {shots,goals,scene,duration,beats,handGroups} from "../lab/reel/score.js";
 import {music,rate} from "../lab/reel/music.js";
 
 test("reel follows a continuous solve through both goals",()=>{
@@ -179,4 +179,40 @@ test("each step 3 turn continues the same board and only the final slot advances
   }
   assert.deepEqual(scene(duration).cube.snapshot(),board);
   assert.equal(scene(duration).count,3);
+});
+
+test("step three replaces the demo notation and bars with consecutive counts",()=>{
+  function caption(t){
+    const words=[];
+    let bars=0;
+    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+      fillText(text,x,y){if(y===0)words.push(text)},
+      roundRect(x,y,w,h){if(y===811 && w===48 && h===9)bars++}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    draw({width:540,height:960,getContext:()=>c},t);
+    return {bars,words:words.filter(w=>/^(IS|MirIS|右の４手|左の４手|×)/.test(w))};
+  }
+  for(const [t,name] of [[14.2,"IS"],[17.2,"MirIS"]]){
+    const demo=caption(t);
+    assert.equal(demo.bars,4);
+    assert.ok(demo.words.includes(name));
+  }
+  for(const {at,end} of beats.filter(b=>b.at>=22)){
+    const t=(at+end)/2;
+    const right=[[22.5,24.5],[28,30],[32.25,34.25],[37.25,39.5],[39.75,40.5]];
+    const left=[[25.5,27.5],[34.5,35.5],[40.75,41.5]];
+    const active=([a,b])=>t>=a && t<b;
+    const words=right.some(active)?["右の４手"]:left.some(active)?["左の４手"]:[];
+    if(active(right[2]))words.push("×2");
+    if(active(right[3]))words.push("×3");
+    assert.deepEqual(caption(t),{bars:0,words},"at "+t);
+  }
+});
+
+test("turns, regrips, opposite hands and incomplete groups break a run",()=>{
+  const right=["U","R","U'","R'"],left=["U'","L'","U","L"];
+  for(const setup of ["U2","y","U'"]){
+    const groups=handGroups([...left,...left,...right,setup,...right,...right.slice(0,3)]);
+    assert.deepEqual(groups.map(g=>g?.repeats??0),[2,2,2,2,2,2,2,2,1,1,1,1,0,1,1,1,1,0,0,0]);
+  }
 });

@@ -125,7 +125,7 @@ export function draw(canvas,t){
   }
 }
 
-function drawHand(c,{demo,hand,token}){
+function drawHand(c,{demo,hand,token,beatProgress}){
   if(!hand){
     const text=token?.startsWith("y")?"持ち替えよう":token?"上の段を合わせよう":"４手を組み合わせよう";
     label(c,text,270,756,30,ink,455);
@@ -133,15 +133,30 @@ function drawHand(c,{demo,hand,token}){
   }
   const {left,beat}=hand;
   const accent=left?"#1755d9":"#ff912e",fg=left?"white":ink;
+  if(!demo){
+    const multiple=hand.repeats>1;
+    const width=multiple?356:230;
+    c.save();c.translate(270,749);c.transform(1,0,-.12,1,0,0);
+    box(c,4-width/2,-33,width,78,12,ink);
+    box(c,-width/2,-39,width,78,12,cream);
+    box(c,6-width/2,-33,218,66,8,accent);
+    c.restore();
+    label(c,left?"左の４手":"右の４手",multiple?207:270,746,39,fg,191);
+    if(multiple){
+      const pulse=beat===3?Math.sin(Math.PI*beatProgress):0;
+      label(c,"×"+hand.repeats,380,744,46+5*pulse,ink,104);
+    }
+    return;
+  }
   const name=left?"MirIS":"IS";
   const direction={U:"上段を左へ","U'":"上段を右へ",R:"右面を上へ","R'":"右面を下へ","L'":"左面を上へ",L:"左面を下へ"};
   c.save();c.translate(270,747);c.transform(1,0,-.12,1,0,0);
   box(c,-174,-33,356,78,12,ink);
   box(c,-178,-39,356,78,12,cream);
-  box(c,-172,-33,demo?156:218,66,8,accent);
+  box(c,-172,-33,156,66,8,accent);
   c.restore();
-  label(c,demo?name:left?"左の４手":"右の４手",demo?176:207,744,demo?35:39,fg,191);
-  label(c,demo?(direction[token]??"４手で１回"):name,demo?346:380,745,demo?28:24,ink,demo?168:103);
+  label(c,name,176,744,35,fg,191);
+  label(c,direction[token]??"４手で１回",346,745,28,ink,168);
   for(let j=0;j<4;j++)box(c,159+58*j,811,48,9,4,j===beat?accent:j<beat?ink:cream);
 }
 

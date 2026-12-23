@@ -41,11 +41,25 @@ const sections=[
 for(const [at,from,to] of [[22,0,16],[32,16,30],[37,30,continuation.length]]){
   sections.push({at,base:cube.apply(continuation.slice(0,from)),moves:continuation.slice(from,to)});
 }
+// Count complete, adjacent sequences only within one uninterrupted section.
+export function handGroups(moves){
+  const hands=Array(moves.length).fill(null);
+  for(let i=0;i<moves.length;){
+    const matches=seq=>seq.every((token,k)=>moves[i+k]===token);
+    const seq=[IS,MIRIS].find(matches);
+    if(!seq){i++;continue}
+    const start=i;
+    while(matches(seq))i+=seq.length;
+    const repeats=(i-start)/seq.length;
+    for(let j=start;j<i;j++)hands[j]={left:seq===MIRIS,beat:(j-start)%seq.length,repeats};
+  }
+  return hands;
+}
+
 export const beats=sections.flatMap(({at,base,moves})=>{
-  let group=-4;
+  const hands=handGroups(moves);
   return moves.map((token,i)=>{
-    if(i>=group+4 && [IS,MIRIS].some(seq=>seq.every((m,k)=>moves[i+k]===m)))group=i;
-    const hand=i<group+4?{left:moves[group]==="U'",beat:i-group}:null;
+    const hand=hands[i];
     const before=base;
     const length=at<32 ? .5 : at<37 || [0,13,18].includes(i) ? .25 : .1875;
     const end=at+length;
@@ -81,6 +95,6 @@ function handsScene(t){
     +90*ease((t-37)*4)-90*ease((t-40.5)*4);
   return {cube:active?shot.before:shot.after,token:active?shot.token:null,
     fraction:active?fraction:0,count,camera:[yaw,30,79],demo,
-    hand:(active||demo)?shot.hand:null,left:t>=17,
+    hand:(active||demo)?shot.hand:null,beatProgress:(t-shot.at)/length,left:t>=17,
     cue:demo && active ? ease((t-shot.at)/.08)*(1-ease(fraction/.85)) : 0};
 }

@@ -1,4 +1,4 @@
-import {duration,shots,goals,beats} from "./score.js";
+import {duration,shots,goals,beats,slotTimes} from "./score.js";
 export const rate=44100;
 export function music(){
   const pcm=new Float32Array(rate*duration);
@@ -25,7 +25,7 @@ export function music(){
     note(end,.079,.35,t=>noise()*.5+wave(780*t)+.4*wave(1670*t));
   }
   for(const {end,hand} of beats)if(hand)pluck(end,[392,494,587,784][hand.beat],.16);
-  for(const goal of goals) [523.25,659.25,784,1046.5].forEach((f,i)=>{
+  for(const goal of [...goals,...slotTimes.slice(1)]) [523.25,659.25,784,1046.5].forEach((f,i)=>{
     pluck(goal+i*.089,f,.23);
     pluck(goal+i*.089+.18,f,.055);
   });

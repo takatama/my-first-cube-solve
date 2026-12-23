@@ -1,7 +1,7 @@
 import {Cube,IS,MIRIS} from "../../src/engine/cube.js";
 import {observation} from "../../src/trainer/fixtures.js";
 
-export const duration=26.5;
+export const duration=44;
 const movie=observation(4);
 const landings=[1.5,2.5,3,3.5,4,4.5,5,8,8.5,9,10,10.5,11];
 export const goals=movie.stages.slice(0,2).map(stage=>landings[stage.end-1]);
@@ -32,29 +32,55 @@ export function scene(t){
 // The two demonstrations each start from their own yellow-up cube.
 // Step 3 resumes the observation including every setup move and regrip.
 const start3=movie.stages[2].start;
-const continuation=movie.moves.slice(start3,start3+11);
+const continuation=movie.moves.slice(start3,movie.stages[2].end);
 const sections=[
-  {at:14,base:new Cube().turn("x2"),moves:IS,groups:[0]},
-  {at:17,base:new Cube().turn("x2"),moves:MIRIS,groups:[0]},
-  {at:20,base:cube,moves:continuation,groups:[1,7]}
+  {at:14,base:new Cube().turn("x2"),moves:IS},
+  {at:17,base:new Cube().turn("x2"),moves:MIRIS}
 ];
-export const beats=sections.flatMap(({at,base,moves,groups})=>
-  moves.map((token,i)=>{
-    const group=groups.find(g=>i>=g && i<g+4);
-    const hand=group===undefined?null:{left:moves[group]==="U'",beat:i-group};
-    const before=base.apply(moves.slice(0,i));
-    return {at:at+i*.5,end:at+(i+1)*.5,token,hand,before,after:before.turn(token)};
-  }));
+// Keep the original order. Accelerate only after the first pair is complete.
+for(const [at,from,to] of [[22,0,16],[32,16,30],[37,30,continuation.length]]){
+  sections.push({at,base:cube.apply(continuation.slice(0,from)),moves:continuation.slice(from,to)});
+}
+export const beats=sections.flatMap(({at,base,moves})=>{
+  let group=-4;
+  return moves.map((token,i)=>{
+    if(i>=group+4 && [IS,MIRIS].some(seq=>seq.every((m,k)=>moves[i+k]===m)))group=i;
+    const hand=i<group+4?{left:moves[group]==="U'",beat:i-group}:null;
+    const before=base;
+    const length=at<32 ? .5 : at<37 || [0,13,18].includes(i) ? .25 : .1875;
+    const end=at+length;
+    base=base.turn(token);
+    const shot={at,end,token,hand,before,after:base};
+    at=end;
+    return shot;
+  });
+});
+
+export const slotTimes=[20,30,35.5,41.5];
+const resumes=[22,32,37,Infinity];
+export const slotCamera={pitch:21,size:92};
 
 function handsScene(t){
   const demo=t<20;
-  const section=sections.findLast(s=>s.at<=t);
+  const milestone=slotTimes.findIndex((at,i)=>t>=at && t<resumes[i]);
   const shot=beats.findLast(b=>b.at<=t);
+  const count=t>=slotTimes[3]?3:2;
+  if(milestone>=0){
+    const left=milestone>=2;
+    return {cube:milestone===0?cube:shot.after,count,fraction:0,
+      camera:[left?-45:45,slotCamera.pitch,slotCamera.size],
+      slot:{index:milestone,edge:left?"LF":"FR"}};
+  }
   const active=t<shot.end;
-  const fraction=ease((t-shot.at-.25)/.25);
-  const yaw=demo?(shot.hand.left?-36:36):36-72*ease((t-22.5));
+  const length=shot.end-shot.at;
+  const motion=length===.5?.25:length*.89;
+  const fraction=ease(1+(t-shot.end)/motion);
+  // Orbit during setup moves, keeping each four-move group in view.
+  const yaw=demo?(shot.hand.left?-36:36):
+    45-90*ease(t-24.5)+90*ease((t-27.5)*2)-90*ease((t-34.25)*4)
+    +90*ease((t-37)*4)-90*ease((t-40.5)*4);
   return {cube:active?shot.before:shot.after,token:active?shot.token:null,
-    fraction:active?fraction:0,count:2,camera:[yaw,30,79],demo,
-    hand:(active||demo)?shot.hand:null,left:section.at===17,
+    fraction:active?fraction:0,count,camera:[yaw,30,79],demo,
+    hand:(active||demo)?shot.hand:null,left:t>=17,
     cue:demo && active ? ease((t-shot.at)/.08)*(1-ease(fraction/.85)) : 0};
 }

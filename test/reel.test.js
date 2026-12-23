@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {turn,petals} from "./harness/rules.js";
-import {shots,goals,scene,duration} from "../lab/reel/score.js";
+import {shots,goals,scene,duration,beats} from "../lab/reel/score.js";
 import {music,rate} from "../lab/reel/music.js";
 
 test("reel follows a continuous solve through both goals",()=>{
@@ -108,7 +108,7 @@ test("check all 54 positions at each goal, including hidden stickers",()=>{
 });
 
 test("four-beat demonstrations cue the layer only on first viewing",()=>{
-  for(const [start,left] of [[14,false],[17,true],[20.5,false],[23.5,true]]){
+  for(const [start,left] of [[14,false],[17,true],[22.5,false],[25.5,true],[28,false]]){
     const tokens=left?["U'","L'","U","L"]:["U","R","U'","R'"];
     for(const [beat,token] of tokens.entries()){
       const t=start+.25+beat*.5;
@@ -136,5 +136,47 @@ test("independent demos leave the original solution intact in step three",()=>{
   assert.deepEqual(scene(20).cube.snapshot(),board);
   for(const token of ["U'","U","R","U'","R'","U","y","U'","L'","U","L"])
     board=turn(board,token);
+  assert.deepEqual(scene(27.5).cube.snapshot(),board);
+});
+
+test("the preview and each milestone frame the right two pieces and preserve the cross",()=>{
+  for(const [n,t] of [20,30,35.5,41.5].entries()){
+    const state=scene(t),b=state.cube.snapshot();
+    const edge=n<2?"FR":"LF";
+    const solved=["FR","RB","BL","LF"].filter(p=>
+      b.D["D"+p]==="W" && [...p].every(f=>b[f][p]===b[f][f] && b[f]["D"+p]===b[f][f]));
+    assert.equal(solved.length,n);
+    assert.equal(solved.includes(edge),n>0);
+    for(const side of "FRBL"){
+      assert.equal(b.D["D"+side],"W");
+      assert.equal(b[side]["D"+side],b[side][side]);
+    }
+    assert.equal(state.count,n===3?3:2);
+    assert.deepEqual(scene(t+1).cube.snapshot(),b);
+    assert.equal(state.camera[0],n<2?45:-45);
+    assert.equal(shades(t).filter(x=>x===.6).length,21);
+    const lines=[],words=[];
+    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+      setLineDash(pattern){lines.push(pattern)},fillText(text){words.push(text)}},
+      {get:(o,k)=>o[k]??(()=>{})});
+    draw({width:540,height:960,getContext:()=>c},t);
+    assert.deepEqual(lines,n?[]:[[11,6]]);
+    assert.ok(words.includes(["ここがスロット","１組 完成！","２組 完成！","３組 完成！"][n]));
+  }
+});
+
+test("each step 3 turn continues the same board and only the final slot advances the gauge",()=>{
+  let board=scene(20).cube.snapshot();
+  const turns=beats.filter(b=>b.at>=20);
+  assert.equal(turns.length,53);
+  for(const {at,end,token} of turns){
+    const start=scene(at);
+    assert.deepEqual(start.cube.snapshot(),board);
+    assert.equal(start.count,2);
+    assert.equal(start.token,token);
+    board=turn(board,token);
+    assert.deepEqual(scene(end).cube.snapshot(),board);
+  }
   assert.deepEqual(scene(duration).cube.snapshot(),board);
+  assert.equal(scene(duration).count,3);
 });

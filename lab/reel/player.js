@@ -44,4 +44,6 @@ $("#mute").onclick=()=>{
   $("#mute").textContent=muted?"消音中":"音あり";
 };
 slider.oninput=()=>{stop();show(+slider.value)};
-show(0);
+slider.max=duration;
+const offset=Number(new URLSearchParams(location.search).get("t"));
+show(offset>=0 && offset<duration?offset:0);

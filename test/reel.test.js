@@ -38,6 +38,7 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
       await navigate("lab/reel/?width="+width,"canvas");
       await until(()=>evaluate('!!document.querySelector("#play").onclick'),"player ready");
       assert.ok(await evaluate("document.body.scrollHeight<=innerHeight && document.body.scrollWidth<=innerWidth"));
+      assert.ok(await evaluate("document.querySelector('nav').scrollWidth<=document.querySelector('nav').clientWidth"));
       await tap("#play");
       await until(()=>evaluate('Number(document.querySelector("input").value)>.1'),"playing");
       await tap("#play");
@@ -104,4 +105,36 @@ test("check all 54 positions at each goal, including hidden stickers",()=>{
       }
     }
   }
+});
+
+test("four-beat demonstrations cue the layer only on first viewing",()=>{
+  for(const [start,left] of [[14,false],[17,true],[20.5,false],[23.5,true]]){
+    const tokens=left?["U'","L'","U","L"]:["U","R","U'","R'"];
+    for(const [beat,token] of tokens.entries()){
+      const t=start+.25+beat*.5;
+      const state=scene(t);
+      assert.equal(state.token,token);
+      assert.equal(state.hand.left,left);
+      assert.equal(state.hand.beat,beat);
+      assert.equal(state.count,2);
+      assert.equal(shades(t).filter(x=>x>.3).length,start<20?12:0);
+      const angles=[];
+      const ctx=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+        rotate(a){angles.push(a)}},{get:(o,k)=>o[k]??(()=>{})});
+      draw({width:540,height:960,getContext:()=>ctx},t);
+      // Two rotations draw the background stripes. The remaining rotations
+      // align each front-face triangle with the direction of sticker travel.
+      const direction=(left?[-90,0,90,180]:[90,0,-90,180])[beat];
+      assert.deepEqual(angles.slice(2),start<20?Array(3).fill(direction*Math.PI/180):[]);
+      assert.deepEqual(scene(t+.25).cube.snapshot(),turn(state.cube.snapshot(),token));
+    }
+  }
+});
+
+test("independent demos leave the original solution intact in step three",()=>{
+  let board=scene(13).cube.snapshot();
+  assert.deepEqual(scene(20).cube.snapshot(),board);
+  for(const token of ["U'","U","R","U'","R'","U","y","U'","L'","U","L"])
+    board=turn(board,token);
+  assert.deepEqual(scene(duration).cube.snapshot(),board);
 });

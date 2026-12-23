@@ -21,7 +21,16 @@ export function goalShade(step,position,face){
   return .64;
 }
 
-function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count},focus){
+function markTurn(c,token){
+  // Local sticker axes on the front face point right and up.
+  c.save();
+  c.rotate(({U:Math.PI/2,"U'":-Math.PI/2,R:0,"L'":0,"R'":Math.PI,L:Math.PI})[token]);
+  c.beginPath();c.moveTo(0,.24);c.lineTo(-.21,-.16);c.lineTo(.21,-.16);c.closePath();
+  c.lineWidth=.057;c.lineJoin="round";c.strokeStyle=ink;c.stroke();c.fillStyle="white";c.fill();
+  c.restore();
+}
+
+function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -47,9 +56,14 @@ function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count},focus){
       if(faces.includes(face)){
         box(c,-.463,-.463,.926,.926,.098,palette[cube.sticker(position,face)]);
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
-        const shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
+        let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
+        if(cue && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-.463,-.463,.926,.926,.098,"rgba(0,13,44,"+shade+")");
         c.strokeStyle="#ffffff46";c.lineWidth=.012;c.stroke();
+        if(cue && face==="F" && position.includes(token[0])){
+          c.globalAlpha=cue;
+          markTurn(c,token);
+        }
       }
       c.restore();
     }
@@ -72,22 +86,25 @@ export function draw(canvas,t){
     c.save();c.translate(x,0);c.rotate(-Math.PI/4);
     box(c,-9,-80,18,300,0,cream);c.restore();
   }
+  const extended=t>=14;
   const changeAt=6.5;
   const intro=t<1.65,second=t>=changeAt;
-  const age=t-goals[Number(second)],clear=age>=0;
+  const age=t-goals[Number(second)],clear=!extended && age>=0;
   box(c,67,107,406,48,24,ink);
-  label(c,intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
-  if(!intro)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
-  const title=intro?"6面そろえる？":second?"白十字":"デイジー";
+  if(state.demo)label(c,"基本の動き",270,129,25,cream);
+  else label(c,extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
+  if(!intro && !state.demo)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
+  const title=state.demo?(state.left?"左の４手":"右の４手"):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
   const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
-  for(const dy of [6,0])label(c,title,270+slide,209+dy,intro?62:80,dy?cream:ink,450);
+  for(const dy of [6,0])label(c,title,270+slide,209+dy,extended?(state.demo?74:60):intro?62:80,dy?cream:ink,450);
   c.save();c.translate(270,699);c.scale(1,.105);
   const shadow=c.createRadialGradient(0,0,0,0,0,174);
   shadow.addColorStop(0,"#0033466b");shadow.addColorStop(1,"#00484400");
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
-  const focus=ease(age/.2)*(second?1:ease((changeAt-t)/.2));
+  const focus=extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
   c.save();c.translate(270,484+4*Math.sin(t*Math.PI));drawCube(c,state,focus);c.restore();
-  if(clear){
+  if(extended)drawHand(c,state);
+  else if(clear){
     for(let i=0;i<28;i++){
       const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);
       c.save();c.translate(270+r*Math.cos(a),485+r*Math.sin(a)+age*age*72);
@@ -101,4 +118,24 @@ export function draw(canvas,t){
   }else{
     label(c,intro?"はじめの２ステップ":second?"横の色を合わせて、下へ":"黄色のまわりに白を４枚",270,756,31,ink,452);
   }
+}
+
+function drawHand(c,{demo,hand,token}){
+  if(!hand){
+    const text=token==="y"?"持ち替えよう":token?"上の段を合わせよう":"４手を組み合わせよう";
+    label(c,text,270,756,30,ink,455);
+    return;
+  }
+  const {left,beat}=hand;
+  const accent=left?"#1755d9":"#ff912e",fg=left?"white":ink;
+  const name=left?"MirIS":"IS";
+  const direction={U:"上段を左へ","U'":"上段を右へ",R:"右面を上へ","R'":"右面を下へ","L'":"左面を上へ",L:"左面を下へ"};
+  c.save();c.translate(270,747);c.transform(1,0,-.12,1,0,0);
+  box(c,-174,-33,356,78,12,ink);
+  box(c,-178,-39,356,78,12,cream);
+  box(c,-172,-33,demo?156:218,66,8,accent);
+  c.restore();
+  label(c,demo?name:left?"左の４手":"右の４手",demo?176:207,744,demo?35:39,fg,191);
+  label(c,demo?(direction[token]??"４手で１回"):name,demo?346:380,745,demo?28:24,ink,demo?168:103);
+  for(let j=0;j<4;j++)box(c,159+58*j,811,48,9,4,j===beat?accent:j<beat?ink:cream);
 }

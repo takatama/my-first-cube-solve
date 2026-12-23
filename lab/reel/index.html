@@ -3,18 +3,19 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MirIS｜デイジーから白十字へ</title>
+<title>MirIS｜白十字と右・左の４手</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#06172b;color:white;font:14px system-ui;display:grid;place-items:center;min-height:100svh}
 main{width:min(100%,(100svh - 88px)*.5625,540px)}canvas{display:block;width:100%;cursor:pointer}
 nav{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px}
-button{font:inherit;background:#143755;color:white;border:0;border-radius:18px;padding:8px 11px;cursor:pointer}
+button{font:inherit;background:#143755;color:white;border:0;border-radius:18px;padding:8px 7px;cursor:pointer}
+output{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}button{white-space:nowrap}
 #play{background:#62f5d5;color:#032141;font-weight:bold}input{width:96%;display:block;margin:10px auto;accent-color:#61f4d4}
 </style>
 <main>
-<canvas width="1080" height="1920" aria-label="デイジーから白十字への14秒の動画"></canvas>
-<input type="range" min="0" max="14" step=".01" value="0" aria-label="再生位置">
-<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 14秒</output><button id="mute">音あり</button></nav>
+<canvas width="1080" height="1920" aria-label="デイジーから３つのスロットの導入までの26.5秒の動画"></canvas>
+<input type="range" min="0" max="26.5" step=".01" value="0" aria-label="再生位置">
+<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 26.5秒</output><button id="mute">音あり</button></nav>
 </main>
 <script type="module" src="./player.js"></script>
 </html>

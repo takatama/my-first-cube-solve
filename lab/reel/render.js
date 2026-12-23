@@ -14,7 +14,14 @@ for(const {point,position,face} of stickerGeometry){
 function box(c,x,y,w,h,r,color){
   c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
 }
-function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction}){
+export function goalShade(step,position,face){
+  const layer=step===1?"U":"D";
+  if(face===layer && position.length<=2)return 0;
+  if(step===2 && "FRBL".includes(face) && (position===face || position==="D"+face))return .12;
+  return .64;
+}
+
+function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -39,7 +46,8 @@ function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction}){
       box(c,-.503,-.503,1.006,1.006,.048,"#101729");
       if(faces.includes(face)){
         box(c,-.463,-.463,.926,.926,.098,palette[cube.sticker(position,face)]);
-        const shade=.077+.05*n[0]-.046*n[1]-.027*n[2];
+        const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
+        const shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         box(c,-.463,-.463,.926,.926,.098,"rgba(0,13,44,"+shade+")");
         c.strokeStyle="#ffffff46";c.lineWidth=.012;c.stroke();
       }
@@ -64,19 +72,21 @@ export function draw(canvas,t){
     c.save();c.translate(x,0);c.rotate(-Math.PI/4);
     box(c,-9,-80,18,300,0,cream);c.restore();
   }
-  const intro=t<1.65,second=t>=6.5;
+  const changeAt=6.5;
+  const intro=t<1.65,second=t>=changeAt;
   const age=t-goals[Number(second)],clear=age>=0;
   box(c,67,107,406,48,24,ink);
   label(c,intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
   if(!intro)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
   const title=intro?"6面そろえる？":second?"白十字":"デイジー";
-  const slide=38*(1-ease((t-(intro?0:second?6.5:1.65))/.22));
+  const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
   for(const dy of [6,0])label(c,title,270+slide,209+dy,intro?62:80,dy?cream:ink,450);
   c.save();c.translate(270,699);c.scale(1,.105);
   const shadow=c.createRadialGradient(0,0,0,0,0,174);
   shadow.addColorStop(0,"#0033466b");shadow.addColorStop(1,"#00484400");
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
-  c.save();c.translate(270,484+4*Math.sin(t*Math.PI));drawCube(c,state);c.restore();
+  const focus=ease(age/.2)*(second?1:ease((changeAt-t)/.2));
+  c.save();c.translate(270,484+4*Math.sin(t*Math.PI));drawCube(c,state,focus);c.restore();
   if(clear){
     for(let i=0;i<28;i++){
       const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);

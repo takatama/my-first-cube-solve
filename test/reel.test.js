@@ -58,3 +58,50 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
     }
   },{virtual:false});
 });
+
+import {draw,goalShade} from "../lab/reel/render.js";
+
+// Record the overlay actually painted on each of the 27 visible stickers.
+function shades(t){
+  const values=[];
+  const context=new Proxy({
+    createLinearGradient(){return this},
+    createRadialGradient(){return this},
+    fill(){
+      const match=/^rgba\(0,13,44,(.+)\)$/.exec(this.fillStyle);
+      if(match)values.push(Number(match[1]));
+    }
+  },{get:(object,key)=>object[key]??(()=>{})});
+  draw({width:540,height:960,getContext:()=>context},t);
+  assert.equal(values.length,27);
+  return values;
+}
+
+test("only completed patterns and matching side pairs stay bright during CLEAR",()=>{
+  for(const t of [5.6,6,11.6,12,13.9]){
+    const values=shades(t);
+    assert.equal(values.filter(a=>a===0).length,5);
+    assert.equal(values.filter(a=>a===.12).length,t<7?0:4);
+    assert.equal(values.filter(a=>a===.64).length,t<7?22:18);
+  }
+  for(const t of [4.99,6.5,8.2,10.99])assert.ok(Math.max(...shades(t))<.21);
+  for(const t of [5.1,6.4,11.1]){
+    const peak=Math.max(...shades(t));
+    assert.ok(peak>.21 && peak<.64);
+  }
+});
+
+test("check all 54 positions at each goal, including hidden stickers",()=>{
+  for(const [index,time] of goals.entries()){
+    const board=scene(time).cube.snapshot();
+    const main=index===0?["U","UF","UR","UB","UL"]:["D","DF","DR","DB","DL"];
+    const pairs=["F","R","B","L","DF","DR","DB","DL"];
+    for(const [face,stickers] of Object.entries(board)){
+      for(const p of Object.keys(stickers)){
+        const pattern=face===main[0] && main.includes(p);
+        const side=index===1 && pairs.includes(p) && face===p.at(-1);
+        assert.equal(goalShade(index+1,p,face),pattern ? 0 : side ? .12 : .64,face+":"+p);
+      }
+    }
+  }
+});

@@ -30,7 +30,7 @@ function markTurn(c,token){
   c.restore();
 }
 
-function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,yellow,target,compareSides},focus){
+function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -58,6 +58,7 @@ function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
+        if(corner)shade=position===corner ? 0 : .68;
         if(compareSides){
           const pair="FRBL".includes(face) && (position===face || position==="U"+face);
           shade=pair ? 0 : face==="U" && position.length<=2 ? .24 : .68;
@@ -221,4 +222,16 @@ function drawSlot(c,state){
  box(c,-153,-29,314,68,6,ink);box(c,-157,-34,314,68,6,lemon);
  label(c,["ここがスロット","１組 完成！","２組 完成！","３組 完成！"][index],0,-3,41,ink,280);c.restore();
  label(c,["上が辺、下が角。２つで１組","緑とオレンジが縦にそろった","オレンジと青もそろった","青と赤もそろった！"][index],270,807,28,ink,474);
+}
+
+export function drawCornerStill(canvas,state){
+  const c=canvas.getContext("2d");
+  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
+  drawMainBackground(c);
+  box(c,67,107,406,48,24,ink);
+  label(c,"STEP  06 / 07",166,129,25,cream,180);
+  for(let j=0;j<7;j++)box(c,273+j*26,128,20,7,4,j<5?lemon:"#67c9ca");
+  for(const dy of [6,0])label(c,"さらに３コーナー",270,209+dy,58,dy?cream:ink,450);
+  c.save();c.translate(270,474);drawCube(c,state,0);c.restore();
+  label(c,state.caption,270,754,37,ink,456);
 }

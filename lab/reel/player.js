@@ -1,5 +1,5 @@
-import {draw} from "./render.js";
-import {duration} from "./score.js";
+import {draw,drawCornerStill} from "./render.js";
+import {duration,cornerStills} from "./score.js";
 import {music,rate} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
@@ -47,3 +47,15 @@ slider.oninput=()=>{stop();show(+slider.value)};
 slider.max=duration;
 const offset=Number(new URLSearchParams(location.search).get("t"));
 show(offset>=0 && offset<duration?offset:0);
+
+if(new URLSearchParams(location.search).get("stills")==="corners"){
+  document.title="MirIS｜さらに３コーナー・静止画";
+  const main=$("main");
+  main.className="stills";
+  main.replaceChildren(...cornerStills.map(state=>{
+    const frame=canvas.cloneNode();
+    frame.setAttribute("aria-label",state.caption);
+    drawCornerStill(frame,state);
+    return frame;
+  }));
+}

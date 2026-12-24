@@ -157,3 +157,14 @@ function sidesScene(t){
     camera:[yaw,28,89],token:active?next.token:null,hand:active?next.hand:null,
     fraction:ease((progress-.12)/.88),beatProgress:progress};
 }
+
+// Step 6 storyboard. Only the camera moves between the three solved views.
+const cornerStart=movie.stages[5].start;
+const cornerBoard=n=>sideBoard.apply(movie.moves.slice(cornerStart,cornerStart+n));
+const before=cornerBoard(2),after=cornerBoard(28);
+export const cornerStills=[
+  [before,"DFR",45,-29,"白・緑・赤の角を上へ"],
+  [after,"UFR",45,29,"１つ目、上に入った！"],
+  [after,"DFR",45,-29,"２つ目、真下も！"],
+  [after,"DLF",-45,-29,"３つ目、隣もそろった！"]
+].map(([cube,corner,yaw,pitch,caption])=>({cube,corner,camera:[yaw,pitch,89],caption,fraction:0}));

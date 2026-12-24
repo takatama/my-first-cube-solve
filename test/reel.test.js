@@ -72,11 +72,14 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
       assert.deepEqual(backgrounds,["turquoise","paper","paper","paper","turquoise","paper"],"background at "+width);
       await tap("#reset");
       await until(()=>evaluate('document.querySelector("input").value==="0"'),"reset");
+      await navigate("lab/reel/?stills=corners","main.stills");
+      assert.ok(await evaluate(`document.querySelectorAll("canvas").length===4 &&
+        !document.querySelector("nav") && document.body.scrollWidth<=innerWidth`));
     }
   },{virtual:false});
 });
 
-import {draw,goalShade} from "../lab/reel/render.js";
+import {draw,goalShade,drawCornerStill} from "../lab/reel/render.js";
 
 // Record the overlay actually painted on each of the 27 visible stickers.
 function shades(t){
@@ -89,7 +92,8 @@ function shades(t){
       if(match)values.push(Number(match[1]));
     }
   },{get:(object,key)=>object[key]??(()=>{})});
-  draw({width:540,height:960,getContext:()=>context},t);
+  if(typeof t==="number")draw({width:540,height:960,getContext:()=>context},t);
+  else drawCornerStill({width:540,height:960,getContext:()=>context},t);
   assert.equal(values.length,27);
   return values;
 }
@@ -296,4 +300,23 @@ test("step five compares both sides of the same cross and finishes only after al
     assert.equal(values.filter(a=>a===.68).length,18);
   }
   assert.ok(music().slice(55*rate).some(v=>v>.1));
+});
+
+test("corner stills show the same white piece and exactly three newly solved corners",async()=>{
+  const {cornerStills}=await import("../lab/reel/score.js");
+  assert.equal(cornerStills.length,4);
+  let board=scene(71).cube.snapshot();
+  const right=["U","R","U'","R'"];
+  const moves=["x2","y","D",...Array(5).fill(right).flat(),"D'",...right];
+  for(const [i,state] of cornerStills.entries()){
+    if(i<2)for(const m of i===0?moves.slice(0,2):moves.slice(2))board=turn(board,m);
+    assert.deepEqual(state.cube.snapshot(),board);
+    const pos=["DFR","UFR","DFR","DLF"][i];
+    assert.equal(state.corner,pos);
+    assert.equal(state.cube.isSolved(pos),i!==0);
+    assert.equal(state.cube.piece(pos),["GRW","GRW","GRY","GOY"][i]);
+    const values=shades(state);
+    assert.equal(values.filter(v=>v===0).length,3);
+    assert.equal(values.filter(v=>v===.68).length,24);
+  }
 });

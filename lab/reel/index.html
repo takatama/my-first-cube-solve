@@ -11,6 +11,8 @@ nav{display:flex;align-items:center;justify-content:space-between;gap:4px;paddin
 button{font:inherit;background:#143755;color:white;border:0;border-radius:18px;padding:8px 7px;cursor:pointer}
 output{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}button{white-space:nowrap}
 #play{background:#62f5d5;color:#032141;font-weight:bold}input{width:96%;display:block;margin:10px auto;accent-color:#61f4d4}
+.stills{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;width:min(100%,650px)}.stills canvas{cursor:auto;min-width:0}
+@media(min-width:900px){.stills{grid-template-columns:repeat(4,1fr);width:min(100%,210svh,1600px)}}
 </style>
 <main>
 <canvas width="1080" height="1920" aria-label="デイジーから黄色十字の位置合わせまでの71秒の動画"></canvas>

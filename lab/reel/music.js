@@ -1,6 +1,6 @@
-import {duration,shots,goals,beats,slotTimes} from "./score.js";
+import {duration,yellowStart,shots,goals,beats,slotTimes} from "./score.js";
 export const rate=44100;
-export function music(){
+function originalTrack(duration){
   const pcm=new Float32Array(rate*duration);
   const wave=x=>Math.sin(2*Math.PI*x);
   let seed=9;
@@ -30,4 +30,23 @@ export function music(){
     pluck(goal+i*.089+.18,f,.055);
   });
   return pcm.map((v,i)=>Math.tanh(v*1.45)*Math.min(1,(pcm.length-i)/22050));
+}
+
+// Reuse the recorded timing of the two demonstrations and the slot finish.
+export function music(){
+  const source=originalTrack(yellowStart);
+  const track=new Float32Array(rate*duration);
+  track.set(source);
+  let offset=source.length;
+  for(const [start,end] of [[12.5,14],[14,17],[23,24],[16,19],[41.5,44]]){
+    const clip=source.subarray(start*rate,end*rate);
+    track.set(clip,offset);
+    const fade=176;
+    for(let i=0;i<fade;i++){
+      track[offset+i]*=i/fade;
+      track[offset-1-i]*=i/fade;
+    }
+    offset+=clip.length;
+  }
+  return track;
 }

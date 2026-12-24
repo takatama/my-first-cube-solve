@@ -192,8 +192,8 @@ test("each step 3 turn continues the same board and only the final slot advances
     board=turn(board,token);
     assert.deepEqual(scene(end).cube.snapshot(),board);
   }
-  assert.deepEqual(scene(duration).cube.snapshot(),board);
-  assert.equal(scene(duration).count,3);
+  assert.deepEqual(scene(44).cube.snapshot(),board);
+  assert.equal(scene(44).count,3);
 });
 
 test("step three replaces the demo notation and bars with consecutive counts",()=>{
@@ -229,5 +229,37 @@ test("turns, regrips, opposite hands and incomplete groups break a run",()=>{
   for(const setup of ["U2","y","U'"]){
     const groups=handGroups([...left,...left,...right,setup,...right,...right.slice(0,3)]);
     assert.deepEqual(groups.map(g=>g?.repeats??0),[2,2,2,2,2,2,2,2,1,1,1,1,0,1,1,1,1,0,0,0]);
+  }
+});
+
+test("step four takes the same yellow-blue edge through the spare slot",()=>{
+  let board=scene(43).cube.snapshot();
+  assert.deepEqual(scene(44).cube.snapshot(),board);
+  const tokens=["U","R","U'","R'","y","U2","U'","L'","U","L"];
+  const ends=[46,46.5,47,47.5,49,49.5,51,51.5,52,52.5];
+  for(const [i,t] of ends.entries()){
+    const before=scene(t-.1);
+    assert.equal(before.count,3);
+    assert.equal(before.token,tokens[i]);
+    board=turn(board,tokens[i]);
+    assert.deepEqual(scene(t).cube.snapshot(),board);
+  }
+  for(const [t,p,f] of [[44,"UR","R"],[48,"FR","R"],[50,"LF","F"],[51.5,"UL","U"],[52,"UB","U"]]){
+    const state=scene(t), b=state.cube.snapshot();
+    assert.equal(b[f][p],"Y");
+    assert.equal(b[p.replace(f,"")][p],"B");
+    assert.equal(state.target,state.cube.piece(p));
+  }
+  assert.equal(scene(52.5).count,4);
+  for(const f of "FRBL")assert.equal(board.U["U"+f],"Y");
+  assert.deepEqual(scene(duration).cube.snapshot(),board);
+  assert.equal(shades(54).filter(a=>a===0).length,5);
+  for(const t of [44.8,48,50,54]){
+    let rings=0,dashes=0;
+    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+      arc(x,y,r){if(r<1)rings++},setLineDash(){dashes++}},{get:(o,k)=>o[k]??(()=>{})});
+    draw({width:540,height:960,getContext:()=>c},t);
+    assert.equal(rings,t<52.5?1:0);
+    assert.equal(dashes,t===48?1:0);
   }
 });

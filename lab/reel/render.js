@@ -1,6 +1,6 @@
 import {faceNormals,moveGeometry,stickerGeometry} from "../../src/engine/cube.js";
 import {rotatePoint} from "../../src/trainer/diagram.js";
-import {scene,goals,ease,slotCamera} from "./score.js";
+import {scene,goals,ease,yellowEnd} from "./score.js";
 
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
@@ -30,7 +30,7 @@ function markTurn(c,token){
   c.restore();
 }
 
-function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot},focus){
+function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,yellow,target},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -57,6 +57,11 @@ function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot}
         box(c,-.463,-.463,.926,.926,.098,palette[cube.sticker(position,face)]);
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
+        const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
+        if(yellow){
+          const top=face==="U" && position.length<=2 && cube.sticker(position,face)==="Y";
+          shade=marked || top ? 0 : .39+.25*focus;
+        }
         if(slot){
           const pair=position===slot.edge || position==="D"+slot.edge;
           shade=pair ? 0 : position.length===1 && slot.edge.includes(face) ? .10 : .60;
@@ -64,6 +69,11 @@ function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot}
         if(cue && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-.463,-.463,.926,.926,.098,"rgba(0,13,44,"+shade+")");
         c.strokeStyle="#ffffff46";c.lineWidth=.012;c.stroke();
+        if(marked){
+          c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
+          c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
+          c.strokeStyle=ink;c.lineWidth=.068;c.stroke();
+        }
         if(cue && face==="F" && position.includes(token[0])){
           c.globalAlpha=cue;
           markTurn(c,token);
@@ -110,22 +120,31 @@ export function draw(canvas,t){
   const extended=t>=14;
   const changeAt=6.5;
   const intro=t<1.65,second=t>=changeAt;
-  const age=t-goals[Number(second)],clear=!extended && age>=0;
+  const age=t-(state.yellow?yellowEnd:goals[Number(second)]);
+  const clear=(!extended || state.yellow) && age>=0;
   box(c,67,107,406,48,24,ink);
   if(state.demo)label(c,"基本の動き",270,129,25,cream);
-  else label(c,extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
+  else label(c,state.yellow?"STEP  04 / 07":extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
   if(!intro && !state.demo)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
-  const title=state.demo?(state.left?"左の４手":"右の４手"):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
+  const title=state.yellow?"黄色十字":state.demo?(state.left?"左の４手":"右の４手"):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
   const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
-  for(const dy of [6,0])label(c,title,270+slide,209+dy,extended?(state.demo?74:60):intro?62:80,dy?cream:ink,450);
+  for(const dy of [6,0])label(c,title,270+slide,209+dy,extended?(state.demo||state.yellow?74:60):intro?62:80,dy?cream:ink,450);
   c.save();c.translate(270,699);c.scale(1,.105);
   const shadow=c.createRadialGradient(0,0,0,0,0,174);
   shadow.addColorStop(0,"#0033466b");shadow.addColorStop(1,"#00484400");
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
-  const focus=extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
+  const focus=state.yellow?ease(age/.2):extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
   if(state.slot)return drawSlot(c,state);
-  c.save();c.translate(270,484+4*Math.sin(t*Math.PI));drawCube(c,state,focus);c.restore();
-  if(extended)drawHand(c,state);
+  c.save();c.translate(270,state.yellow?474:484+4*Math.sin(t*Math.PI));
+  drawCube(c,state,focus);
+  if(state.inSlot)outlineSlot(c,state.camera,true);
+  c.restore();
+  if(state.yellow && !clear && !state.hand){
+    const text=state.inSlot?"残したスロットへ":state.token?"位置を合わせよう":
+      t<45.5?"あと１枚は横向き":"ここから上へ！";
+    label(c,text,270,754,37,ink,456);
+  }
+  else if(extended && !clear)drawHand(c,state);
   else if(clear){
     for(let i=0;i<28;i++){
       const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);
@@ -138,7 +157,7 @@ export function draw(canvas,t){
     box(c,-161,-35,330,85,4,cream);box(c,-165,-42,330,85,4,lemon);
     label(c,"CLEAR!",0,-5,68,ink,300);c.restore();
   }else{
-    label(c,intro?"はじめの３ステップ":second?"横の色を合わせて、下へ":"黄色のまわりに白を４枚",270,756,31,ink,452);
+    label(c,intro?"はじめの４ステップ":second?"横の色を合わせて、下へ":"黄色のまわりに白を４枚",270,756,31,ink,452);
   }
 }
 
@@ -180,15 +199,19 @@ function drawHand(c,{demo,hand,token,beatProgress}){
 
 // Both faces have equal projected width at the ±45° milestone views.
 // Trace the silhouette of the middle edge and lower corner together.
-function drawSlot(c,state){
- const {index}=state.slot;
- c.save();c.translate(270,466);drawCube(c,state,0);
- const r=slotCamera.size*.935,h=r/Math.sqrt(2),s=Math.sin(slotCamera.pitch*rad),v=r*Math.cos(slotCamera.pitch*rad);
+function outlineSlot(c,[,pitch,size],dashed){
+ const r=size*.935,h=r/Math.sqrt(2),s=Math.sin(pitch*rad),v=r*Math.cos(pitch*rad);
  const top=3*h*s-.5*v;
  c.beginPath();c.moveTo(0,top);c.lineTo(h,top-h*s);c.lineTo(h,top-h*s+2*v);c.lineTo(0,top+2*v);c.lineTo(-h,top-h*s+2*v);c.lineTo(-h,top-h*s);c.closePath();
  c.lineJoin="round";c.strokeStyle=ink;c.lineWidth=8;c.stroke();
- if(!index)c.setLineDash([11,6]);
- c.strokeStyle=lemon;c.lineWidth=4;c.stroke();c.restore();
+ if(dashed)c.setLineDash([11,6]);
+ c.strokeStyle=lemon;c.lineWidth=4;c.stroke();
+}
+
+function drawSlot(c,state){
+ const {index}=state.slot;
+ c.save();c.translate(270,466);drawCube(c,state,0);
+ outlineSlot(c,state.camera,index===0);c.restore();
  c.save();c.translate(270,724);c.rotate(-.045);c.transform(1,0,-.11,1,0,0);
  box(c,-153,-29,314,68,6,ink);box(c,-157,-34,314,68,6,lemon);
  label(c,["ここがスロット","１組 完成！","２組 完成！","３組 完成！"][index],0,-3,41,ink,280);c.restore();

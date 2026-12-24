@@ -1,7 +1,7 @@
 import {Cube,IS,MIRIS} from "../../src/engine/cube.js";
 import {observation} from "../../src/trainer/fixtures.js";
 
-export const duration=44;
+export const yellowStart=44, yellowEnd=52.5, duration=55;
 const movie=observation(4);
 const landings=[1.5,2.5,3,3.5,4,4.5,5,8,8.5,9,10,10.5,11];
 export const goals=movie.stages.slice(0,2).map(stage=>landings[stage.end-1]);
@@ -19,6 +19,7 @@ const keys=[[0,-42,14,68],[1.5,31,28,82],[3,43,36,80],[4.6,134,39,78],
   [5.45,136,55,86],[6.1,136,55,86],[7.4,31,26,79],[8,30,19,80],
   [9,58,10,80],[10,150,-19,79],[11,227,-33,80],[12,226,-56,86],[14,209,-49,88]];
 export function scene(t){
+  if(t>=yellowStart)return yellowScene(t);
   if(t>=14)return handsScene(t);
   const shot=shots.find(s=>t<s.end);
   const i=keys.findLastIndex(k=>k[0]<=t);
@@ -97,4 +98,29 @@ function handsScene(t){
     fraction:active?fraction:0,count,camera:[yaw,30,79],demo,
     hand:(active||demo)?shot.hand:null,beatProgress:(t-shot.at)/length,left:t>=17,
     cue:demo && active ? ease((t-shot.at)/.08)*(1-ease(fraction/.85)) : 0};
+}
+
+// Follow the only yellow edge facing sideways when the three slots are done.
+const yellowBase=beats.at(-1).after;
+const yellowTarget=yellowBase.piece("UR");
+const stage=movie.stages[3];
+const moves=movie.moves.slice(stage.start,stage.end);
+const groups=handGroups(moves);
+const yellowTurns=moves.map((token,i)=>({
+  token,hand:groups[i],before:yellowBase.apply(moves.slice(0,i)),
+  at:45.5+i*.5+(i>=4?1:0)+(i>=6?1:0)
+}));
+const yellowResult=yellowBase.apply(moves);
+function yellowScene(t){
+  const next=yellowTurns.find(b=>t<b.at+.5);
+  const active=next && t>=next.at;
+  const fraction=active?ease((t-next.at-.16)/.34):0;
+  const inSlot=t>=47.5 && t<48.5;
+  const orbit=ease((t-48.5)/.5);
+  const lower=ease((t-46.5)/1);
+  const rise=ease((t-51)/1.5);
+  return {yellow:true,target:next?yellowTarget:null,inSlot,
+    count:t>=yellowEnd?4:3,cube:next?.before??yellowResult,
+    token:active?next.token:null,fraction,hand:active?next.hand:null,
+    camera:[48-3*lower-90*orbit,35-12*lower+10*orbit+24*rise,87+2*lower-2*orbit+2*rise]};
 }

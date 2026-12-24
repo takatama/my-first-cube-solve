@@ -252,7 +252,7 @@ test("step four takes the same yellow-blue edge through the spare slot",()=>{
   }
   assert.equal(scene(52.5).count,4);
   for(const f of "FRBL")assert.equal(board.U["U"+f],"Y");
-  assert.deepEqual(scene(duration).cube.snapshot(),board);
+  assert.deepEqual(scene(55).cube.snapshot(),board);
   assert.equal(shades(54).filter(a=>a===0).length,5);
   for(const t of [44.8,48,50,54]){
     let rings=0,dashes=0;
@@ -262,4 +262,38 @@ test("step four takes the same yellow-blue edge through the spare slot",()=>{
     assert.equal(rings,t<52.5?1:0);
     assert.equal(dashes,t===48?1:0);
   }
+});
+
+test("step five compares both sides of the same cross and finishes only after alignment",()=>{
+  let board=scene(54).cube.snapshot();
+  const pairs=()=>[..."FRBL"].map(f=>board[f]["U"+f]+board[f][f]);
+  assert.deepEqual(pairs(),["GG","RO","BB","OR"]);
+  assert.deepEqual(scene(55).cube.snapshot(),board);
+  const right=["U","R","U'","R'"];
+  let t=60;
+  for(const [moves,repeats] of [[["y'"],0],[right,1],[["U"],0],[[...right,...right],2],[["U"],0],[right,1],[["U'"],0]]){
+    for(const move of moves){
+      t+=repeats ? .25 : .5;
+      const state=scene(t-.1);
+      assert.equal(state.token,move);
+      assert.equal(state.count,4);
+      assert.equal(state.hand?.repeats??0,repeats);
+      if(repeats)assert.equal(state.hand.left,false);
+      board=turn(board,move);
+      assert.deepEqual(scene(t).cube.snapshot(),board);
+    }
+  }
+  assert.equal(t,66);
+  assert.deepEqual(pairs(),["RR","GG","OO","BB"]);
+  for(const f of "FRBL")assert.equal(board.U["U"+f],"Y");
+  assert.deepEqual(scene(duration).cube.snapshot(),board);
+  for(const [time,yaw] of [[56,45],[59,225],[67,135],[69.5,315]]){
+    assert.equal(scene(time).count,time<66?4:5);
+    assert.equal(scene(time).camera[0],yaw);
+    const values=shades(time);
+    assert.equal(values.filter(a=>a===0).length,4);
+    assert.equal(values.filter(a=>a===.24).length,5);
+    assert.equal(values.filter(a=>a===.68).length,18);
+  }
+  assert.ok(music().slice(55*rate).some(v=>v>.1));
 });

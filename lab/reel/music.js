@@ -38,7 +38,10 @@ export function music(){
   const track=new Float32Array(rate*duration);
   track.set(source);
   let offset=source.length;
-  for(const [start,end] of [[12.5,14],[14,17],[23,24],[16,19],[41.5,44]]){
+  for(const [start,end] of [
+    [12.5,14],[14,17],[23,24],[16,19],[41.5,44],
+    [0,5],[32,35.5],[27.5,30],[11,14],[42,44]
+  ]){
     const clip=source.subarray(start*rate,end*rate);
     track.set(clip,offset);
     const fade=176;

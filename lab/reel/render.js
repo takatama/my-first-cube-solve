@@ -30,7 +30,7 @@ function markTurn(c,token){
   c.restore();
 }
 
-function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,yellow,target},focus){
+function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,yellow,target,compareSides},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -58,6 +58,10 @@ function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
+        if(compareSides){
+          const pair="FRBL".includes(face) && (position===face || position==="U"+face);
+          shade=pair ? 0 : face==="U" && position.length<=2 ? .24 : .68;
+        }
         if(yellow){
           const top=face==="U" && position.length<=2 && cube.sticker(position,face)==="Y";
           shade=marked || top ? 0 : .39+.25*focus;
@@ -124,9 +128,9 @@ export function draw(canvas,t){
   const clear=(!extended || state.yellow) && age>=0;
   box(c,67,107,406,48,24,ink);
   if(state.demo)label(c,"基本の動き",270,129,25,cream);
-  else label(c,state.yellow?"STEP  04 / 07":extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
+  else label(c,state.sides?"STEP  05 / 07":state.yellow?"STEP  04 / 07":extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
   if(!intro && !state.demo)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
-  const title=state.yellow?"黄色十字":state.demo?(state.left?"左の４手":"右の４手"):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
+  const title=state.sides?"黄色十字の位置":state.yellow?"黄色十字":state.demo?(state.left?"左の４手":"右の４手"):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
   const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
   for(const dy of [6,0])label(c,title,270+slide,209+dy,extended?(state.demo||state.yellow?74:60):intro?62:80,dy?cream:ink,450);
   c.save();c.translate(270,699);c.scale(1,.105);
@@ -135,11 +139,12 @@ export function draw(canvas,t){
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
   const focus=state.yellow?ease(age/.2):extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
   if(state.slot)return drawSlot(c,state);
-  c.save();c.translate(270,state.yellow?474:484+4*Math.sin(t*Math.PI));
+  c.save();c.translate(270,state.yellow || state.sides?474:484+4*Math.sin(t*Math.PI));
   drawCube(c,state,focus);
   if(state.inSlot)outlineSlot(c,state.camera,true);
   c.restore();
-  if(state.yellow && !clear && !state.hand){
+  if(state.caption)label(c,state.caption,270,754,37,ink,456);
+  else if(state.yellow && !clear && !state.hand){
     const text=state.inSlot?"残したスロットへ":state.token?"位置を合わせよう":
       t<45.5?"あと１枚は横向き":"ここから上へ！";
     label(c,text,270,754,37,ink,456);

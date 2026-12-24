@@ -1,7 +1,7 @@
 import {Cube,IS,MIRIS} from "../../src/engine/cube.js";
 import {observation} from "../../src/trainer/fixtures.js";
 
-export const yellowStart=44, yellowEnd=52.5, duration=55;
+export const yellowStart=44, yellowEnd=52.5, sidesStart=55, duration=71;
 const movie=observation(4);
 const landings=[1.5,2.5,3,3.5,4,4.5,5,8,8.5,9,10,10.5,11];
 export const goals=movie.stages.slice(0,2).map(stage=>landings[stage.end-1]);
@@ -19,6 +19,7 @@ const keys=[[0,-42,14,68],[1.5,31,28,82],[3,43,36,80],[4.6,134,39,78],
   [5.45,136,55,86],[6.1,136,55,86],[7.4,31,26,79],[8,30,19,80],
   [9,58,10,80],[10,150,-19,79],[11,227,-33,80],[12,226,-56,86],[14,209,-49,88]];
 export function scene(t){
+  if(t>=sidesStart)return sidesScene(t);
   if(t>=yellowStart)return yellowScene(t);
   if(t>=14)return handsScene(t);
   const shot=shots.find(s=>t<s.end);
@@ -123,4 +124,36 @@ function yellowScene(t){
     count:t>=yellowEnd?4:3,cube:next?.before??yellowResult,
     token:active?next.token:null,fraction,hand:active?next.hand:null,
     camera:[48-3*lower-90*orbit,35-12*lower+10*orbit+24*rise,87+2*lower-2*orbit+2*rise]};
+}
+
+// Compare the same two pairs of centers before and after the positioning moves.
+const sidesStage=movie.stages[4];
+const sideMoves=movie.moves.slice(sidesStage.start,sidesStage.end);
+const sideHands=handGroups(sideMoves);
+let sideBoard=yellowResult,sideEnd=60;
+const sideTurns=sideMoves.map((token,i)=>{
+  const hand=sideHands[i],length=hand ? .25 : .5;
+  const turn={token,hand,before:sideBoard,at:sideEnd,length};
+  sideBoard=sideBoard.turn(token);
+  sideEnd+=length;
+  return turn;
+});
+function sidesScene(t){
+  const next=sideTurns.find(b=>t<b.at+b.length);
+  const active=next && t>=next.at;
+  const done=t>=sideEnd;
+  const progress=active?(t-next.at)/next.length:0;
+  let yaw=45,caption="";
+  if(t<60){
+    yaw+=180*ease((t-57)/.85)-180*ease((t-59.25)/.75);
+    caption=t<57.4?"緑はぴったり。隣は？":"赤とオレンジが逆だ！";
+  }else if(done){
+    yaw=135+180*ease((t-sideEnd-2)/.85);
+    caption=t<sideEnd+2.4?"横の色がそろった！":"反対側もぴったり！";
+  }else{
+    yaw+=90*ease((t-sideEnd+.5)/.5);
+  }
+  return {sides:true,compareSides:!active,caption,cube:next?.before??sideBoard,count:done?5:4,
+    camera:[yaw,28,89],token:active?next.token:null,hand:active?next.hand:null,
+    fraction:ease((progress-.12)/.88),beatProgress:progress};
 }

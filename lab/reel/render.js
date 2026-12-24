@@ -79,9 +79,19 @@ function label(c,words,x,y,size,color,max=462,weight=900){
   c.textAlign="center";c.textBaseline="middle";c.fillStyle=c.strokeStyle=color;
   c.lineWidth=size*.032;c.lineJoin="round";c.strokeText(words,0,0,max);c.fillText(words,0,0,max);c.restore();
 }
-export function draw(canvas,t){
-  const c=canvas.getContext("2d"),state=scene(t);
-  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
+function drawNotebook(c){
+  const paper=c.createLinearGradient(0,0,0,960);
+  paper.addColorStop(0,"#fff6d9");paper.addColorStop(1,"#ffe390");
+  c.fillStyle=paper;c.fillRect(0,0,540,960);
+  c.fillStyle="#87551c16";
+  for(let x=0;x<=540;x+=27)c.fillRect(x,0,1,960);
+  for(let y=0;y<=960;y+=27)c.fillRect(0,y,540,1);
+  c.fillStyle="#fffdf860";c.beginPath();c.arc(270,492,235,0,Math.PI*2);c.fill();
+  c.fillStyle="#28d8c6";c.beginPath();c.moveTo(451,0);c.lineTo(540,89);c.lineTo(540,0);c.fill();
+  c.fillStyle="#f7c346";c.beginPath();c.moveTo(451,0);c.lineTo(540,89);c.lineTo(451,89);c.fill();
+}
+
+function drawMainBackground(c){
   const bg=c.createLinearGradient(0,0,520,930);
   bg.addColorStop(0,"#67f7da");bg.addColorStop(1,"#00caca");
   c.fillStyle=bg;c.fillRect(0,0,540,960);
@@ -90,6 +100,13 @@ export function draw(canvas,t){
     c.save();c.translate(x,0);c.rotate(-Math.PI/4);
     box(c,-9,-80,18,300,0,cream);c.restore();
   }
+}
+
+export function draw(canvas,t){
+  const c=canvas.getContext("2d"),state=scene(t);
+  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
+  if(state.demo)drawNotebook(c);
+  else drawMainBackground(c);
   const extended=t>=14;
   const changeAt=6.5;
   const intro=t<1.65,second=t>=changeAt;
@@ -157,7 +174,7 @@ function drawHand(c,{demo,hand,token,beatProgress}){
   c.restore();
   label(c,name,176,744,35,fg,191);
   label(c,direction[token]??"４手で１回",346,745,28,ink,168);
-  for(let j=0;j<4;j++)box(c,159+58*j,811,48,9,4,j===beat?accent:j<beat?ink:cream);
+  for(let j=0;j<4;j++)box(c,159+58*j,811,48,9,4,j===beat?accent:j<beat?ink:"#a28d68");
 }
 
 

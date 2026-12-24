@@ -54,6 +54,22 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
         const a=seek(5.6),b=seek(12);
         return a!==b && a===seek(5.6);
       })()`));
+      // Inspect painted pixels on both sides of each cut and after a backward seek.
+      const backgrounds=await evaluate(`[13.99,14,17,19.99,20,14.5].map(t=>{
+        const s=document.querySelector("input");
+        s.value=t;s.dispatchEvent(new Event("input"));
+        const canvas=document.querySelector("canvas");
+        const ctx=new OffscreenCanvas(canvas.width,180).getContext("2d",{willReadFrequently:true});
+        ctx.drawImage(canvas,0,0);
+        const pixel=(x,y)=>ctx.getImageData(x*2,y*2,1,1).data;
+        const [r,g,b]=pixel(33,42);
+        const grid=pixel(27,42)[1]<g-5 && pixel(33,54)[1]<g-5;
+        const [fr,fg,fb]=pixel(470,62);
+        if(r>245 && g>225 && b<226 && grid && fr>230 && fg>165 && fb<100)return "paper";
+        if(r<130 && g>190 && b>175 && !grid)return "turquoise";
+        return "unknown";
+      })`);
+      assert.deepEqual(backgrounds,["turquoise","paper","paper","paper","turquoise","paper"],"background at "+width);
       await tap("#reset");
       await until(()=>evaluate('document.querySelector("input").value==="0"'),"reset");
     }
@@ -122,10 +138,9 @@ test("four-beat demonstrations cue the layer only on first viewing",()=>{
       const ctx=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
         rotate(a){angles.push(a)}},{get:(o,k)=>o[k]??(()=>{})});
       draw({width:540,height:960,getContext:()=>ctx},t);
-      // Two rotations draw the background stripes. The remaining rotations
-      // align each front-face triangle with the direction of sticker travel.
+      // The notebook has only the three triangle rotations. The main reel has two stripes.
       const direction=(left?[-90,0,90,180]:[90,0,-90,180])[beat];
-      assert.deepEqual(angles.slice(2),start<20?Array(3).fill(direction*Math.PI/180):[]);
+      assert.deepEqual(angles,start<20?Array(3).fill(direction*Math.PI/180):[-Math.PI/4,-Math.PI/4]);
       assert.deepEqual(scene(t+.25).cube.snapshot(),turn(state.cube.snapshot(),token));
     }
   }

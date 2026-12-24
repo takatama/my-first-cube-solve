@@ -1,7 +1,7 @@
 import {Cube,IS,MIRIS} from "../../src/engine/cube.js";
 import {observation} from "../../src/trainer/fixtures.js";
 
-export const yellowStart=44, yellowEnd=52.5, sidesStart=55, duration=71;
+export const yellowStart=44, yellowEnd=52.5, sidesStart=55, cornersStart=71, duration=88.5;
 const movie=observation(4);
 const landings=[1.5,2.5,3,3.5,4,4.5,5,8,8.5,9,10,10.5,11];
 export const goals=movie.stages.slice(0,2).map(stage=>landings[stage.end-1]);
@@ -19,6 +19,7 @@ const keys=[[0,-42,14,68],[1.5,31,28,82],[3,43,36,80],[4.6,134,39,78],
   [5.45,136,55,86],[6.1,136,55,86],[7.4,31,26,79],[8,30,19,80],
   [9,58,10,80],[10,150,-19,79],[11,227,-33,80],[12,226,-56,86],[14,209,-49,88]];
 export function scene(t){
+  if(t>=cornersStart)return cornersScene(t);
   if(t>=sidesStart)return sidesScene(t);
   if(t>=yellowStart)return yellowScene(t);
   if(t>=14)return handsScene(t);
@@ -167,4 +168,37 @@ export const cornerStills=[
   [after,"UFR",45,29,"１つ目、上に入った！"],
   [after,"DFR",45,-29,"２つ目、真下も！"],
   [after,"DLF",-45,-29,"３つ目、隣もそろった！"]
-].map(([cube,corner,yaw,pitch,caption])=>({cube,corner,camera:[yaw,pitch,89],caption,fraction:0}));
+].map(([cube,corner,yaw,pitch,caption])=>({cube,corner,camera:[yaw,pitch,89],caption,fraction:0,count:cube===after?6:5}));
+
+// The observation groups all remaining turns together. Stop at six solved
+// corners, before the last two are oriented by the remaining 27 moves.
+const cornerMoves=movie.moves.slice(cornerStart,cornerStart+28);
+const cornerHands=handGroups(cornerMoves);
+let cornerTime=cornersStart;
+const cornerTurns=cornerMoves.map((token,i)=>{
+  if(i===2)cornerTime+=2.5;
+  const hand=cornerHands[i],length=i===0 ? 1 : hand ? .25 : .5;
+  const turn={token,hand,at:cornerTime,length,cube:cornerBoard(i)};
+  cornerTime+=length;
+  return turn;
+});
+
+function cornersScene(t){
+  const next=cornerTurns.find(turn=>t<turn.at+turn.length);
+  if(!next){
+    const elapsed=t-cornerTime;
+    const view=elapsed<1.9 ? 1 : elapsed<3.9 ? 2 : 3;
+    const yaw=45-90*ease((elapsed-3.55)/.7);
+    const pitch=29-58*ease((elapsed-1.55)/.7);
+    return {...cornerStills[view],camera:[yaw,pitch,89]};
+  }
+  if(t<next.at)return cornerStills[0];
+  const {token,hand,cube,at,length}=next;
+  const progress=(t-at)/length;
+  const yaw=-45+90*ease((t-cornersStart)/1.5);
+  const pitch=28-57*ease((t-cornersStart)/1.5)+58*ease((t-75)/.9);
+  const caption=hand ? "" : t<75 ? "白を上に持ち替えよう" :
+    token==="D" ? "下の段を回そう" : "下の段を戻そう";
+  return {token,hand,cube,caption,beatProgress:progress,count:5,
+    camera:[yaw,pitch,89],fraction:ease((progress-.12)/.88)};
+}

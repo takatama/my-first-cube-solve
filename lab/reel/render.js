@@ -1,6 +1,6 @@
 import {faceNormals,moveGeometry,stickerGeometry} from "../../src/engine/cube.js";
 import {rotatePoint} from "../../src/trainer/diagram.js";
-import {scene,goals,ease,yellowEnd} from "./score.js";
+import {scene,goals,ease,yellowEnd,cornersStart} from "./score.js";
 
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
@@ -118,6 +118,7 @@ function drawMainBackground(c){
 }
 
 export function draw(canvas,t){
+  if(t>=cornersStart)return drawCornerStill(canvas,scene(t));
   const c=canvas.getContext("2d"),state=scene(t);
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
   if(state.demo)drawNotebook(c);
@@ -230,8 +231,9 @@ export function drawCornerStill(canvas,state){
   drawMainBackground(c);
   box(c,67,107,406,48,24,ink);
   label(c,"STEP  06 / 07",166,129,25,cream,180);
-  for(let j=0;j<7;j++)box(c,273+j*26,128,20,7,4,j<5?lemon:"#67c9ca");
+  for(let j=0;j<7;j++)box(c,273+j*26,128,20,7,4,j<state.count?lemon:"#67c9ca");
   for(const dy of [6,0])label(c,"さらに３コーナー",270,209+dy,58,dy?cream:ink,450);
   c.save();c.translate(270,474);drawCube(c,state,0);c.restore();
-  label(c,state.caption,270,754,37,ink,456);
+  if(state.hand)drawHand(c,state);
+  else label(c,state.caption,270,754,37,ink,456);
 }

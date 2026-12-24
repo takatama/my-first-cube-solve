@@ -52,6 +52,8 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
           return document.querySelector("canvas").toDataURL();
         };
         const a=seek(5.6),b=seek(12);
+        const first=seek(83),second=seek(85),third=seek(87);
+        if(first===second || second===third || first!==seek(83))return false;
         return a!==b && a===seek(5.6);
       })()`));
       // Inspect painted pixels on both sides of each cut and after a backward seek.
@@ -290,7 +292,7 @@ test("step five compares both sides of the same cross and finishes only after al
   assert.equal(t,66);
   assert.deepEqual(pairs(),["RR","GG","OO","BB"]);
   for(const f of "FRBL")assert.equal(board.U["U"+f],"Y");
-  assert.deepEqual(scene(duration).cube.snapshot(),board);
+  assert.deepEqual(scene(71).cube.snapshot(),board);
   for(const [time,yaw] of [[56,45],[59,225],[67,135],[69.5,315]]){
     assert.equal(scene(time).count,time<66?4:5);
     assert.equal(scene(time).camera[0],yaw);
@@ -319,4 +321,39 @@ test("corner stills show the same white piece and exactly three newly solved cor
     assert.equal(values.filter(v=>v===0).length,3);
     assert.equal(values.filter(v=>v===.68).length,24);
   }
+});
+
+test("step six keeps the last two corners for step seven and reveals three without turns",()=>{
+  let board=scene(70).cube.snapshot();
+  const right=["U","R","U'","R'"];
+  let at=71;
+  for(const [moves,length,count] of [[["x2"],1,0],[["y"],.5,0],[["D"],.5,0],
+    [Array(5).fill(right).flat(),.25,5],[["D'"],.5,0],[right,.25,1]]){
+    if(at===72.5)at=75;
+    for(const token of moves){
+      const state=scene(at+length/2);
+      assert.equal(state.token,token);
+      assert.equal(state.count,5);
+      assert.equal(state.hand?.repeats??0,count);
+      assert.deepEqual(state.cube.snapshot(),board);
+      board=turn(board,token);
+      at+=length;
+      assert.deepEqual(scene(at).cube.snapshot(),board);
+    }
+  }
+  assert.equal(at,82);
+  const unsolved=Object.keys(board.U).concat(Object.keys(board.D),["FR","RB","BL","LF"])
+    .filter(p=>[...p].some(f=>board[f][p]!==board[f][f]));
+  assert.deepEqual(unsolved.sort(),["DBL","DRB"]);
+  for(let t=82;t<=duration;t+=.125){
+    assert.deepEqual(scene(t).cube.snapshot(),board);
+    assert.equal(scene(t).count,6);
+    assert.ok(!scene(t).token);
+  }
+  for(const [t,pos] of [[73,"DFR"],[83,"UFR"],[85,"DFR"],[87,"DLF"]]){
+    assert.equal(scene(t).corner,pos);
+    assert.equal(shades(t).filter(v=>v===0).length,3);
+    assert.equal(shades(t).filter(v=>v===.68).length,24);
+  }
+  assert.ok(duration>=88);
 });

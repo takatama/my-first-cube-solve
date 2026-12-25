@@ -205,7 +205,7 @@ test("each step 3 turn continues the same board and only the final slot advances
   assert.equal(scene(44).count,3);
 });
 
-test("step three replaces the demo notation and bars with consecutive counts",()=>{
+test("the reel keeps Japanese hand names across demos and repetitions, reserving MirIS for the intro",()=>{
   function caption(t){
     const words=[];
     let bars=0;
@@ -214,12 +214,19 @@ test("step three replaces the demo notation and bars with consecutive counts",()
       roundRect(x,y,w,h){if(y===811 && w===48 && h===9)bars++}
     },{get:(o,k)=>o[k]??(()=>{})});
     draw({width:540,height:960,getContext:()=>c},t);
-    return {bars,words:words.filter(w=>/^(IS|MirIS|右の４手|左の４手|×)/.test(w))};
+    return {bars,words:words.filter(w=>/IS|右の４手|左の４手|^×/.test(w))};
   }
-  for(const [t,name] of [[14.2,"IS"],[17.2,"MirIS"]]){
-    const demo=caption(t);
-    assert.equal(demo.bars,4);
-    assert.ok(demo.words.includes(name));
+  assert.match(caption(.5).words[0],/^MirIS\s+\//);
+  for(let t=14;t<20;t+=.25){
+    const name=t<17?"右の４手":"左の４手";
+    // Two title passes (shadow and text) plus the operation badge.
+    assert.deepEqual(caption(t),{bars:4,words:[name,name,name]},"at "+t);
+  }
+  for(let t=20;t<duration;t+=.125){
+    const {hand}=scene(t);
+    const expected=hand?[hand.left?"左の４手":"右の４手"]:[];
+    if(hand?.repeats>1)expected.push("×"+hand.repeats);
+    assert.deepEqual(caption(t),{bars:0,words:expected},"at "+t);
   }
   for(const {at,end} of beats.filter(b=>b.at>=22)){
     const t=(at+end)/2;

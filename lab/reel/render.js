@@ -117,6 +117,8 @@ function drawMainBackground(c){
   }
 }
 
+const handName=left=>left?"左の４手":"右の４手";
+
 export function draw(canvas,t){
   if(t>=cornersStart)return drawCornerStill(canvas,scene(t));
   const c=canvas.getContext("2d"),state=scene(t);
@@ -132,7 +134,7 @@ export function draw(canvas,t){
   if(state.demo)label(c,"基本の動き",270,129,25,cream);
   else label(c,state.sides?"STEP  05 / 07":state.yellow?"STEP  04 / 07":extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
   if(!intro && !state.demo)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
-  const title=state.sides?"黄色十字の位置":state.yellow?"黄色十字":state.demo?(state.left?"左の４手":"右の４手"):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
+  const title=state.sides?"黄色十字の位置":state.yellow?"黄色十字":state.demo?handName(state.left):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
   const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
   for(const dy of [6,0])label(c,title,270+slide,209+dy,extended?(state.demo||state.yellow?74:60):intro?62:80,dy?cream:ink,450);
   c.save();c.translate(270,699);c.scale(1,.105);
@@ -187,21 +189,20 @@ function drawHand(c,{demo,hand,token,beatProgress}){
     box(c,-width/2,-39,width,78,12,cream);
     box(c,6-width/2,-33,218,66,8,accent);
     c.restore();
-    label(c,left?"左の４手":"右の４手",multiple?207:270,746,39,fg,191);
+    label(c,handName(left),multiple?207:270,746,39,fg,191);
     if(multiple){
       const pulse=beat===3?Math.sin(Math.PI*beatProgress):0;
       label(c,"×"+hand.repeats,380,744,46+5*pulse,ink,104);
     }
     return;
   }
-  const name=left?"MirIS":"IS";
   const direction={U:"上段を左へ","U'":"上段を右へ",R:"右面を上へ","R'":"右面を下へ","L'":"左面を上へ",L:"左面を下へ"};
   c.save();c.translate(270,747);c.transform(1,0,-.12,1,0,0);
   box(c,-174,-33,356,78,12,ink);
   box(c,-178,-39,356,78,12,cream);
   box(c,-172,-33,156,66,8,accent);
   c.restore();
-  label(c,name,176,744,35,fg,191);
+  label(c,handName(left),176,744,32,fg,136);
   label(c,direction[token]??"４手で１回",346,745,28,ink,168);
   for(let j=0;j<4;j++)box(c,159+58*j,811,48,9,4,j===beat?accent:j<beat?ink:"#a28d68");
 }

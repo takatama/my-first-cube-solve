@@ -59,3 +59,23 @@ if(new URLSearchParams(location.search).get("stills")==="corners"){
     return frame;
   }));
 }
+
+if(new URLSearchParams(location.search).get("stills")==="finish"){
+  document.title="MirIS｜デイジー完成の３案";
+  const main=$("main"),links=document.createElement("nav");
+  links.setAttribute("aria-label","完成演出の比較");
+  main.className="finish";
+  main.replaceChildren(links);
+  for(const [id,name] of [["A","達成感"],["B","形を覚える"],["C","次の目標"]]){
+    const link=document.createElement("a"),figure=document.createElement("figure");
+    link.href="#"+id;
+    link.textContent=id+"　"+name;
+    links.append(link);
+    figure.id=id;
+    const frame=canvas.cloneNode();
+    frame.setAttribute("aria-label",id+"案　デイジー完成　"+name);
+    draw(frame,5.8,id);
+    figure.append(frame);
+    main.append(figure);
+  }
+}

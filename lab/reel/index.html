@@ -13,6 +13,15 @@ output{font-size:clamp(10px,3.3vw,12px);white-space:nowrap;font-variant-numeric:
 #play{background:#62f5d5;color:#032141;font-weight:bold}input{width:96%;display:block;margin:10px auto;accent-color:#61f4d4}
 .stills{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;width:min(100%,650px)}.stills canvas{cursor:auto;min-width:0}
 @media(min-width:900px){.stills{grid-template-columns:repeat(4,1fr);width:min(100%,210svh,1600px)}}
+.finish{width:min(98%,(100svh - 78px)*1.6875,1380px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.finish figure{margin:0}.finish canvas{cursor:auto}.finish nav{grid-column:1/-1;padding:0;gap:10px}
+.finish a{flex:1;text-align:center;color:#fffcea;text-decoration:none;background:#143755;border-radius:10px;padding:12px 0;font-weight:700}
+@media(max-width:799px){
+.finish{width:100%;gap:8px}.finish nav{padding:0 4px;gap:4px;font-size:12px}
+.finish figure{display:none;grid-column:1/-1;margin:auto;width:min(100%,(100svh - 64px)*.5625)}
+.finish figure:target,.finish:not(:has(:target)) #A{display:block}
+.finish:has(#B:target) a[href="#B"],.finish:has(#C:target) a[href="#C"],.finish:not(:has(#B:target,#C:target)) a[href="#A"]{color:#071d42;background:#62f5d5}
+}
 </style>
 <main>
 <canvas width="1080" height="1920" aria-label="デイジーから６面完成までの107.5秒の動画"></canvas>

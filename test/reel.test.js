@@ -445,3 +445,30 @@ test("every reel frame keeps the cube centered, at one scale and clear of text",
     assert.ok(faces>=9,"missing cube at "+time);
   }
 });
+
+test("completion previews share one daisy frame, with three distinct endings on phones and desktop",async()=>{
+  await withBrowser(async({cdp,navigate,evaluate,tap})=>{
+    for(const [width,height] of [[320,568],[375,620],[390,844],[1280,800]]){
+      await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<800});
+      await navigate("lab/reel/?stills=finish&width="+width+"#B","main.finish");
+      assert.ok(await evaluate(`document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight &&
+        !document.querySelector("input") && document.querySelectorAll("canvas").length===3`));
+      if(width<800){
+        for(const id of ["B","C","A"]){
+          if(id!=="B")await tap('a[href="#'+id+'"]');
+          await until(()=>evaluate(`document.querySelector("#${id} canvas").clientWidth>0 &&
+            Array.from(document.querySelectorAll("canvas")).filter(c=>c.clientWidth).length===1`),"show "+id);
+        }
+      }else assert.ok(await evaluate('Array.from(document.querySelectorAll("canvas")).every(c=>c.clientWidth>0)'));
+    }
+    assert.deepEqual(await evaluate(`(()=>{
+      const crop=(y,h)=>new Set(Array.from(document.querySelectorAll("canvas"),canvas=>{
+        const part=document.createElement("canvas");
+        part.width=1080;part.height=h;
+        part.getContext("2d").drawImage(canvas,0,-y);
+        return part.toDataURL();
+      })).size;
+      return [crop(0,1390),crop(1400,350)];
+    })()`),[1,3]);
+  },{virtual:false});
+});

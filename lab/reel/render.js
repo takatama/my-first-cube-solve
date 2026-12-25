@@ -128,7 +128,7 @@ function drawMainBackground(c){
 
 const handName=left=>left?"左の４手":"右の４手";
 
-export function draw(canvas,t){
+export function draw(canvas,t,finishPreview){
   if(t>=cornersStart)return drawCornerStill(canvas,scene(t));
   const c=canvas.getContext("2d"),state=scene(t);
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
@@ -152,6 +152,7 @@ export function draw(canvas,t){
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
   const focus=state.yellow?ease(age/.2):extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
   drawFramedCube(c,state,focus);
+  if(finishPreview)return drawFinishPreview(c,finishPreview);
   if(state.slot)return drawSlotCaption(c,state.slot.index);
   if(state.caption)label(c,state.caption,270,754,37,ink,456);
   else if(state.yellow && !clear && !state.hand){
@@ -245,4 +246,45 @@ export function drawCornerStill(canvas,state){
   if(state.clearAge!=null)drawClear(c,state.clearAge);
   else if(state.hand)drawHand(c,state);
   else label(c,state.caption,270,754,37,ink,456);
+}
+
+// Static design review only. The regular timeline keeps its CLEAR animation.
+function drawFinishPreview(c,variant){
+  c.save();
+  c.translate(270,768);
+  if(variant==="A"){
+    c.rotate(-.065);
+    // A cut-paper burst with a dark offset and a cream edge.
+    for(const [offset,fill,stroke] of [[9,ink,ink],[0,lemon,cream]]){
+      c.beginPath();
+      for(let i=0;i<36;i++){
+        const a=i*Math.PI/18,r=i%2?.77:1;
+        c.lineTo(210*r*Math.cos(a),offset+62*r*Math.sin(a));
+      }
+      c.closePath();c.lineJoin="round";c.lineWidth=7;
+      c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.stroke();
+    }
+    label(c,"できた！",6,-4,63,ink,282);
+    for(const sign of [-1,1])for(let i=-1;i<=1;i++){
+      c.save();c.translate(sign*230,30*i);c.rotate(sign*i*.58);
+      box(c,-13,-4,26,8,4,i?cream:ink);c.restore();
+    }
+  }else if(variant==="B"){
+    box(c,-215,-46,430,106,53,ink);
+    box(c,-215,-53,430,106,53,cream);
+    box(c,-203,-41,82,82,41,ink);
+    // A four-petal icon mirrors the highlighted edge stickers.
+    for(const [x,y] of [[0,-22],[22,0],[0,22],[-22,0]])box(c,x-171,y-9,18,18,6,cream);
+    box(c,-171,-9,18,18,5,lemon);
+    label(c,"デイジー完成！",41,-21,34,ink,278);
+    label(c,"黄色のまわりに白が４枚",41,19,24,ink,284,700);
+  }else{
+    label(c,"デイジー完成！",0,-37,44,ink,362);
+    box(c,-164,4,328,68,34,ink);
+    label(c,"次は", -104,36,25,cream,65);
+    label(c,"白十字",11,36,37,lemon,124);
+    c.beginPath();c.moveTo(94,38);c.lineTo(132,38);c.moveTo(116,23);
+    c.lineTo(132,38);c.lineTo(116,53);c.lineWidth=6;c.lineCap="round";c.strokeStyle=cream;c.stroke();
+  }
+  c.restore();
 }

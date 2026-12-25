@@ -30,12 +30,21 @@ function markTurn(c,token){
   c.restore();
 }
 
-function drawCube(c,{camera:[yaw,pitch,size],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner},focus){
+// One projected cubie, in the 540 × 960 design grid.
+const unit=89*.935;
+function drawFramedCube(c,state,focus){
+  c.save();c.translate(270,474);
+  drawCube(c,state,focus);
+  if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
+  c.restore();
+}
+
+function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
   const down=[Math.sin(a)*Math.sin(b),-Math.cos(b),Math.cos(a)*Math.sin(b)];
-  const X=p=>.935*size*dot(p,right),Y=p=>.935*size*dot(p,down);
+  const X=p=>unit*dot(p,right),Y=p=>unit*dot(p,down);
   const move=moveGeometry(token||"U");
   const rotate=p=>rotatePoint(p,move.axis,move.turns*Math.PI/2*fraction);
   // Parallel planes separate the three slices even mid-turn. Paint the far slice first.
@@ -142,11 +151,8 @@ export function draw(canvas,t){
   shadow.addColorStop(0,"#0033466b");shadow.addColorStop(1,"#00484400");
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
   const focus=state.yellow?ease(age/.2):extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
-  if(state.slot)return drawSlot(c,state);
-  c.save();c.translate(270,state.yellow || state.sides?474:484+4*Math.sin(t*Math.PI));
-  drawCube(c,state,focus);
-  if(state.inSlot)outlineSlot(c,state.camera,true);
-  c.restore();
+  drawFramedCube(c,state,focus);
+  if(state.slot)return drawSlotCaption(c,state.slot.index);
   if(state.caption)label(c,state.caption,270,754,37,ink,456);
   else if(state.yellow && !clear && !state.hand){
     const text=state.inSlot?"残したスロットへ":state.token?"位置を合わせよう":
@@ -210,8 +216,8 @@ function drawHand(c,{demo,hand,token,beatProgress}){
 
 // Both faces have equal projected width at the ±45° milestone views.
 // Trace the silhouette of the middle edge and lower corner together.
-function outlineSlot(c,[,pitch,size],dashed){
- const r=size*.935,h=r/Math.sqrt(2),s=Math.sin(pitch*rad),v=r*Math.cos(pitch*rad);
+function outlineSlot(c,[,pitch],dashed){
+ const r=unit,h=r/Math.sqrt(2),s=Math.sin(pitch*rad),v=r*Math.cos(pitch*rad);
  const top=3*h*s-.5*v;
  c.beginPath();c.moveTo(0,top);c.lineTo(h,top-h*s);c.lineTo(h,top-h*s+2*v);c.lineTo(0,top+2*v);c.lineTo(-h,top-h*s+2*v);c.lineTo(-h,top-h*s);c.closePath();
  c.lineJoin="round";c.strokeStyle=ink;c.lineWidth=8;c.stroke();
@@ -219,10 +225,7 @@ function outlineSlot(c,[,pitch,size],dashed){
  c.strokeStyle=lemon;c.lineWidth=4;c.stroke();
 }
 
-function drawSlot(c,state){
- const {index}=state.slot;
- c.save();c.translate(270,466);drawCube(c,state,0);
- outlineSlot(c,state.camera,index===0);c.restore();
+function drawSlotCaption(c,index){
  c.save();c.translate(270,724);c.rotate(-.045);c.transform(1,0,-.11,1,0,0);
  box(c,-153,-29,314,68,6,ink);box(c,-157,-34,314,68,6,lemon);
  label(c,["ここがスロット","１組 完成！","２組 完成！","３組 完成！"][index],0,-3,41,ink,280);c.restore();
@@ -238,7 +241,7 @@ export function drawCornerStill(canvas,state){
   for(let j=0;j<7;j++)box(c,273+j*26,128,20,7,4,j<state.count?lemon:"#67c9ca");
   const title=state.count===7?"６面そろった！":state.final?"最後の２コーナー":"さらに３コーナー";
   for(const dy of [6,0])label(c,title,270,209+dy,58,dy?cream:ink,450);
-  c.save();c.translate(270,474);drawCube(c,state,0);c.restore();
+  drawFramedCube(c,state,0);
   if(state.clearAge!=null)drawClear(c,state.clearAge);
   else if(state.hand)drawHand(c,state);
   else label(c,state.caption,270,754,37,ink,456);

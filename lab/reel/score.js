@@ -14,10 +14,10 @@ export const shots=movie.moves.slice(0,movie.stages[1].end).map((token,i)=>{
 });
 export const clamp=x=>Math.max(0,Math.min(1,x));
 export const ease=x=>clamp(x)**2*(3-2*clamp(x));
-// time, azimuth, elevation, pixels per cubie in the 540x960 design grid
-const keys=[[0,-42,14,68],[1.5,31,28,82],[3,43,36,80],[4.6,134,39,78],
-  [5.45,136,55,86],[6.1,136,55,86],[7.4,31,26,79],[8,30,19,80],
-  [9,58,10,80],[10,150,-19,79],[11,227,-33,80],[12,226,-56,86],[14,209,-49,88]];
+// Time, azimuth and elevation. Framing is shared by all steps.
+const keys=[[0,-42,14],[1.5,31,28],[3,43,36],[4.6,134,39],
+  [5.45,136,55],[6.1,136,55],[7.4,31,26],[8,30,19],
+  [9,58,10],[10,150,-19],[11,227,-33],[12,226,-56],[14,209,-49]];
 export function scene(t){
   if(t>=finalStart)return finalScene(t);
   if(t>=cornersStart)return cornersScene(t);
@@ -76,7 +76,6 @@ export const beats=sections.flatMap(({at,base,moves})=>{
 
 export const slotTimes=[20,30,35.5,41.5];
 const resumes=[22,32,37,Infinity];
-export const slotCamera={pitch:21,size:92};
 
 function handsScene(t){
   const demo=t<20;
@@ -86,7 +85,7 @@ function handsScene(t){
   if(milestone>=0){
     const left=milestone>=2;
     return {cube:milestone===0?cube:shot.after,count,fraction:0,
-      camera:[left?-45:45,slotCamera.pitch,slotCamera.size],
+      camera:[left?-45:45,21],
       slot:{index:milestone,edge:left?"LF":"FR"}};
   }
   const active=t<shot.end;
@@ -98,7 +97,7 @@ function handsScene(t){
     45-90*ease(t-24.5)+90*ease((t-27.5)*2)-90*ease((t-34.25)*4)
     +90*ease((t-37)*4)-90*ease((t-40.5)*4);
   return {cube:active?shot.before:shot.after,token:active?shot.token:null,
-    fraction:active?fraction:0,count,camera:[yaw,30,79],demo,
+    fraction:active?fraction:0,count,camera:[yaw,30],demo,
     hand:(active||demo)?shot.hand:null,beatProgress:(t-shot.at)/length,left:t>=17,
     cue:demo && active ? ease((t-shot.at)/.08)*(1-ease(fraction/.85)) : 0};
 }
@@ -125,7 +124,7 @@ function yellowScene(t){
   return {yellow:true,target:next?yellowTarget:null,inSlot,
     count:t>=yellowEnd?4:3,cube:next?.before??yellowResult,
     token:active?next.token:null,fraction,hand:active?next.hand:null,
-    camera:[48-3*lower-90*orbit,35-12*lower+10*orbit+24*rise,87+2*lower-2*orbit+2*rise]};
+    camera:[48-3*lower-90*orbit,35-12*lower+10*orbit+24*rise]};
 }
 
 // Compare the same two pairs of centers before and after the positioning moves.
@@ -156,7 +155,7 @@ function sidesScene(t){
     yaw+=90*ease((t-sideEnd+.5)/.5);
   }
   return {sides:true,compareSides:!active,caption,cube:next?.before??sideBoard,count:done?5:4,
-    camera:[yaw,28,89],token:active?next.token:null,hand:active?next.hand:null,
+    camera:[yaw,28],token:active?next.token:null,hand:active?next.hand:null,
     fraction:ease((progress-.12)/.88),beatProgress:progress};
 }
 
@@ -169,7 +168,7 @@ export const cornerStills=[
   [after,"UFR",45,29,"１つ目、上に入った！"],
   [after,"DFR",45,-29,"２つ目、真下も！"],
   [after,"DLF",-45,-29,"３つ目、隣もそろった！"]
-].map(([cube,corner,yaw,pitch,caption])=>({cube,corner,camera:[yaw,pitch,89],caption,fraction:0,count:cube===after?6:5}));
+].map(([cube,corner,yaw,pitch,caption])=>({cube,corner,camera:[yaw,pitch],caption,fraction:0,count:cube===after?6:5}));
 
 // The observation groups all remaining turns together. Stop at six solved
 // corners, before the last two are oriented by the remaining 27 moves.
@@ -191,7 +190,7 @@ function cornersScene(t){
     const view=elapsed<1.9 ? 1 : elapsed<3.9 ? 2 : 3;
     const yaw=45-90*ease((elapsed-3.55)/.7);
     const pitch=29-58*ease((elapsed-1.55)/.7);
-    return {...cornerStills[view],camera:[yaw,pitch,89]};
+    return {...cornerStills[view],camera:[yaw,pitch]};
   }
   if(t<next.at)return cornerStills[0];
   const {token,hand,cube,at,length}=next;
@@ -201,7 +200,7 @@ function cornersScene(t){
   const caption=hand ? "" : t<75 ? "白を上に持ち替えよう" :
     token==="D" ? "下の段を回そう" : "下の段を戻そう";
   return {token,hand,cube,caption,beatProgress:progress,count:5,
-    camera:[yaw,pitch,89],fraction:ease((progress-.12)/.88)};
+    camera:[yaw,pitch],fraction:ease((progress-.12)/.88)};
 }
 
 // Keep the two twists in the same solve. Pause on the solid yellow face
@@ -223,20 +222,20 @@ function finalScene(t){
   if(t<finalTurns[0].at){
     const first=t<90.5;
     const yaw=-45-90*ease((t-finalStart)/.65)-90*ease((t-90.15)/.7);
-    return {...base,cube:after,corner:first?"DBL":"DRB",camera:[yaw,-29,89],
+    return {...base,cube:after,corner:first?"DBL":"DRB",camera:[yaw,-29],
       caption:first?"黄色が横を向いてる":"こっちも横向き！"};
   }
   const next=finalTurns.find(turn=>t<turn.at+turn.length);
   if(!next){
     const age=t-finalTime,orbit=ease((age-1.4)/1.7);
     return {...base,count:7,cube:finalBoard,clearAge:age,
-      camera:[45+180*orbit,-29+58*orbit,89],caption:"６面そろった！"};
+      camera:[45+180*orbit,-29+58*orbit],caption:"６面そろった！"};
   }
   const {token,hand,cube,at,length}=next;
   const progress=clamp((t-at)/length);
   const yaw=135-90*ease((t-92.5)/.5);
   const pitch=-29+58*ease((t-92.5)/.75)-58*ease((t-99.5)/.7);
   return {...base,cube,token:t<at?null:token,hand,beatProgress:progress,
-    fraction:ease((progress-.12)/.88),camera:[yaw,pitch,89],
+    fraction:ease((progress-.12)/.88),camera:[yaw,pitch],
     caption:hand?"":token!=="D2"?"下の段を回そう":t<at?"黄色はそろった。横は？":"下の段を半回転！"};
 }

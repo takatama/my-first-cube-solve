@@ -413,3 +413,35 @@ test("step seven preserves the solve, showing both twists before the final half 
   assert.deepEqual(scene(103).camera.slice(0,2),[45,-29]);
   assert.deepEqual(scene(106).camera.slice(0,2),[225,29]);
 });
+
+test("every reel frame keeps the cube centered, at one scale and clear of text",()=>{
+  // Measure the projected cubie faces, independently of camera keyframes.
+  // An orthographic projection preserves the longest axis of a unit disk.
+  const stack=[];
+  let x,y,faces,time;
+  const ctx=new Proxy({
+    createRadialGradient(){return this},createLinearGradient(){return this},
+    save(){stack.push([x,y])},restore(){[x,y]=stack.pop()},
+    translate(dx,dy){x+=dx;y+=dy},
+    transform(a,b,c,d,tx,ty){
+      if(Math.max(Math.abs(a),Math.abs(b),Math.abs(c),Math.abs(d))<3)return;
+      faces++;
+      assert.ok(x===270 && y===474,"cube center at "+time);
+      const scale=(Math.hypot(a+d,b-c)+Math.hypot(a-d,b+c))/2;
+      assert.ok(Math.abs(scale-83.215)<.01,"cubie scale at "+time);
+      const halfWidth=.503*(Math.abs(a)+Math.abs(c));
+      const halfHeight=.503*(Math.abs(b)+Math.abs(d));
+      assert.ok(Math.abs(tx)+halfWidth<270,"side clipping at "+time);
+      assert.ok(y+ty-halfHeight>=255,"title collision at "+time);
+      assert.ok(y+ty+halfHeight<=(sceneSlot?676:695),"caption collision at "+time);
+    }
+  },{get:(o,k)=>o[k]??(()=>{})});
+  let sceneSlot;
+  for(let i=0;i<=duration*30;i++){
+    time=i/30;
+    x=y=faces=0;
+    sceneSlot=scene(time).slot;
+    draw({width:540,height:960,getContext:()=>ctx},time);
+    assert.ok(faces>=9,"missing cube at "+time);
+  }
+});

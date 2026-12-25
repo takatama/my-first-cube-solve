@@ -35,11 +35,12 @@ const unit=89*.935;
 function drawFramedCube(c,state,focus){
   c.save();c.translate(270,474);
   drawCube(c,state,focus);
-  if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
+  if(state.attention && state.hand)outlineSlot(c,state.camera,true);
+  else if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
   c.restore();
 }
 
-function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner},focus){
+function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,attention},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -67,6 +68,7 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
+        if(attention)shade=attention.bright.includes(position+":"+face) ? 0 : .62;
         if(corner)shade=position===corner ? 0 : .68;
         if(compareSides){
           const pair="FRBL".includes(face) && (position===face || position==="U"+face);
@@ -128,9 +130,13 @@ function drawMainBackground(c){
 
 const handName=left=>left?"左の４手":"右の４手";
 
-export function draw(canvas,t,finishPreview){
+export function draw(canvas,t,preview){
   if(t>=cornersStart)return drawCornerStill(canvas,scene(t));
   const c=canvas.getContext("2d"),state=scene(t);
+  if(preview?.bright){
+    state.attention=preview;
+    state.camera=[preview.yaw,24];
+  }
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
   if(state.demo)drawNotebook(c);
   else drawMainBackground(c);
@@ -152,7 +158,12 @@ export function draw(canvas,t,finishPreview){
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
   const focus=state.yellow?ease(age/.2):extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
   drawFramedCube(c,state,focus);
-  if(finishPreview)return drawFinishPreview(c,finishPreview);
+  if(state.attention){
+    if(state.hand)drawHand(c,state);
+    label(c,preview.caption,270,state.hand?825:750,31,ink,474);
+    return;
+  }
+  if(preview)return drawFinishPreview(c,preview);
   if(state.slot)return drawSlotCaption(c,state.slot.index);
   if(state.caption)label(c,state.caption,270,754,37,ink,456);
   else if(state.yellow && !clear && !state.hand){
@@ -215,12 +226,18 @@ function drawHand(c,{demo,hand,token,beatProgress}){
 }
 
 
-// Both faces have equal projected width at the ±45° milestone views.
-// Trace the silhouette of the middle edge and lower corner together.
-function outlineSlot(c,[,pitch],dashed){
- const r=unit,h=r/Math.sqrt(2),s=Math.sin(pitch*rad),v=r*Math.cos(pitch*rad);
- const top=3*h*s-.5*v;
- c.beginPath();c.moveTo(0,top);c.lineTo(h,top-h*s);c.lineTo(h,top-h*s+2*v);c.lineTo(0,top+2*v);c.lineTo(-h,top-h*s+2*v);c.lineTo(-h,top-h*s);c.closePath();
+// Project the two visible faces of the slot. The shared vertical seam
+// moves off center as the viewer looks more directly at the front face.
+function outlineSlot(c,[yaw,pitch],dashed){
+ const side=Math.sign(yaw),a=Math.abs(yaw)*rad,b=pitch*rad;
+ const front=unit*Math.cos(a),lateral=unit*Math.sin(a);
+ const x=side*1.5*(front-lateral),height=unit*Math.cos(b);
+ const top=1.5*(front+lateral)*Math.sin(b)-.5*height;
+ const fx=x-side*front,fy=top-lateral*Math.sin(b);
+ const sx=x+side*lateral,sy=top-front*Math.sin(b);
+ const [rx,ry,lx,ly]=side>0?[sx,sy,fx,fy]:[fx,fy,sx,sy];
+ c.beginPath();c.moveTo(x,top);c.lineTo(rx,ry);c.lineTo(rx,ry+2*height);
+ c.lineTo(x,top+2*height);c.lineTo(lx,ly+2*height);c.lineTo(lx,ly);c.closePath();
  c.lineJoin="round";c.strokeStyle=ink;c.lineWidth=8;c.stroke();
  if(dashed)c.setLineDash([11,6]);
  c.strokeStyle=lemon;c.lineWidth=4;c.stroke();

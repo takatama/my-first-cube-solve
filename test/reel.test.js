@@ -472,3 +472,59 @@ test("completion previews share one daisy frame, with three distinct endings on 
     })()`),[1,3]);
   },{virtual:false});
 });
+
+test("first slot cues follow the green-orange pair and the same destination across regrips",async()=>{
+  const {slotViews}=await import("../lab/reel/score.js");
+  assert.deepEqual(slotViews.map(v=>v.time),[24.5,25.5,27.5,28]);
+  for(const [i,view] of slotViews.entries()){
+    const state=scene(view.time),cube=state.cube;
+    assert.equal(state.fraction,0);
+    assert.equal(cube.locate("GOW"),["DFR","DLF","ULF","UFR"][i]);
+    assert.equal(cube.locate("GO"),["UB","UF","UF","UR"][i]);
+    assert.deepEqual(view.bright,[
+      ["DF:F","DFR:F","DFR:R","DR:R"],
+      ["UF:F","UF:U","F:F","L:L","DLF:F","DLF:L"],
+      ["ULF:U","ULF:F","ULF:L","UF:U","UF:F"],
+      ["UFR:U","UFR:F","UFR:R","UR:U","UR:R","F:F","R:R"]
+    ][i]);
+    if(i===1 || i===3){
+      const left=i===1;
+      assert.equal(state.hand.left,left);
+      assert.equal(view.yaw<0,left);
+      assert.equal(cube.sticker("F","F"),left?"O":"G");
+      assert.equal(cube.sticker(left?"L":"R",left?"L":"R"),left?"G":"O");
+      assert.equal(cube.sticker(left?"UF":"UFR","F"),left?"O":"W");
+    }
+    const shades=[],labels=[],lines=[];
+    let dashed=false;
+    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+      fill(){if(this.fillStyle==="rgba(0,13,44,0)")shades.push(1)},
+      fillText(s){labels.push(s)},setLineDash(pattern){dashed=pattern.length>0},
+      moveTo(x){lines.push(x)},lineTo(x){lines.push(x)}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    draw({width:540,height:960,getContext:()=>c},view.time,view);
+    assert.equal(shades.length,view.bright.length);
+    assert.deepEqual(labels.filter(s=>s.endsWith("の４手")),i===1?["左の４手"]:i===3?["右の４手"]:[]);
+    assert.equal(dashed,i===1 || i===3);
+    if(dashed){
+      assert.equal(lines.length,6);
+      assert.ok(i===1?lines[0]<-60:lines[0]>60);
+      assert.ok(Math.min(...lines)<lines[0] && Math.max(...lines)>lines[0]);
+    }
+  }
+});
+
+test("all four slot views are reachable on a phone and visible together on desktop",async()=>{
+  await withBrowser(async({cdp,navigate,evaluate,tap})=>{
+    for(const [width,height] of [[320,568],[375,620],[390,844],[1240,720]]){
+      await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<800});
+      await navigate("lab/reel/?stills=slots&width="+width,"main.slots");
+      assert.ok(await evaluate('document.querySelectorAll("figure canvas").length===4 && !document.querySelector("input")'));
+      for(const id of "ABCD"){
+        if(width<800)await tap('a[href="#'+id+'"]');
+        await until(()=>evaluate(`document.querySelector("#${id} canvas").clientWidth>0`),"slot view "+id);
+        assert.ok(await evaluate("document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight"));
+      }
+    }
+  },{virtual:false});
+});

@@ -20,8 +20,9 @@ output{font-size:clamp(10px,3.3vw,12px);white-space:nowrap;font-variant-numeric:
 .finish{width:100%;gap:8px}.finish nav{padding:0 4px;gap:4px;font-size:12px}
 .finish figure{display:none;grid-column:1/-1;margin:auto;width:min(100%,(100svh - 64px)*.5625)}
 .finish figure:target,.finish:not(:has(:target)) #A{display:block}
-.finish:has(#B:target) a[href="#B"],.finish:has(#C:target) a[href="#C"],.finish:not(:has(#B:target,#C:target)) a[href="#A"]{color:#071d42;background:#62f5d5}
+.finish:has(#B:target) a[href="#B"],.finish:has(#C:target) a[href="#C"],.finish:has(#D:target) a[href="#D"],.finish:not(:has(#B:target,#C:target,#D:target)) a[href="#A"]{color:#071d42;background:#62f5d5}
 }
+@media(min-width:800px){.finish.slots{width:min(98%,(100svh - 78px)*2.25,1840px);grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 <main>
 <canvas width="1080" height="1920" aria-label="デイジーから６面完成までの107.5秒の動画"></canvas>

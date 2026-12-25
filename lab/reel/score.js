@@ -239,3 +239,11 @@ function finalScene(t){
     fraction:ease((progress-.12)/.88),camera:[yaw,pitch],
     caption:hand?"":token!=="D2"?"下の段を回そう":t<at?"黄色はそろった。横は？":"下の段を半回転！"};
 }
+
+// First-slot storyboard. Freeze the real board before each next turn.
+export const slotViews=[
+  {time:24.5,yaw:45,name:"下の段",caption:"下の段で２色がそろった！",bright:["DF:F","DFR:F","DFR:R","DR:R"]},
+  {time:25.5,yaw:-20,name:"辺を合わせる",caption:"オレンジを縦に。枠は左",bright:["UF:F","UF:U","F:F","L:L","DLF:F","DLF:L"]},
+  {time:27.5,yaw:-45,name:"ペア",caption:"辺と角が上でペアに！",bright:["ULF:U","ULF:F","ULF:L","UF:U","UF:F"]},
+  {time:28,yaw:20,name:"入れる",caption:"白を手前に。枠は右",bright:["UFR:U","UFR:F","UFR:R","UR:U","UR:R","F:F","R:R"]}
+];

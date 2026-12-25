@@ -1,5 +1,5 @@
 import {draw,drawCornerStill} from "./render.js";
-import {duration,cornerStills} from "./score.js";
+import {duration,cornerStills,slotViews} from "./score.js";
 import {music,rate} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
@@ -60,21 +60,24 @@ if(new URLSearchParams(location.search).get("stills")==="corners"){
   }));
 }
 
-if(new URLSearchParams(location.search).get("stills")==="finish"){
-  document.title="MirIS｜デイジー完成の３案";
+const stills=new URLSearchParams(location.search).get("stills");
+if(stills==="finish" || stills==="slots"){
+  const slots=stills==="slots";
+  document.title=slots?"MirIS｜１組目のスロット":"MirIS｜デイジー完成の３案";
   const main=$("main"),links=document.createElement("nav");
-  links.setAttribute("aria-label","完成演出の比較");
-  main.className="finish";
+  links.setAttribute("aria-label",slots?"注目する場所":"完成演出の比較");
+  main.className=slots?"finish slots":"finish";
   main.replaceChildren(links);
-  for(const [id,name] of [["A","達成感"],["B","形を覚える"],["C","次の目標"]]){
+  const options=slots?slotViews.map((v,i)=>["ABCD"[i],v.name,v]):[["A","達成感"],["B","形を覚える"],["C","次の目標"]];
+  for(const [id,name,view] of options){
     const link=document.createElement("a"),figure=document.createElement("figure");
     link.href="#"+id;
-    link.textContent=id+"　"+name;
+    link.textContent=slots?name:id+"　"+name;
     links.append(link);
     figure.id=id;
     const frame=canvas.cloneNode();
-    frame.setAttribute("aria-label",id+"案　デイジー完成　"+name);
-    draw(frame,5.8,id);
+    frame.setAttribute("aria-label",view?.caption??id+"案　デイジー完成　"+name);
+    draw(frame,view?.time??5.8,view??id);
     figure.append(frame);
     main.append(figure);
   }

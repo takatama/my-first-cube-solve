@@ -27,6 +27,7 @@ test("reel follows a continuous solve through both goals",()=>{
   }
   const pcm=music();
   assert.equal(pcm.length,duration*rate);
+  assert.ok(pcm.slice(-rate).some(x=>x>.1));
   assert.ok(pcm.every(x=>Math.abs(x)<1) && pcm.some(x=>x>.1));
 });
 
@@ -54,6 +55,8 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
         const a=seek(5.6),b=seek(12);
         const first=seek(83),second=seek(85),third=seek(87);
         if(first===second || second===third || first!==seek(83))return false;
+        const finish=seek(106),nav=document.querySelector("nav");
+        if(nav.scrollWidth>nav.clientWidth || finish===seek(100) || finish!==seek(106))return false;
         return a!==b && a===seek(5.6);
       })()`));
       // Inspect painted pixels on both sides of each cut and after a backward seek.
@@ -345,7 +348,7 @@ test("step six keeps the last two corners for step seven and reveals three witho
   const unsolved=Object.keys(board.U).concat(Object.keys(board.D),["FR","RB","BL","LF"])
     .filter(p=>[...p].some(f=>board[f][p]!==board[f][f]));
   assert.deepEqual(unsolved.sort(),["DBL","DRB"]);
-  for(let t=82;t<=duration;t+=.125){
+  for(let t=82;t<=88.5;t+=.125){
     assert.deepEqual(scene(t).cube.snapshot(),board);
     assert.equal(scene(t).count,6);
     assert.ok(!scene(t).token);
@@ -356,4 +359,50 @@ test("step six keeps the last two corners for step seven and reveals three witho
     assert.equal(shades(t).filter(v=>v===.68).length,24);
   }
   assert.ok(duration>=88);
+});
+
+test("step seven preserves the solve, showing both twists before the final half turn",()=>{
+  let board=scene(88).cube.snapshot();
+  for(const [t,pos] of [[89.5,"DBL"],[91.5,"DRB"]]){
+    assert.deepEqual(scene(t).cube.snapshot(),board);
+    assert.equal(scene(t).corner,pos);
+    assert.equal(shades(t).filter(v=>v===0).length,3);
+    assert.notEqual(board.D[pos],board.D.D);
+  }
+  const right=["U","R","U'","R'"];
+  let at=92.5;
+  for(const [tokens,length,repeats] of [[["D'"],.5,0],[Array(4).fill(right).flat(),.25,4],
+    [["D'"],.5,0],[Array(2).fill(right).flat(),.25,2],[["D2"],1,0]]){
+    for(const token of tokens){
+      if(token==="D2"){
+        assert.equal(at,99.5);
+        assert.deepEqual(scene(100).cube.snapshot(),board);
+        assert.ok(Object.values(board.D).every(v=>v===board.D.D));
+        assert.notEqual(board.F.DF,board.F.F);
+        at=101;
+      }
+      const state=scene(at+length/2);
+      assert.equal(state.count,6);
+      assert.equal(state.token,token);
+      assert.equal(state.hand?.repeats??0,repeats);
+      if(repeats)assert.equal(state.hand.left,false);
+      assert.deepEqual(state.cube.snapshot(),board);
+      board=turn(board,token);
+      at+=length;
+      assert.deepEqual(scene(at).cube.snapshot(),board);
+    }
+  }
+  assert.equal(at,102);
+  for(const [face,stickers] of Object.entries(board)){
+    assert.equal(Object.keys(stickers).length,9);
+    assert.ok(Object.values(stickers).every(v=>v===stickers[face]));
+  }
+  assert.equal(scene(101.99).count,6);
+  for(const t of [102,103,106,duration]){
+    assert.equal(scene(t).count,7);
+    assert.deepEqual(scene(t).cube.snapshot(),board);
+    assert.ok(Math.max(...shades(t))<.21);
+  }
+  assert.deepEqual(scene(103).camera.slice(0,2),[45,-29]);
+  assert.deepEqual(scene(106).camera.slice(0,2),[225,29]);
 });

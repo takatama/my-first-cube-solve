@@ -1,7 +1,7 @@
 import {Cube,IS,MIRIS} from "../../src/engine/cube.js";
 import {observation} from "../../src/trainer/fixtures.js";
 
-export const yellowStart=44, yellowEnd=52.5, sidesStart=55, cornersStart=71, duration=88.5;
+export const yellowStart=44, yellowEnd=52.5, sidesStart=55, cornersStart=71, finalStart=88.5, duration=107.5;
 const movie=observation(4);
 const landings=[1.5,2.5,3,3.5,4,4.5,5,8,8.5,9,10,10.5,11];
 export const goals=movie.stages.slice(0,2).map(stage=>landings[stage.end-1]);
@@ -19,6 +19,7 @@ const keys=[[0,-42,14,68],[1.5,31,28,82],[3,43,36,80],[4.6,134,39,78],
   [5.45,136,55,86],[6.1,136,55,86],[7.4,31,26,79],[8,30,19,80],
   [9,58,10,80],[10,150,-19,79],[11,227,-33,80],[12,226,-56,86],[14,209,-49,88]];
 export function scene(t){
+  if(t>=finalStart)return finalScene(t);
   if(t>=cornersStart)return cornersScene(t);
   if(t>=sidesStart)return sidesScene(t);
   if(t>=yellowStart)return yellowScene(t);
@@ -201,4 +202,41 @@ function cornersScene(t){
     token==="D" ? "下の段を回そう" : "下の段を戻そう";
   return {token,hand,cube,caption,beatProgress:progress,count:5,
     camera:[yaw,pitch,89],fraction:ease((progress-.12)/.88)};
+}
+
+// Keep the two twists in the same solve. Pause on the solid yellow face
+// before the last D2 aligns its side colors with their centers.
+const finalMoves=movie.moves.slice(cornerStart+cornerMoves.length);
+const finalHands=handGroups(finalMoves);
+let finalTime=92.5,finalBoard=after;
+const finalTurns=finalMoves.map((token,i)=>{
+  const hand=finalHands[i],length=hand ? .25 : token==="D2" ? 1 : .5;
+  if(token==="D2")finalTime+=1.5;
+  const turn={token,hand,cube:finalBoard,at:finalTime,length};
+  finalTime+=length;
+  finalBoard=finalBoard.turn(token);
+  return turn;
+});
+
+function finalScene(t){
+  const base={final:true,count:6,fraction:0};
+  if(t<finalTurns[0].at){
+    const first=t<90.5;
+    const yaw=-45-90*ease((t-finalStart)/.65)-90*ease((t-90.15)/.7);
+    return {...base,cube:after,corner:first?"DBL":"DRB",camera:[yaw,-29,89],
+      caption:first?"黄色が横を向いてる":"こっちも横向き！"};
+  }
+  const next=finalTurns.find(turn=>t<turn.at+turn.length);
+  if(!next){
+    const age=t-finalTime,orbit=ease((age-1.4)/1.7);
+    return {...base,count:7,cube:finalBoard,clearAge:age,
+      camera:[45+180*orbit,-29+58*orbit,89],caption:"６面そろった！"};
+  }
+  const {token,hand,cube,at,length}=next;
+  const progress=clamp((t-at)/length);
+  const yaw=135-90*ease((t-92.5)/.5);
+  const pitch=-29+58*ease((t-92.5)/.75)-58*ease((t-99.5)/.7);
+  return {...base,cube,token:t<at?null:token,hand,beatProgress:progress,
+    fraction:ease((progress-.12)/.88),camera:[yaw,pitch,89],
+    caption:hand?"":token!=="D2"?"下の段を回そう":t<at?"黄色はそろった。横は？":"下の段を半回転！"};
 }

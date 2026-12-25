@@ -3,21 +3,21 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MirIS｜デイジーからさらに３コーナーまで</title>
+<title>MirIS｜デイジーから６面完成まで</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#06172b;color:white;font:14px system-ui;display:grid;place-items:center;min-height:100svh}
 main{width:min(100%,(100svh - 88px)*.5625,540px)}canvas{display:block;width:100%;cursor:pointer}
 nav{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px}
 button{font:inherit;background:#143755;color:white;border:0;border-radius:18px;padding:8px 7px;cursor:pointer}
-output{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}button{white-space:nowrap}
+output{font-size:clamp(10px,3.3vw,12px);white-space:nowrap;font-variant-numeric:tabular-nums}button{white-space:nowrap}
 #play{background:#62f5d5;color:#032141;font-weight:bold}input{width:96%;display:block;margin:10px auto;accent-color:#61f4d4}
 .stills{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;width:min(100%,650px)}.stills canvas{cursor:auto;min-width:0}
 @media(min-width:900px){.stills{grid-template-columns:repeat(4,1fr);width:min(100%,210svh,1600px)}}
 </style>
 <main>
-<canvas width="1080" height="1920" aria-label="デイジーからさらに３コーナーまでの88.5秒の動画"></canvas>
-<input type="range" min="0" max="88.5" step=".01" value="0" aria-label="再生位置">
-<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 88.5秒</output><button id="mute">音あり</button></nav>
+<canvas width="1080" height="1920" aria-label="デイジーから６面完成までの107.5秒の動画"></canvas>
+<input type="range" min="0" max="107.5" step=".01" value="0" aria-label="再生位置">
+<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 107.5秒</output><button id="mute">音あり</button></nav>
 </main>
 <script type="module" src="./player.js"></script>
 </html>

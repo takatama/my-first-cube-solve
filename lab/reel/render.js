@@ -152,20 +152,23 @@ export function draw(canvas,t){
     label(c,text,270,754,37,ink,456);
   }
   else if(extended && !clear)drawHand(c,state);
-  else if(clear){
-    for(let i=0;i<28;i++){
-      const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);
-      c.save();c.translate(270+r*Math.cos(a),485+r*Math.sin(a)+age*age*72);
-      c.rotate(a+age*5);c.globalAlpha=1-ease(age/1.4);
-      box(c,-4,-9,8,18,1,[lemon,cream,ink,"#ff6b69"][i%4]);c.restore();
-    }
-    const s=.65+.35*ease(age/.15)+.13*Math.sin(Math.PI*ease(age/.32));
-    c.save();c.translate(270,763);c.rotate(-.064);c.scale(s,s);c.transform(1,0,-.2,1,0,0);
-    box(c,-161,-35,330,85,4,cream);box(c,-165,-42,330,85,4,lemon);
-    label(c,"CLEAR!",0,-5,68,ink,300);c.restore();
-  }else{
-    label(c,intro?"はじめの４ステップ":second?"横の色を合わせて、下へ":"黄色のまわりに白を４枚",270,756,31,ink,452);
+  else if(clear)drawClear(c,age);
+  else{
+    label(c,intro?"７ステップで挑戦！":second?"横の色を合わせて、下へ":"黄色のまわりに白を４枚",270,756,31,ink,452);
   }
+}
+
+function drawClear(c,age){
+  for(let i=0;i<28;i++){
+    const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);
+    c.save();c.translate(270+r*Math.cos(a),485+r*Math.sin(a)+age*age*72);
+    c.rotate(a+age*5);c.globalAlpha=1-ease(age/1.4);
+    box(c,-4,-9,8,18,1,[lemon,cream,ink,"#ff6b69"][i%4]);c.restore();
+  }
+  const s=.65+.35*ease(age/.15)+.13*Math.sin(Math.PI*ease(age/.32));
+  c.save();c.translate(270,763);c.rotate(-.064);c.scale(s,s);c.transform(1,0,-.2,1,0,0);
+  box(c,-161,-35,330,85,4,cream);box(c,-165,-42,330,85,4,lemon);
+  label(c,"CLEAR!",0,-5,68,ink,300);c.restore();
 }
 
 function drawHand(c,{demo,hand,token,beatProgress}){
@@ -230,10 +233,12 @@ export function drawCornerStill(canvas,state){
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
   drawMainBackground(c);
   box(c,67,107,406,48,24,ink);
-  label(c,"STEP  06 / 07",166,129,25,cream,180);
+  label(c,state.final?"STEP  07 / 07":"STEP  06 / 07",166,129,25,cream,180);
   for(let j=0;j<7;j++)box(c,273+j*26,128,20,7,4,j<state.count?lemon:"#67c9ca");
-  for(const dy of [6,0])label(c,"さらに３コーナー",270,209+dy,58,dy?cream:ink,450);
+  const title=state.count===7?"６面そろった！":state.final?"最後の２コーナー":"さらに３コーナー";
+  for(const dy of [6,0])label(c,title,270,209+dy,58,dy?cream:ink,450);
   c.save();c.translate(270,474);drawCube(c,state,0);c.restore();
-  if(state.hand)drawHand(c,state);
+  if(state.clearAge!=null)drawClear(c,state.clearAge);
+  else if(state.hand)drawHand(c,state);
   else label(c,state.caption,270,754,37,ink,456);
 }

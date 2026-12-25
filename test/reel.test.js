@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {turn,petals} from "./harness/rules.js";
-import {shots,goals,scene,duration,beats,handGroups} from "../lab/reel/score.js";
+import {shots,goals,scene,duration,playback,beats,handGroups} from "../lab/reel/score.js";
 import {music,rate} from "../lab/reel/music.js";
 
 test("reel follows a continuous solve through both goals",()=>{
@@ -53,10 +53,12 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
           return document.querySelector("canvas").toDataURL();
         };
         const a=seek(5.6),b=seek(12);
-        const first=seek(83),second=seek(85),third=seek(87);
-        if(first===second || second===third || first!==seek(83))return false;
-        const finish=seek(106),nav=document.querySelector("nav");
-        if(nav.scrollWidth>nav.clientWidth || finish===seek(100) || finish!==seek(106))return false;
+        const align=seek(28),insert=seek(34);
+        if(align===insert || align!==seek(28))return false;
+        const first=seek(93),second=seek(95),third=seek(97);
+        if(first===second || second===third || first!==seek(93))return false;
+        const finish=seek(116),nav=document.querySelector("nav");
+        if(nav.scrollWidth>nav.clientWidth || finish===seek(110) || finish!==seek(116))return false;
         return a!==b && a===seek(5.6);
       })()`));
       // Inspect painted pixels on both sides of each cut and after a backward seek.
@@ -84,7 +86,7 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
   },{virtual:false});
 });
 
-import {draw,goalShade,drawCornerStill} from "../lab/reel/render.js";
+import {draw as paintReel,drawScore as draw,goalShade,drawCornerStill} from "../lab/reel/render.js";
 
 // Record the overlay actually painted on each of the 27 visible stickers.
 function shades(t){
@@ -206,14 +208,14 @@ test("each step 3 turn continues the same board and only the final slot advances
 });
 
 test("the reel keeps Japanese hand names across demos and repetitions, reserving MirIS for the intro",()=>{
-  function caption(t){
+  function caption(t,paint=draw){
     const words=[];
     let bars=0;
     const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
       fillText(text,x,y){if(y===0)words.push(text)},
       roundRect(x,y,w,h){if(y===811 && w===48 && h===9)bars++}
     },{get:(o,k)=>o[k]??(()=>{})});
-    draw({width:540,height:960,getContext:()=>c},t);
+    paint({width:540,height:960,getContext:()=>c},t);
     return {bars,words:words.filter(w=>/IS|右の４手|左の４手|^×/.test(w))};
   }
   assert.match(caption(.5).words[0],/^MirIS\s+\//);
@@ -223,10 +225,10 @@ test("the reel keeps Japanese hand names across demos and repetitions, reserving
     assert.deepEqual(caption(t),{bars:4,words:[name,name,name]},"at "+t);
   }
   for(let t=20;t<duration;t+=.125){
-    const {hand}=scene(t);
+    const {hand}=playback(t).state;
     const expected=hand?[hand.left?"左の４手":"右の４手"]:[];
     if(hand?.repeats>1)expected.push("×"+hand.repeats);
-    assert.deepEqual(caption(t),{bars:0,words:expected},"at "+t);
+    assert.deepEqual(caption(t,paintReel),{bars:0,words:expected},"at "+t);
   }
   for(const {at,end} of beats.filter(b=>b.at>=22)){
     const t=(at+end)/2;
@@ -440,8 +442,8 @@ test("every reel frame keeps the cube centered, at one scale and clear of text",
   for(let i=0;i<=duration*30;i++){
     time=i/30;
     x=y=faces=0;
-    sceneSlot=scene(time).slot;
-    draw({width:540,height:960,getContext:()=>ctx},time);
+    sceneSlot=playback(time).state.slot;
+    paintReel({width:540,height:960,getContext:()=>ctx},time);
     assert.ok(faces>=9,"missing cube at "+time);
   }
 });
@@ -527,4 +529,51 @@ test("all four slot views are reachable on a phone and visible together on deskt
       }
     }
   },{virtual:false});
+});
+
+test("playback pauses on aligned stickers and keeps every original turn in order",async()=>{
+  let extra=0;
+  for(const [time,length,side,piece] of [[24.5,1.5,null,"GO"],[25.5,2,"L","GO"],
+    [27.5,1.5,null,"GO"],[28,2,"R","GO"],[34.5,1,"L","BO"],[39.75,1,"R","BR"],[40.75,1,"L","BR"]]){
+    const start=time+extra,mid=start+length/2;
+    const {state}=playback(mid);
+    for(const t of [start,mid,start+length-.01]){
+      assert.deepEqual(playback(t).state.cube.snapshot(),scene(time).cube.snapshot());
+      assert.equal(playback(t).state.fraction,0);
+    }
+    assert.equal(state.attention.time,time);
+    const cube=state.cube;
+    if(side){
+      assert.equal(state.hand.left,side==="L");
+      assert.equal(state.camera[0],side==="L"?-20:20);
+      assert.equal([cube.sticker("F","F"),cube.sticker(side,side)].sort().join(""),piece);
+      if(cube.locate(piece)==="UF"){
+        assert.equal(cube.sticker("UF","F"),cube.sticker("F","F"));
+        assert.equal(cube.sticker("UF","U"),cube.sticker(side,side));
+      }else{
+        const pos=side==="L"?"ULF":"UFR";
+        assert.equal(cube.locate(piece+"W"),pos);
+        assert.equal(cube.sticker(pos,"F"),"W");
+        for(const face of ["U",side])assert.equal(cube.sticker(pos,face),cube.sticker("U"+side,face));
+      }
+    }
+    const labels=[];
+    let dashed=false;
+    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+      fillText(s){labels.push(s)},setLineDash(){dashed=true}},{get:(o,k)=>o[k]??(()=>{})});
+    paintReel({width:540,height:960,getContext:()=>c},mid);
+    assert.equal(dashed,!!side);
+    if(side)assert.ok(labels.includes(side==="L"?"左の４手":"右の４手"));
+    extra+=length;
+    assert.equal(playback(start+length).time,time);
+  }
+  assert.equal(duration,117.5);
+  let prev=0;
+  for(let i=0;i<=duration*32;i++){
+    const {time,state}=playback(i/32);
+    assert.ok(time>=prev && time-prev<=1/32);
+    assert.deepEqual(state.cube.snapshot(),scene(time).cube.snapshot());
+    prev=time;
+  }
+  assert.equal(prev,107.5);
 });

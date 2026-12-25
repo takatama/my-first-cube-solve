@@ -1,4 +1,4 @@
-import {draw,drawCornerStill} from "./render.js";
+import {draw,drawScore,drawCornerStill} from "./render.js";
 import {duration,cornerStills,slotViews} from "./score.js";
 import {music,rate} from "./music.js";
 const $=s=>document.querySelector(s);
@@ -77,7 +77,7 @@ if(stills==="finish" || stills==="slots"){
     figure.id=id;
     const frame=canvas.cloneNode();
     frame.setAttribute("aria-label",view?.caption??id+"案　デイジー完成　"+name);
-    draw(frame,view?.time??5.8,view??id);
+    drawScore(frame,view?.time??5.8,view??id);
     figure.append(frame);
     main.append(figure);
   }

@@ -1,4 +1,4 @@
-import {duration,yellowStart,shots,goals,beats,slotTimes} from "./score.js";
+import {duration,scoreDuration,slotHolds,yellowStart,shots,goals,beats,slotTimes} from "./score.js";
 export const rate=44100;
 function originalTrack(duration){
   const pcm=new Float32Array(rate*duration);
@@ -33,9 +33,9 @@ function originalTrack(duration){
 }
 
 // Reuse the recorded timing of the two demonstrations and the slot finish.
-export function music(){
+function scoreTrack(){
   const source=originalTrack(yellowStart);
-  const track=new Float32Array(rate*duration);
+  const track=new Float32Array(rate*scoreDuration);
   track.set(source);
   let offset=source.length;
   for(const [start,end] of [
@@ -53,5 +53,29 @@ export function music(){
     }
     offset+=clip.length;
   }
+  return track;
+}
+
+// Leave the landing sound intact, then reuse a quiet section of the existing
+// recording during each hold. Resume at exactly the same sample.
+export function music(){
+  const source=scoreTrack(),track=new Float32Array(rate*duration);
+  let cursor=0,offset=0;
+  const fade=176;
+  for(const {time,length} of slotHolds){
+    const cut=Math.round((time+.12)*rate),n=length*rate;
+    track.set(source.subarray(cursor,cut),cursor+offset);
+    const start=cut+offset;
+    track.set(source.subarray(12*rate,12*rate+n),start);
+    for(let i=0;i<fade;i++){
+      track[start-1-i]*=i/fade;
+      track[start+i]*=i/fade;
+      track[start+n-1-i]*=i/fade;
+      source[cut+i]*=i/fade;
+    }
+    cursor=cut;
+    offset+=n;
+  }
+  track.set(source.subarray(cursor),cursor+offset);
   return track;
 }

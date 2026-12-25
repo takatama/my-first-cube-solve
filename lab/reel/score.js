@@ -1,7 +1,7 @@
 import {Cube,IS,MIRIS} from "../../src/engine/cube.js";
 import {observation} from "../../src/trainer/fixtures.js";
 
-export const yellowStart=44, yellowEnd=52.5, sidesStart=55, cornersStart=71, finalStart=88.5, duration=107.5;
+export const yellowStart=44, yellowEnd=52.5, sidesStart=55, cornersStart=71, finalStart=88.5, scoreDuration=107.5;
 const movie=observation(4);
 const landings=[1.5,2.5,3,3.5,4,4.5,5,8,8.5,9,10,10.5,11];
 export const goals=movie.stages.slice(0,2).map(stage=>landings[stage.end-1]);
@@ -247,3 +247,32 @@ export const slotViews=[
   {time:27.5,yaw:-45,name:"ペア",caption:"辺と角が上でペアに！",bright:["ULF:U","ULF:F","ULF:L","UF:U","UF:F"]},
   {time:28,yaw:20,name:"入れる",caption:"白を手前に。枠は右",bright:["UFR:U","UFR:F","UFR:R","UR:U","UR:R","F:F","R:R"]}
 ];
+
+// Play the existing score unchanged between holds. The later pairs approach
+// from the other side. Keep the second pair's two consecutive sets together.
+const insertLeft=["ULF:U","ULF:F","ULF:L","UL:U","UL:L","F:F","L:L"];
+export const slotHolds=[
+  ...slotViews.map((view,i)=>({...view,length:i%2?2:1.5})),
+  {time:34.5,length:1,yaw:-20,caption:"白を手前に。枠は左",bright:insertLeft},
+  {time:39.75,length:1,yaw:20,caption:"青を縦に。枠は右",bright:["UF:F","UF:U","F:F","R:R","DFR:F","DFR:R"]},
+  {time:40.75,length:1,yaw:-20,caption:"白を手前に。枠は左",bright:insertLeft}
+];
+export const duration=slotHolds.reduce((t,view)=>t+view.length,scoreDuration);
+
+export function playback(t){
+  for(const view of slotHolds){
+    if(t<view.time)break;
+    const elapsed=t-view.time;
+    if(elapsed<view.length){
+      const state=scene(view.time);
+      const weight=ease(Math.min(elapsed,view.length-elapsed)/.2);
+      const [yaw,pitch]=state.camera;
+      state.camera=[yaw+(view.yaw-yaw)*weight,pitch+(24-pitch)*weight];
+      state.attention=view;
+      state.emphasis=weight;
+      return {time:view.time,state};
+    }
+    t-=view.length;
+  }
+  return {time:t,state:scene(t)};
+}

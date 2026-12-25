@@ -1,6 +1,6 @@
 import {faceNormals,moveGeometry,stickerGeometry} from "../../src/engine/cube.js";
 import {rotatePoint} from "../../src/trainer/diagram.js";
-import {scene,goals,ease,yellowEnd,cornersStart} from "./score.js";
+import {scene,playback,goals,ease,yellowEnd,cornersStart} from "./score.js";
 
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
@@ -35,12 +35,15 @@ const unit=89*.935;
 function drawFramedCube(c,state,focus){
   c.save();c.translate(270,474);
   drawCube(c,state,focus);
-  if(state.attention && state.hand)outlineSlot(c,state.camera,true);
+  if(state.attention && state.hand){
+    c.globalAlpha=state.emphasis??1;
+    outlineSlot(c,state.camera,true);
+  }
   else if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
   c.restore();
 }
 
-function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,attention},focus){
+function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,attention,emphasis=1},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -68,7 +71,7 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
-        if(attention)shade=attention.bright.includes(position+":"+face) ? 0 : .62;
+        if(attention)shade+=((attention.bright.includes(position+":"+face) ? 0 : .62)-shade)*emphasis;
         if(corner)shade=position===corner ? 0 : .68;
         if(compareSides){
           const pair="FRBL".includes(face) && (position===face || position==="U"+face);
@@ -130,9 +133,14 @@ function drawMainBackground(c){
 
 const handName=left=>left?"左の４手":"右の４手";
 
-export function draw(canvas,t,preview){
-  if(t>=cornersStart)return drawCornerStill(canvas,scene(t));
-  const c=canvas.getContext("2d"),state=scene(t);
+export function draw(canvas,t){
+  const {time,state}=playback(t);
+  drawScore(canvas,time,undefined,state);
+}
+
+export function drawScore(canvas,t,preview,state=scene(t)){
+  if(t>=cornersStart)return drawCornerStill(canvas,state);
+  const c=canvas.getContext("2d");
   if(preview?.bright){
     state.attention=preview;
     state.camera=[preview.yaw,24];
@@ -160,7 +168,7 @@ export function draw(canvas,t,preview){
   drawFramedCube(c,state,focus);
   if(state.attention){
     if(state.hand)drawHand(c,state);
-    label(c,preview.caption,270,state.hand?825:750,31,ink,474);
+    label(c,state.attention.caption,270,state.hand?825:750,31,ink,474);
     return;
   }
   if(preview)return drawFinishPreview(c,preview);

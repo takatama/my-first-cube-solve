@@ -666,3 +666,43 @@ for(const [start,from,to,shade] of [[54,[-20,24],[48,35],.39],[65,[-45,57],[45,2
     assert.equal(lastShade,shade);
   });
 }
+
+test("camera and grip never combine to swing the cube back during a vertical-axis regrip",()=>{
+  // Measure the apparent angle, including both the camera and the turning
+  // cube. The camera alone can move smoothly while the picture reverses.
+  let grip,checked=0;
+  for(let i=0;i<=duration*120;i++){
+    const t=i/120,{state}=playback(t);
+    if(grip && state.token!==grip.token){
+      const end=state.camera[0]+grip.turn;
+      const travel=grip.travel+Math.abs(end-grip.last);
+      assert.ok(travel<=Math.abs(end-grip.start)+.01,"backtracking at "+grip.time+"s: "+travel+" degrees");
+      checked++;
+      grip=null;
+    }
+    if(!/^y/.test(state.token))continue;
+    const yaw=state.camera[0];
+    grip??={time:t,token:state.token,turn:state.token==="y"?90:-90,start:yaw,last:yaw,travel:0};
+    const apparent=yaw+grip.turn*state.fraction;
+    grip.travel+=Math.abs(apparent-grip.last);
+    grip.last=apparent;
+  }
+  assert.equal(checked,8);
+});
+
+test("the yellow sticker ring stays horizontally anchored through the spare-slot regrip",()=>{
+  let anchor;
+  for(let i=0;i<=60;i++){
+    const t=58.5+i/120,ring=[];
+    let center;
+    const c=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      transform(a,b,c,d,x){center=x},
+      arc(x,y,r){if(r<1)ring.push(center)}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    paintReel({width:540,height:960,getContext:()=>c},t);
+    assert.equal(ring.length,1);
+    anchor??=ring[0];
+    assert.ok(Math.abs(ring[0]-anchor)<.01,"ring drift at "+t+"s: "+(ring[0]-anchor));
+  }
+});

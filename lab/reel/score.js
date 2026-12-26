@@ -142,13 +142,16 @@ const yellowTurns=moves.map((token,i)=>({
   token,hand:groups[i],before:yellowBase.apply(moves.slice(0,i)),
   at:45.5+i*.5+(i>=4?1:0)+(i>=6?1:0)
 }));
+const yellowGrip=yellowTurns.find(turn=>turn.token==="y");
 const yellowResult=yellowBase.apply(moves);
 function yellowScene(t){
   const next=yellowTurns.find(b=>t<b.at+.5);
   const active=next && t>=next.at;
-  const fraction=active?ease((t-next.at-.16)/.34):0;
-  const inSlot=t>=47.5 && t<48.5;
-  const orbit=ease((t-48.5)/.5);
+  // Rotate the grip and camera together so the tracked sticker stays
+  // anchored. Only face turns have a lead-in before the motion starts.
+  const orbit=ease((t-yellowGrip.at)/.5);
+  const fraction=!active ? 0 : next===yellowGrip ? orbit : ease((t-next.at-.16)/.34);
+  const inSlot=t>=47.5 && t<yellowGrip.at;
   const lower=ease((t-46.5)/1);
   const rise=ease((t-51)/1.5);
   return {yellow:true,target:next?yellowTarget:null,inSlot,

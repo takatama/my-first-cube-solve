@@ -230,7 +230,7 @@ test("the reel keeps Japanese hand names across demos and repetitions, reserving
   }
   for(let t=20;t<duration;t+=.125){
     const {hand}=playback(t).state;
-    const expected=hand?[hand.left?"左の４手":"右の４手"]:[];
+    const expected=hand && !(t>=27 && t<29)?[hand.left?"左の４手":"右の４手"]:[];
     if(hand?.repeats>1)expected.push("×"+hand.repeats);
     assert.deepEqual(caption(t,paintReel),{bars:0,words:expected},"at "+t);
   }
@@ -517,11 +517,12 @@ test("first slot cues follow the green-orange pair and the same destination acro
     },{get:(o,k)=>o[k]??(()=>{})});
     draw({width:540,height:960,getContext:()=>c},view.time,view);
     assert.equal(shades.length,view.bright.length);
-    assert.deepEqual(labels.filter(s=>s.endsWith("の４手")),i===1?["左の４手"]:i===3?["右の４手"]:[]);
-    assert.equal(dashed,i===1 || i===3);
+    assert.deepEqual(labels.filter(s=>s.endsWith("の４手")),i===3?["右の４手"]:[]);
+    assert.equal(dashed,i===3);
+    if(i===1)assert.ok(labels.includes("この２つをペアに！"));
     if(dashed){
       assert.equal(lines.length,6);
-      assert.ok(i===1?lines[0]<-60:lines[0]>60);
+      assert.ok(lines[0]>60);
       assert.ok(Math.min(...lines)<lines[0] && Math.max(...lines)>lines[0]);
     }
   }
@@ -568,13 +569,19 @@ test("playback pauses on aligned stickers and keeps every original turn in order
         for(const face of ["U",side])assert.equal(cube.sticker(pos,face),cube.sticker("U"+side,face));
       }
     }
-    const labels=[];
+    const labels=[],outline=[];
     let dashed=false;
     const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+      moveTo(x){outline.push(x)},lineTo(x){outline.push(x)},
       fillText(s){labels.push(s)},setLineDash(){dashed=true}},{get:(o,k)=>o[k]??(()=>{})});
     paintReel({width:540,height:960,getContext:()=>c},mid);
-    assert.equal(dashed,!!side);
-    if(side)assert.ok(labels.includes(side==="L"?"左の４手":"右の４手"));
+    assert.equal(dashed,!!side && time!==25.5);
+    if(time===25.5)assert.ok(labels.includes("この２つをペアに！"));
+    else if(side){
+      assert.equal(outline.length,6);
+      assert.ok(side==="L"?outline[0]<-60:outline[0]>60);
+      assert.ok(labels.includes(side==="L"?"左の４手":"右の４手"));
+    }
     extra+=length;
     assert.equal(playback(start+length).time,time);
   }
@@ -818,4 +825,38 @@ test("step six reveals matching colors once and holds still C through both camer
     assert.ok(t<=98?current<=previous:current>=previous,"lighting reversed at "+t);
     previous=current;
   }
+});
+
+test("the first pair cue circles only the orange edge and corner before the left moves",()=>{
+  function inspect(t){
+    const rings=[],words=[];
+    let center,dashed=false;
+    const ctx=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      transform(a,b,c,d,x,y){center=[x,y]},
+      arc(x,y,r){if(r<1)rings.push(center)},
+      setLineDash(){dashed=true},
+      fillText(s){words.push(s)}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    paintReel({width:540,height:960,getContext:()=>ctx},t);
+    return {rings,words:[...new Set(words)],dashed};
+  }
+  // Front face centers, projected at -20 degrees yaw and 24 degrees pitch.
+  const yaw=-20*Math.PI/180,pitch=24*Math.PI/180;
+  for(const t of [27.2,28,28.8]){
+    const {rings,words,dashed}=inspect(t);
+    assert.equal(rings.length,2);
+    assert.deepEqual(words,["STEP  03 / 07","この２つをペアに！"]);
+    assert.equal(dashed,false);
+    const {cube}=playback(t).state;
+    for(const [pos,x,y,piece] of [["UF",0,1,"GO"],["DLF",-1,-1,"GOW"]]){
+      assert.equal(cube.piece(pos),piece);
+      assert.equal(cube.sticker(pos,"F"),"O");
+      const px=83.215*(x*Math.cos(yaw)-1.5*Math.sin(yaw));
+      const py=83.215*((x*Math.sin(yaw)+1.5*Math.cos(yaw))*Math.sin(pitch)-y*Math.cos(pitch));
+      assert.ok(rings.some(([u,v])=>Math.hypot(u-px,v-py)<.01),pos);
+    }
+  }
+  for(const t of [26.99,29,32,34,42,48,50])assert.deepEqual(inspect(t).rings,[]);
+  assert.ok(inspect(29).words.includes("左の４手"));
 });

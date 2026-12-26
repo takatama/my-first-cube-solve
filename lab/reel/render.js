@@ -40,7 +40,7 @@ function drawFramedCube(c,state,focus){
     c.globalAlpha=1-ease(state.transition.mix*4);
     outlineSlot(c,state.camera,false);
   }
-  else if(state.attention && state.hand){
+  else if(state.attention && state.hand && !state.attention.pairRings){
     c.globalAlpha=state.emphasis??1;
     outlineSlot(c,state.camera,true);
   }
@@ -127,7 +127,8 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
         if(cue && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-.463,-.463,.926,.926,.098,"rgba(0,13,44,"+shade+")");
         c.strokeStyle="#ffffff46";c.lineWidth=.012;c.stroke();
-        if(marked){
+        if(marked || attention?.pairRings?.includes(position+":"+face)){
+          if(attention)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
           c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
@@ -196,7 +197,8 @@ export function drawScore(canvas,t,preview,state=scene(t)){
   if(state.demo)label(c,"基本の動き",270,129,25,cream);
   else label(c,state.sides?"STEP  05 / 07":state.yellow?"STEP  04 / 07":extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
   if(!intro && !state.demo)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
-  const title=state.sides?"黄色十字の位置":state.yellow?"黄色十字":state.demo?handName(state.left):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
+  const pairCue=state.attention?.pairRings;
+  const title=pairCue?state.attention.caption:state.sides?"黄色十字の位置":state.yellow?"黄色十字":state.demo?handName(state.left):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
   const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
   for(const dy of [6,0])label(c,title,270+slide,209+dy,extended?(state.demo||state.yellow?74:60):intro?62:80,dy?cream:ink,450);
   c.save();c.translate(270,699);c.scale(1,.105);
@@ -205,6 +207,7 @@ export function drawScore(canvas,t,preview,state=scene(t)){
   c.fillStyle=shadow;c.fillRect(-180,-180,360,360);c.restore();
   const focus=state.yellow?ease(age/.2):extended?0:ease(age/.2)*(second?1:ease((changeAt-t)/.2));
   drawFramedCube(c,state,focus);
+  if(pairCue)return;
   if(state.attention){
     if(state.hand)drawHand(c,state);
     label(c,state.attention.caption,270,state.hand?825:750,31,ink,474);

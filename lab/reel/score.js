@@ -278,7 +278,8 @@ function finalScene(t){
 // First-slot storyboard. Freeze the real board before each next turn.
 export const slotViews=[
   {time:24.5,name:"下の段",caption:"下の段で２色がそろった！",bright:["DF:F","DFR:F","DFR:R","DR:R"]},
-  {time:25.5,name:"辺を合わせる",caption:"オレンジを縦に。枠は左",bright:["UF:F","UF:U","F:F","L:L","DLF:F","DLF:L"]},
+  {time:25.5,name:"辺を合わせる",caption:"この２つをペアに！",pairRings:["UF:F","DLF:F"],
+    bright:["UF:F","UF:U","F:F","L:L","DLF:F","DLF:L"]},
   {time:27.5,name:"ペア",caption:"辺と角が上でペアに！",bright:["ULF:U","ULF:F","ULF:L","UF:U","UF:F"]},
   {time:28,name:"入れる",caption:"白を手前に。枠は右",bright:["UFR:U","UFR:F","UFR:R","UR:U","UR:R","F:F","R:R"]}
 ];

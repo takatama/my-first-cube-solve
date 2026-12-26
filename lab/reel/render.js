@@ -103,8 +103,8 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
         }
         if(corner)shade=position===corner ? 0 : .68;
         if(compareSides){
-          const pair="FRBL".includes(face) && (position===face || position==="U"+face);
-          shade=pair ? 0 : face==="U" && position.length<=2 ? .24 : .68;
+          const column="FRBL".includes(face) && (position===face || position==="U"+face || position==="D"+face);
+          shade=column ? 0 : face==="U" && position.length<=2 ? .24 : .68;
         }
         if(yellow)shade=yellowShade(cube,position,face,marked,focus);
         if(slot)shade=slotShade(cube,slot,position,face);

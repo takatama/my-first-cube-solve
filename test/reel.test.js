@@ -312,10 +312,15 @@ test("step five compares both sides of the same cross and finishes only after al
   for(const [time,yaw] of [[56,45],[59,225],[67,135],[69.5,315]]){
     assert.equal(scene(time).count,time<66?4:5);
     assert.equal(scene(time).camera[0],yaw);
+    const frame=scene(time).cube.snapshot();
+    for(const f of "FRBL"){
+      assert.equal(frame[f]["D"+f],frame[f][f]);
+      assert.equal(frame.D["D"+f],"W");
+    }
     const values=shades(time);
-    assert.equal(values.filter(a=>a===0).length,4);
+    assert.equal(values.filter(a=>a===0).length,6);
     assert.equal(values.filter(a=>a===.24).length,5);
-    assert.equal(values.filter(a=>a===.68).length,18);
+    assert.equal(values.filter(a=>a===.68).length,16);
   }
   assert.ok(music().slice(55*rate).some(v=>v>.1));
 });

@@ -71,12 +71,13 @@ if(stills==="finish" || stills==="slots" || stills==="faces"){
   links.setAttribute("aria-label",slots?"注目する場所":"完成演出の比較");
   main.className=faces?"finish faces":slots?"finish slots":"finish";
   main.replaceChildren(links);
-  const options=faces?[["A","角のみ",pose],["B","角とそろった面",{...pose,showSolvedFaces:true}]]:
+  const options=faces?[["A","角のみ",pose],["B","角とそろった面",{...pose,showSolvedFaces:true}],
+    ["C","角とそろった色",{...pose,showMatchingStickers:true}]]:
     slots?slotViews.map((v,i)=>["ABCD"[i],v.name,v]):[["A","達成感"],["B","形を覚える"],["C","次の目標"]];
   for(const [id,name,view] of options){
     const link=document.createElement("a"),figure=document.createElement("figure");
     link.href="#"+id;
-    link.textContent=slots?name:id+"　"+name;
+    link.textContent=slots?name:id+(faces?" ":"　")+name;
     links.append(link);
     figure.id=id;
     const frame=canvas.cloneNode();

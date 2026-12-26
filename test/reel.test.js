@@ -768,16 +768,35 @@ test("corner comparison keeps the corner brightest and lifts only complete faces
   }
 });
 
+test("corner still C lights matching stickers even on unfinished faces",async()=>{
+  const {cornerStills}=await import("../lab/reel/score.js");
+  for(const state of cornerStills.slice(1)){
+    const board=state.cube.snapshot();
+    const visible=[...state.corner];
+    const wrong=visible.flatMap(f=>Object.values(board[f]).filter(color=>color!==board[f][f])).length;
+    const original=shades(state),faces=shades({...state,showSolvedFaces:true});
+    const levels=shades({...state,showMatchingStickers:true});
+    assert.equal(levels.filter(v=>v===.68).length,wrong);
+    assert.equal(levels.filter(v=>v===.36).length,24-wrong);
+    for(const [i,v] of levels.entries()){
+      assert.equal(v===0,original[i]===0);
+      if(faces[i]===.36)assert.equal(v,.36);
+    }
+  }
+});
+
 test("corner lighting comparison switches in place on phones and fits on desktop",async()=>{
   await withBrowser(async({cdp,navigate,evaluate,tap})=>{
     for(const [width,height] of [[320,568],[390,844],[1280,800]]){
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<800});
-      await navigate("lab/reel/?stills=faces&width="+width+"#B","main.faces");
+      await navigate("lab/reel/?stills=faces&width="+width+"#C","main.faces");
       assert.ok(await evaluate(`document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight &&
-        document.querySelectorAll("canvas").length===2 && document.querySelector("#B canvas").clientWidth>0 &&
-        document.querySelector("#A canvas").toDataURL()!==document.querySelector("#B canvas").toDataURL()`));
-      if(width<800)await tap('a[href="#A"]');
-      await until(()=>evaluate('document.querySelector("#A canvas").clientWidth>0'),"original corner view");
+        document.querySelector("#C canvas").clientWidth>0 &&
+        new Set([...document.querySelectorAll("canvas")].map(c=>c.toDataURL())).size===3`));
+      for(const id of ["B","A","C"]){
+        if(width<800)await tap('a[href="#'+id+'"]');
+        await until(()=>evaluate('document.querySelector("#'+id+' canvas").clientWidth>0'),"corner view "+id);
+      }
     }
   });
 });

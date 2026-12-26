@@ -1,8 +1,13 @@
-import {draw,drawScore,drawCornerStill} from "./render.js";
-import {duration,cornerStills,slotViews} from "./score.js";
-import {music,rate} from "./music.js";
+import {draw as originalDraw,drawStory,drawScore,drawCornerStill} from "./render.js";
+import {duration as originalDuration,cornerStills,slotViews} from "./score.js";
+import {storyDuration} from "./story.js";
+import {music,storyMusic,rate} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
+const original=new URLSearchParams(location.search).get("version")==="original";
+const duration=original?originalDuration:storyDuration;
+const draw=original?originalDraw:drawStory;
+canvas.setAttribute("aria-label","デイジーから６面完成までの"+duration+"秒の動画");
 let audio,buffer,source,gain,start,id,time=0,muted=false;
 function show(t){
   time=t;slider.value=t;
@@ -25,7 +30,7 @@ function play(){
     audio=new AudioContext();
     gain=audio.createGain();gain.connect(audio.destination);
     buffer=audio.createBuffer(1,rate*duration,rate);
-    buffer.copyToChannel(music(),0);
+    buffer.copyToChannel(original?music():storyMusic(),0);
   }
   audio.resume();
   gain.gain.value=muted?0:1;

@@ -5,8 +5,8 @@ import {mkdtemp,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser} from "../test/harness/browser.js";
-import {duration} from "../lab/reel/score.js";
-import {music,rate} from "../lab/reel/music.js";
+import {storyDuration as duration} from "../lab/reel/story.js";
+import {storyMusic as music,rate} from "../lab/reel/music.js";
 
 const fps=30;
 const dir=await mkdtemp(join(tmpdir(),"miris-film-"));
@@ -23,7 +23,7 @@ try{
     try{
       for(let i=0;i<duration*fps;i++){
         const data=await evaluate(`(async()=>{
-          const {draw}=await import("/lab/reel/render.js");
+          const {drawStory:draw}=await import("/lab/reel/render.js");
           const canvas=document.querySelector("canvas");
           draw(canvas,${i/fps});
           return canvas.toDataURL().split(",")[1];

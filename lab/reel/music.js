@@ -1,3 +1,4 @@
+import {storyDuration} from "./story.js";
 import {duration,scoreDuration,slotHolds,yellowStart,shots,goals,beats,slotTimes} from "./score.js";
 export const rate=44100;
 function originalTrack(duration){
@@ -77,5 +78,31 @@ export function music(){
     offset+=n;
   }
   track.set(source.subarray(cursor),cursor+offset);
+  return track;
+}
+
+// Temporary edit of the existing score for the longer cut. Keep its pitch
+// and reuse whole beats. Per-turn sound synchronization is a separate pass.
+export function storyMusic(){
+  const source=music(),track=new Float32Array(rate*storyDuration);
+  const clips=[
+    [0,5],[0,5],[2,5],[5,8], // daisy
+    [8,11],[0,5],[0,5],[11,15], // cross
+    [20,24],[14,18],[24,27],[27,30],[17,20],[29,33],[33,37],
+    [38,45],[45,52], // remaining slots
+    [52,65],[65,80],[81,97],[97,112],
+    [112,117.5],[11,14],[5,8.5]
+  ];
+  let offset=0;
+  for(const [start,end] of clips){
+    const clip=source.subarray(start*rate,end*rate);
+    track.set(clip,offset);
+    for(let i=0;i<176;i++){
+      track[offset+i]*=i/176;
+      track[offset+clip.length-1-i]*=i/176;
+    }
+    offset+=clip.length;
+  }
+  if(offset!==track.length)throw Error("Incomplete story track");
   return track;
 }

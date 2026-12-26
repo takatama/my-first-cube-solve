@@ -2,6 +2,8 @@ import {faceNormals,moveGeometry,stickerGeometry} from "../../src/engine/cube.js
 import {rotatePoint} from "../../src/trainer/diagram.js";
 import {scene,playback,goals,ease,yellowEnd,cornersStart} from "./score.js";
 
+import {story} from "./story.js";
+
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
 const rad=Math.PI/180;
@@ -40,11 +42,15 @@ function drawFramedCube(c,state,focus){
     c.globalAlpha=1-ease(state.transition.mix*4);
     outlineSlot(c,state.camera,false);
   }
-  else if(state.attention && state.hand && !state.attention.pairRings){
+  else if(state.attention && state.hand && !state.attention.pairRings && !state.ringPiece){
     c.globalAlpha=state.emphasis??1;
     outlineSlot(c,state.camera,true);
   }
   else if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
+  if(state.spare){
+    c.globalAlpha=state.spare;
+    outlineSlot(c,state.camera,true);
+  }
   c.restore();
 }
 
@@ -68,7 +74,7 @@ function yellowShade(cube,position,face,marked,focus){
   return marked || top ? 0 : .39+.25*focus;
 }
 
-function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -127,7 +133,7 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
         if(cue && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-.463,-.463,.926,.926,.098,"rgba(0,13,44,"+shade+")");
         c.strokeStyle="#ffffff46";c.lineWidth=.012;c.stroke();
-        if(marked || attention?.pairRings?.includes(position+":"+face)){
+        if(marked || (ringPiece && cube.piece(position)===ringPiece && cube.sticker(position,face)==="W") || attention?.pairRings?.includes(position+":"+face)){
           if(attention)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
           c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
@@ -173,6 +179,34 @@ function drawMainBackground(c){
 }
 
 const handName=left=>left?"左の４手":"右の４手";
+
+export function drawStory(canvas,t){
+  const state=story(t),c=canvas.getContext("2d");
+  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
+  drawMainBackground(c);
+  box(c,67,107,406,48,24,ink);
+  if(t<3)label(c,"MirIS   /   7 STEPS",270,129,25,cream);
+  else{
+    label(c,"STEP  0"+state.step+" / 07",166,129,25,cream,180);
+    for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
+  }
+  const size=state.title.length<=5?74:60;
+  for(const dy of [6,0])label(c,state.title,270,208+dy,size,dy?cream:ink,465);
+  drawFramedCube(c,state,state.focus??0);
+  if(state.teaching){
+    const {beat,left}=state.hand;
+    const accent=left?"#1755d9":"#ff912e";
+    box(c,136,728,268,46,23,ink);
+    for(let i=0;i<4;i++)box(c,153+i*60,745,54,12,6,i===beat?accent:i<beat?cream:"#47738f");
+  }else if(state.clearAge!=null && state.clearAge<1.6){
+    c.save();
+    c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
+    drawClear(c,state.clearAge);
+    c.restore();
+  }else if(t>=58 && state.hand && !state.attention && !state.corner){
+    drawHand(c,state);
+  }
+}
 
 export function draw(canvas,t){
   const {time,state}=playback(t);

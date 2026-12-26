@@ -18,11 +18,26 @@ export const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const keys=[[0,-42,14],[1.5,31,28],[3,43,36],[4.6,134,39],
   [5.45,136,55],[6.1,136,55],[7.4,31,26],[8,30,19],
   [9,58,10],[10,150,-19],[11,227,-33],[12,226,-56],[14,209,-49]];
+// Orbit only while the board is resting. Take both endpoints from the
+// adjacent scenes so a framing adjustment cannot reopen a cut.
+function enterStep(state,from,elapsed,length){
+  const mix=ease(elapsed/length);
+  state.camera=from.camera.map((v,i)=>v+(state.camera[i]-v)*mix);
+  state.transition={from,mix};
+  return state;
+}
+
 export function scene(t){
   if(t>=finalStart)return finalScene(t);
   if(t>=cornersStart)return cornersScene(t);
-  if(t>=sidesStart)return sidesScene(t);
-  if(t>=yellowStart)return yellowScene(t);
+  if(t>=sidesStart){
+    const state=sidesScene(t);
+    return t<sidesStart+1 ? enterStep(state,yellowScene(sidesStart),t-sidesStart,1) : state;
+  }
+  if(t>=yellowStart){
+    const state=yellowScene(t);
+    return t<yellowStart+.8 ? enterStep(state,handsScene(yellowStart),t-yellowStart,.8) : state;
+  }
   if(t>=14)return handsScene(t);
   const shot=shots.find(s=>t<s.end);
   const i=keys.findLastIndex(k=>k[0]<=t);

@@ -606,3 +606,63 @@ test("step three holds its view through decisions, turns and completed slots",()
     if(state.slot)assert.equal(yaw,state.slot.edge==="LF"?-20:20);
   }
 });
+
+test("only the notebook cuts away from the continuous board and camera",()=>{
+  const cuts=[];
+  let prev=playback(0).state;
+  for(let i=1;i<=duration*120;i++){
+    const t=i/120,{state}=playback(t);
+    const yaw=Math.abs((state.camera[0]-prev.camera[0]+900)%360-180);
+    const pitch=Math.abs(state.camera[1]-prev.camera[1]);
+    if(yaw>5 || pitch>5)cuts.push(t);
+    if(state.cube!==prev.cube && ![14,17,20].includes(t)){
+      const b=prev.cube.snapshot();
+      const expected=prev.token && prev.fraction>.99 ? turn(b,prev.token) : b;
+      assert.deepEqual(state.cube.snapshot(),expected,"board at "+t);
+    }
+    prev=state;
+  }
+  assert.deepEqual(cuts,[14,17,20]);
+  assert.deepEqual(scene(14-.001).cube.snapshot(),scene(20).cube.snapshot());
+});
+
+// Follow the front center through changing face visibility and paint order.
+function frontShade(t){
+  const [yaw,pitch]=playback(t).state.camera.map(a=>a*Math.PI/180);
+  const x=-1.5*83.215*Math.sin(yaw),y=1.5*83.215*Math.cos(yaw)*Math.sin(pitch);
+  let center=false,value;
+  const c=new Proxy({
+    createLinearGradient(){return this},createRadialGradient(){return this},
+    transform(a,b,c,d,tx,ty){center=Math.hypot(tx-x,ty-y)<.01},
+    fill(){
+      const m=/^rgba\(0,13,44,(.+)\)$/.exec(this.fillStyle);
+      if(center && m)value=Number(m[1]);
+    }
+  },{get:(o,k)=>o[k]??(()=>{})});
+  paintReel({width:540,height:960,getContext:()=>c},t);
+  assert.ok(Number.isFinite(value),"front center at "+t);
+  return value;
+}
+
+for(const [start,from,to,shade] of [[54,[-20,24],[48,35],.39],[65,[-45,57],[45,28],0]]){
+  test("stationary board, smooth camera and lighting at "+start+"s",()=>{
+    const before=playback(start-.01).state;
+    assert.deepEqual(before.camera,from);
+    let previous=from,lastShade=frontShade(start-.01);
+    for(let i=0;i<=120;i++){
+      const t=start+i/120,{state}=playback(t);
+      assert.deepEqual(state.cube.snapshot(),before.cube.snapshot());
+      assert.ok(!state.token && !state.fraction);
+      for(const k of [0,1]){
+        const delta=state.camera[k]-previous[k];
+        assert.ok(delta*Math.sign(to[k]-from[k])>=-1e-8 && Math.abs(delta)<1.5,"camera at "+t);
+      }
+      const level=frontShade(t);
+      assert.ok(Math.abs(level-lastShade)<.025,"lighting at "+t);
+      lastShade=level;
+      previous=state.camera;
+    }
+    assert.deepEqual(previous,to);
+    assert.equal(lastShade,shade);
+  });
+}

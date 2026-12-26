@@ -35,7 +35,12 @@ const unit=89*.935;
 function drawFramedCube(c,state,focus){
   c.save();c.translate(270,474);
   drawCube(c,state,focus);
-  if(state.attention && state.hand){
+  if(state.transition?.from.slot && state.transition.mix<.25){
+    // Fade the old outline before its side goes behind the front face.
+    c.globalAlpha=1-ease(state.transition.mix*4);
+    outlineSlot(c,state.camera,false);
+  }
+  else if(state.attention && state.hand){
     c.globalAlpha=state.emphasis??1;
     outlineSlot(c,state.camera,true);
   }
@@ -43,7 +48,17 @@ function drawFramedCube(c,state,focus){
   c.restore();
 }
 
-function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,attention,emphasis=1},focus){
+function slotShade(slot,position,face){
+  if(position===slot.edge || position==="D"+slot.edge)return 0;
+  return position.length===1 && slot.edge.includes(face) ? .10 : .60;
+}
+
+function yellowShade(cube,position,face,marked,focus){
+  const top=face==="U" && position.length<=2 && cube.sticker(position,face)==="Y";
+  return marked || top ? 0 : .39+.25*focus;
+}
+
+function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,attention,emphasis=1,transition},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -77,18 +92,19 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
           const pair="FRBL".includes(face) && (position===face || position==="U"+face);
           shade=pair ? 0 : face==="U" && position.length<=2 ? .24 : .68;
         }
-        if(yellow){
-          const top=face==="U" && position.length<=2 && cube.sticker(position,face)==="Y";
-          shade=marked || top ? 0 : .39+.25*focus;
-        }
-        if(slot){
-          const pair=position===slot.edge || position==="D"+slot.edge;
-          shade=pair ? 0 : position.length===1 && slot.edge.includes(face) ? .10 : .60;
+        if(yellow)shade=yellowShade(cube,position,face,marked,focus);
+        if(slot)shade=slotShade(slot,position,face);
+        if(transition){
+          const {from,mix}=transition;
+          const old=from.slot ? slotShade(from.slot,position,face) :
+            yellowShade(from.cube,position,face,false,1);
+          shade=old+(shade-old)*mix;
         }
         if(cue && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-.463,-.463,.926,.926,.098,"rgba(0,13,44,"+shade+")");
         c.strokeStyle="#ffffff46";c.lineWidth=.012;c.stroke();
         if(marked){
+          if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
           c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
           c.strokeStyle=ink;c.lineWidth=.068;c.stroke();

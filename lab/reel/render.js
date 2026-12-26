@@ -1,5 +1,6 @@
 import {faceNormals,moveGeometry,stickerGeometry} from "../../src/engine/cube.js";
-import {rotatePoint} from "../../src/trainer/diagram.js";
+import {pieceTrace} from "../../src/lab/guidance.js";
+import {lessonConeHeight,rotatePoint} from "../../src/trainer/diagram.js";
 import {scene,playback,goals,ease,yellowEnd,cornersStart} from "./score.js";
 
 import {story} from "./story.js";
@@ -74,7 +75,7 @@ function yellowShade(cube,position,face,marked,focus){
   return marked || top ? 0 : .39+.25*focus;
 }
 
-function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -148,7 +149,69 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
       c.restore();
     }
   }
+  if(guide)drawLift(c,guide,X,Y);
 }
+
+// Use the same projected quarter turn and cone clearance as the Lab lessons.
+const lift=pieceTrace({sourceSticker:["RB","R"],moves:["B"]});
+function drawLift(c,{blocked,progress,opacity},X,Y){
+  const project=p=>[X(p),Y(p)];
+  const tip=({center,normal})=>project(center.map((v,i)=>v-lessonConeHeight*normal[i]));
+  function stroke(width,color){
+    c.lineJoin=c.lineCap="round";
+    c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  }
+  function cone(point){
+    const [x,y]=tip(point),[u,v]=project(point.center),h=Math.hypot(u-x,v-y);
+    c.save();c.translate(x,y);c.rotate(Math.atan2(x-u,v-y));
+    c.beginPath();c.moveTo(0,0);c.lineTo(-14,h);c.lineTo(14,h);c.closePath();
+    stroke(7,cream);c.fillStyle="#7c3aed";c.fill();
+    c.beginPath();c.moveTo(0,0);c.lineTo(0,h);c.lineTo(14,h);
+    c.fillStyle="#5b21b6";c.fill();
+    c.beginPath();c.ellipse(0,h,14,9,0,0,2*Math.PI);
+    c.fillStyle="#a78bfa";c.fill();stroke(3,cream);
+    c.restore();
+  }
+  c.save();c.globalAlpha=opacity;
+  c.beginPath();
+  c.moveTo(...project(lift[0].center));
+  for(let i=1;i<lift.length && i<=(lift.length-1)*progress;i++)
+    c.lineTo(...project(lift[i].center));
+  stroke(13,cream);stroke(7,"#7c3aed");
+  cone(lift[0]);
+  if(progress===1){
+    cone(lift.at(-1));
+    if(blocked){
+      c.translate(...tip(lift.at(-1)));
+      c.beginPath();c.moveTo(-13,-13);c.lineTo(13,13);c.moveTo(-13,13);c.lineTo(13,-13);
+      stroke(16,cream);stroke(9,"#ce2133");
+    }
+  }
+  c.restore();
+}
+
+function drawBeats(c,{hand,countIn,beatProgress}){
+  const beat=countIn?-1:hand.beat,accent=hand.left?"#1755d9":"#ff912e";
+  const jump=Math.sin(Math.PI*Math.min(1,beatProgress/.4));
+  for(let i=0;i<4;i++){
+    const active=i===beat,r=active?42+4*jump:31;
+    c.save();c.translate(120+i*100,active?771-12*jump:778);
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);
+    c.fillStyle=active?accent:i<beat?ink:"#dcfff5";c.fill();
+    c.lineWidth=active?6:3;c.strokeStyle=ink;c.stroke();
+    c.textAlign="center";c.textBaseline="middle";
+    c.font="900 "+(active?64:40)+"px sans-serif";
+    c.fillStyle=i<beat || active && hand.left?cream:ink;
+    c.fillText(String(i+1),0,3);
+    if(active){
+      c.globalAlpha=jump;c.lineCap="round";c.beginPath();
+      c.moveTo(-19,-59);c.lineTo(-26,-69);c.moveTo(0,-62);c.lineTo(0,-76);
+      c.moveTo(19,-59);c.lineTo(26,-69);c.stroke();
+    }
+    c.restore();
+  }
+}
+
 function label(c,words,x,y,size,color,max=462,weight=900){
   c.save();c.translate(x,y);c.transform(1,0,-.11,1,0,0);
   c.font=weight+" "+size+'px "Noto Sans CJK JP","Hiragino Sans",sans-serif';
@@ -193,11 +256,8 @@ export function drawStory(canvas,t){
   const size=state.title.length<=5?74:60;
   for(const dy of [6,0])label(c,state.title,270,208+dy,size,dy?cream:ink,465);
   drawFramedCube(c,state,state.focus??0);
-  if(state.teaching){
-    const {beat,left}=state.hand;
-    const accent=left?"#1755d9":"#ff912e";
-    box(c,136,728,268,46,23,ink);
-    for(let i=0;i<4;i++)box(c,153+i*60,745,54,12,6,i===beat?accent:i<beat?cream:"#47738f");
+  if(state.countIn || state.teaching){
+    drawBeats(c,state);
   }else if(state.clearAge!=null && state.clearAge<1.6){
     c.save();
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);

@@ -908,17 +908,18 @@ test("the main cut keeps every move, with one reversible mistake and one closing
     assert.equal(story(t).count,count,"progress at "+t);
 });
 
-test("four moves teach on the real cross, then name each hand after it lands",()=>{
+test("name each hand before teaching its four moves on the real cross",()=>{
   for(const [start,tokens,name] of [[36,["U","R","U'","R'"],"右の４手"],[47,["U'","L'","U","L"],"左の４手"]]){
+    assert.equal(story(start-.5).title,name);
     for(const [beat,token] of tokens.entries()){
       const frame=story(start+beat*1.25+.4);
       assert.ok(frame.teaching && frame.cue>.9);
       assert.equal(frame.hand.beat,beat);
       assert.equal(frame.token,token);
-      assert.doesNotMatch(frame.title,/４手/);
+      assert.equal(frame.title,name);
     }
     const result=story(start+5);
-    assert.equal(result.title,name);
+    assert.equal(result.title,start===36?"白十字も元どおり！":"ペアになった！");
     for(const face of "FRBL"){
       assert.equal(result.cube.sticker("D"+face,"D"),"W");
       assert.equal(result.cube.sticker("D"+face,face),result.cube.sticker(face,face));
@@ -969,4 +970,54 @@ test("main cut plays, seeks, finishes and restarts on each phone size",async()=>
       await tap("#reset");
     }
   });
+});
+
+test("the daisy guide points from RB to UB and crosses only the occupied landing",()=>{
+  for(const [t,blocked] of [[8.85,true],[12.25,false]]){
+    const {cube,camera,fraction}=story(t);
+    assert.equal(fraction,0);
+    assert.equal(cube.sticker("RB","R"),"W");
+    assert.equal(cube.sticker("UB","U")==="W",blocked);
+    const [a,b]=camera.map(x=>x*Math.PI/180);
+    const project=(x,y,z)=>[83.215*(x*Math.cos(a)-z*Math.sin(a)),
+      83.215*((x*Math.sin(a)+z*Math.cos(a))*Math.sin(b)-y*Math.cos(b))];
+    const tips=[],crosses=[];
+    let origin;
+    const ctx=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      translate(x,y){origin=[x,y]},
+      ellipse(){tips.push(origin)},
+      stroke(){if(this.strokeStyle==="#ce2133")crosses.push(origin)}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    assert.equal(tips.length,2);
+    const ends=[project(1.49,0,-1),project(0,1.49,-1)];
+    for(const [i,[x,y]] of tips.entries())assert.ok(Math.hypot(x-ends[i][0],y-ends[i][1])<.01);
+    assert.deepEqual(crosses,blocked?[tips[1]]:[]);
+  }
+  for(const t of [9.5,10.8,11.45,12.8,13])assert.ok(!story(t).guide);
+});
+
+test("the numbered beat bounces once per turn and clears on both results",()=>{
+  function numbers(t){
+    const digits=[];
+    let height;
+    const ctx=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      translate(x,y){height=y},
+      fillText(text){if(/^[1-4]$/.test(text))digits.push([Number(text),height,this.fillStyle])}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    return digits;
+  }
+  for(const start of [36,47]){
+    assert.deepEqual(numbers(start-.5).map(([n])=>n),[1,2,3,4]);
+    for(let i=0;i<4;i++){
+      const at=start+i*1.25,peak=numbers(at+.24);
+      assert.equal(peak.length,4);
+      assert.ok(peak[i][1]<numbers(at+.9)[i][1]);
+      assert.ok(peak.every(([n,y])=>n===i+1 || y>peak[i][1]));
+    }
+    assert.deepEqual(numbers(start+5),[]);
+  }
 });

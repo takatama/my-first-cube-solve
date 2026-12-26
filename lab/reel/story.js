@@ -4,12 +4,12 @@ export const storyDuration=143;
 const steps=[0,16,33,72,85,100,116];
 const captions=[
   [0,"６面そろえたい？"],[1.25,"まずは、お花。"],[3,"デイジー"],
-  [5,"黄色の周りに白４枚"],[8,"このまま上げる？"],[9.75,"あれ？ まだ３枚"],
-  [11,"空きをここへ"],[13,"デイジー完成！"],
+  [5,"黄色の周りに白４枚"],[7.5,"このまま上げる？"],[8.5,"ここはもう白！"],[9.75,"あれ？ まだ３枚"],
+  [11,"空けてから上へ"],[13,"デイジー完成！"],
   [16,"花びらの横は？"],[18,"青を合わせて下へ"],[21,"次は緑"],[24,"オレンジも"],[26.5,"最後は赤"],
   [29,"下はどうなった？"],[30.5,"白十字、できた！"],
-  [33,"この角を下へ"],[41,"右の４手"],[44,"この２つをペアに！"],
-  [47,"角を上へ"],[52,"左の４手"],[54,"一緒に入れよう"],[55.5,"もう一度、右の４手"],
+  [33,"この角を下へ"],[35.25,"右の４手"],[41,"白十字も元どおり！"],[44,"この２つをペアに！"],
+  [46.25,"左の４手"],[52,"ペアになった！"],[54,"一緒に入れよう"],[55.5,"もう一度、右の４手"],
   [57,"１組完成！"],[58,"３つのスロット"],[60,"次はオレンジと青"],[64,"２組完成！"],
   [66,"青と赤も"],[71,"３組完成！"],
   [72,"あと１か所は？"],[74,"ここを使おう"],[76,"黄色十字"],[78,"空いたところへ"],
@@ -27,13 +27,14 @@ const captions=[
 const attempt=shots[5].cube;
 const opening=[...shots.slice(0,5),{cube:attempt,token:"B"},
   {cube:attempt.turn("B"),token:"B'"},...shots.slice(5)];
-const landings=[1.5,3,4.75,6.25,8,9.75,11,12,13,20.5,22,23.5,26,27.5,29];
+const landings=[1.5,3,4.75,6.25,7.5,9.75,11,11.7,13,20.5,22,23.5,26,27.5,29];
 const cross=scene(11).cube;
 const cameras=[
   [0,-42,14],[1.5,31,28],[3,42,38],[8,135,38],[13,135,54],[16,135,54],
   [18,28,26],[20.5,28,26],[22,61,26],[23.5,61,26],[25,151,26],
   [26,151,26],[27.5,219,26],[29,219,26],[30.5,219,-52],[32,219,-52],[34,36,-30]
 ];
+function turnLength(token){return token.endsWith("2")?.85:.56}
 function introduction(t){
   const i=landings.findIndex(at=>at>t),next=opening[i];
   const j=cameras.findLastIndex(([at])=>at<=t);
@@ -41,7 +42,7 @@ function introduction(t){
   const camera=a.slice(1).map((x,k)=>x+(b[k+1]-x)*f);
   const state={cube:next?.cube??cross,camera,count:t>=30.5?2:t>=13?1:0,fraction:0};
   if(next){
-    const len=i===0?1:next.token.endsWith("2")?.85:.56;
+    const len=i===0?1:turnLength(next.token);
     const progress=1+(t-landings[i])/len;
     if(progress>=0){
       state.token=next.token;
@@ -52,7 +53,15 @@ function introduction(t){
     state.clearAge=t-(t<16?13:30.5);
     state.focus=ease(state.clearAge/.25)*ease(((t<16?16:33)-t)/.3);
   }
-  if(t>=8 && t<13)state.ringPiece="OW";
+  // Only preview the path on the stationary board, before each B turn.
+  if((i===5 && t>=8 || i===8) && !state.token){
+    const start=i===5 ? 8 : landings[i-1];
+    state.guide={
+      blocked:state.cube.sticker("UB","U")==="W",
+      progress:ease((t-start)/(i===5 ? .5 : .32)),
+      opacity:ease((landings[i]-turnLength(next.token)-t)/.1)
+    };
+  }else if(t>=7.5 && t<13)state.ringPiece="OW";
   if(t>=16 && t<29){
     const [end,face]=[[20.5,"F"],[23.5,"R"],[26,"B"],[29,"L"]].find(([at])=>t<at);
     if(state.cube.sticker("U"+face,face)===state.cube.sticker(face,face)){
@@ -90,6 +99,7 @@ function solve(t){
       state.emphasis=ease(Math.min(t<36?t-35:t-41,t<36?36-t:43-t)/.2);
     }
   }
+  state.countIn=t>=35.25 && t<36 || t>=46.25 && t<47;
   if(t>=36 && t<41 || t>=47 && t<52){
     state.teaching=true;
     state.cue=ease(state.beatProgress/.16)*(1-ease(state.fraction/.85));

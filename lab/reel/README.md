@@ -21,3 +21,4 @@ STEP 3は左右20度、仰角24度。注目点の前後や完成時は視点を�
 
 Linux で Chromium、FFmpeg（libx264 と AAC）、Noto Sans CJK JP を用意し、
 `npm run export:reel -- /tmp/miris-preview.mp4` を実行すると1080×1920、30fpsの動画を生成する。保存先には存在しないファイル名を指定する。端末のフォントによりプレビューの文字幅は異なる。
+`?stills=faces#B` は角だけを強調する現行版と、そろった面も照らす案の静止画比較。 `?stills=faces&corner=2#B` のように1〜3で角を選べる。本編には反映しない。

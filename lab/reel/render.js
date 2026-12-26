@@ -68,12 +68,18 @@ function yellowShade(cube,position,face,marked,focus){
   return marked || top ? 0 : .39+.25*focus;
 }
 
-function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,attention,emphasis=1,transition},focus){
+function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,showSolvedFaces,attention,emphasis=1,transition},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
   const down=[Math.sin(a)*Math.sin(b),-Math.cos(b),Math.cos(a)*Math.sin(b)];
   const X=p=>unit*dot(p,right),Y=p=>unit*dot(p,down);
+  const solvedFaces=new Set();
+  if(showSolvedFaces){
+    for(const [face,stickers] of Object.entries(cube.snapshot())){
+      if(Object.values(stickers).every(color=>color===stickers[face]))solvedFaces.add(face);
+    }
+  }
   const move=moveGeometry(token||"U");
   const rotate=p=>rotatePoint(p,move.axis,move.turns*Math.PI/2*fraction);
   // Parallel planes separate the three slices even mid-turn. Paint the far slice first.
@@ -101,7 +107,7 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
           const connected=attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
           shade+=((lit ? 0 : connected ? .10 : .62)-shade)*emphasis;
         }
-        if(corner)shade=position===corner ? 0 : .68;
+        if(corner)shade=position===corner ? 0 : solvedFaces.has(face) ? .36 : .68;
         if(compareSides){
           const column="FRBL".includes(face) && (position===face || position==="U"+face || position==="D"+face);
           shade=column ? 0 : face==="U" && position.length<=2 ? .24 : .68;

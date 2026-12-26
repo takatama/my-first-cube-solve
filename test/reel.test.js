@@ -753,3 +753,31 @@ test("slot highlights connect centers to the cross and keep earlier completed co
     }
   }
 });
+
+test("corner comparison keeps the corner brightest and lifts only complete faces",async()=>{
+  const {cornerStills}=await import("../lab/reel/score.js");
+  for(const [i,state] of cornerStills.slice(1).entries()){
+    const board=state.cube.snapshot();
+    const complete=Object.keys(board).filter(f=>Object.values(board[f]).every(color=>color===board[f][f]));
+    assert.deepEqual(complete.sort(),["F","U"]);
+    const lifted=i===0?16:8;
+    const levels=shades({...state,showSolvedFaces:true});
+    assert.equal(levels.filter(v=>v===0).length,3);
+    assert.equal(levels.filter(v=>v>=.25 && v<=.45).length,lifted);
+    assert.equal(levels.filter(v=>v===.68).length,24-lifted);
+  }
+});
+
+test("corner lighting comparison switches in place on phones and fits on desktop",async()=>{
+  await withBrowser(async({cdp,navigate,evaluate,tap})=>{
+    for(const [width,height] of [[320,568],[390,844],[1280,800]]){
+      await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<800});
+      await navigate("lab/reel/?stills=faces&width="+width+"#B","main.faces");
+      assert.ok(await evaluate(`document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight &&
+        document.querySelectorAll("canvas").length===2 && document.querySelector("#B canvas").clientWidth>0 &&
+        document.querySelector("#A canvas").toDataURL()!==document.querySelector("#B canvas").toDataURL()`));
+      if(width<800)await tap('a[href="#A"]');
+      await until(()=>evaluate('document.querySelector("#A canvas").clientWidth>0'),"original corner view");
+    }
+  });
+});

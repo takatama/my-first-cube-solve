@@ -48,9 +48,19 @@ function drawFramedCube(c,state,focus){
   c.restore();
 }
 
-function slotShade(slot,position,face){
+// Keep the cross and solved neighboring slots connected to a lit center.
+function alignedSide(cube,position,face){
+  if(!"FRBL".includes(face))return false;
+  if(position==="D"+face)return cube.sticker(position,face)===cube.sticker(face,face);
+  const edge=position.replace("D","");
+  return edge.length===2 && !edge.includes("U") && cube.sticker("D"+edge,"D")===cube.sticker("D","D")
+    && [...edge].every(f=>cube.sticker(edge,f)===cube.sticker(f,f)
+      && cube.sticker("D"+edge,f)===cube.sticker(f,f));
+}
+
+function slotShade(cube,slot,position,face){
   if(position===slot.edge || position==="D"+slot.edge)return 0;
-  return position.length===1 && slot.edge.includes(face) ? .10 : .60;
+  return slot.edge.includes(face) && (position===face || alignedSide(cube,position,face)) ? .10 : .60;
 }
 
 function yellowShade(cube,position,face,marked,focus){
@@ -86,17 +96,21 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
-        if(attention)shade+=((attention.bright.includes(position+":"+face) ? 0 : .62)-shade)*emphasis;
+        if(attention){
+          const lit=attention.bright.includes(position+":"+face);
+          const connected=attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
+          shade+=((lit ? 0 : connected ? .10 : .62)-shade)*emphasis;
+        }
         if(corner)shade=position===corner ? 0 : .68;
         if(compareSides){
           const pair="FRBL".includes(face) && (position===face || position==="U"+face);
           shade=pair ? 0 : face==="U" && position.length<=2 ? .24 : .68;
         }
         if(yellow)shade=yellowShade(cube,position,face,marked,focus);
-        if(slot)shade=slotShade(slot,position,face);
+        if(slot)shade=slotShade(cube,slot,position,face);
         if(transition){
           const {from,mix}=transition;
-          const old=from.slot ? slotShade(from.slot,position,face) :
+          const old=from.slot ? slotShade(from.cube,from.slot,position,face) :
             yellowShade(from.cube,position,face,false,1);
           shade=old+(shade-old)*mix;
         }

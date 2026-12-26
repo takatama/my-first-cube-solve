@@ -180,7 +180,11 @@ test("the preview and each milestone frame the right two pieces and preserve the
     assert.equal(state.count,n===3?3:2);
     assert.deepEqual(scene(t+1).cube.snapshot(),b);
     assert.deepEqual(state.camera,[n<2?20:-20,24]);
-    assert.equal(shades(t).filter(x=>x===.6).length,21);
+    // Two center columns, plus the visible side of the prior pair.
+    const levels=shades(t),connected=n<2?4:6;
+    assert.equal(levels.filter(x=>x===0).length,4);
+    assert.equal(levels.filter(x=>x===.10).length,connected);
+    assert.equal(levels.filter(x=>x===.6).length,27-4-connected);
     const lines=[],words=[];
     const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
       setLineDash(pattern){lines.push(pattern)},fillText(text){words.push(text)}},
@@ -704,5 +708,43 @@ test("the yellow sticker ring stays horizontally anchored through the spare-slot
     assert.equal(ring.length,1);
     anchor??=ring[0];
     assert.ok(Math.abs(ring[0]-anchor)<.01,"ring drift at "+t+"s: "+(ring[0]-anchor));
+  }
+});
+
+test("slot highlights connect centers to the cross and keep earlier completed columns visible",()=>{
+  // Read the actual canvas overlays at the two center columns and the
+  // previous slot, independently of the renderer's sticker selection.
+  for(const [t,previous] of [[20,false],[28,false],[34,false],[37.5,false],
+    [42,true],[44,true],[48.25,true],[50.5,true],[52,true]]){
+    const {camera,cube}=playback(t).state;
+    const [yaw,pitch]=camera.map(a=>a*Math.PI/180);
+    const side=yaw<0?"L":"R",sign=Math.sign(yaw);
+    const overlays=[];
+    let x,y;
+    const ctx=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      transform(a,b,c,d,tx,ty){x=tx;y=ty},
+      fill(){
+        const m=/^rgba\(0,13,44,(.+)\)$/.exec(this.fillStyle);
+        if(m)overlays.push([x,y,Number(m[1])]);
+      }
+    },{get:(o,k)=>o[k]??(()=>{})});
+    paintReel({width:540,height:960,getContext:()=>ctx},t);
+    function shade(a,b,z){
+      const px=83.215*(a*Math.cos(yaw)-z*Math.sin(yaw));
+      const py=83.215*((a*Math.sin(yaw)+z*Math.cos(yaw))*Math.sin(pitch)-b*Math.cos(pitch));
+      return overlays.find(([x,y])=>Math.hypot(px-x,py-y)<.01)?.[2];
+    }
+    for(const f of ["F",side]){
+      assert.equal(cube.sticker("D"+f,f),cube.sticker(f,f));
+      for(const b of [0,-1]){
+        const level=f==="F"?shade(0,b,1.5):shade(1.5*sign,b,0);
+        assert.ok(level<=.12,"center column "+f+" at "+t+" row "+b);
+      }
+    }
+    for(const b of [0,-1]){
+      const level=sign>0 ? shade(-1,b,1.5) : shade(1.5*sign,b,-1);
+      assert.ok(previous?level<=.12:level>=.55,"outer column at "+t);
+    }
   }
 });

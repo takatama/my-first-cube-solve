@@ -143,7 +143,6 @@ export function drawScore(canvas,t,preview,state=scene(t)){
   const c=canvas.getContext("2d");
   if(preview?.bright){
     state.attention=preview;
-    state.camera=[preview.yaw,24];
   }
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
   if(state.demo)drawNotebook(c);
@@ -172,7 +171,7 @@ export function drawScore(canvas,t,preview,state=scene(t)){
     return;
   }
   if(preview)return drawFinishPreview(c,preview);
-  if(state.slot)return drawSlotCaption(c,state.slot.index);
+  if(state.slot || state.slotCaption!=null)return drawSlotCaption(c,state.slot?.index??state.slotCaption);
   if(state.caption)label(c,state.caption,270,754,37,ink,456);
   else if(state.yellow && !clear && !state.hand){
     const text=state.inSlot?"残したスロットへ":state.token?"位置を合わせよう":

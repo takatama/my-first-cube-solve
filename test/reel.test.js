@@ -179,7 +179,7 @@ test("the preview and each milestone frame the right two pieces and preserve the
     }
     assert.equal(state.count,n===3?3:2);
     assert.deepEqual(scene(t+1).cube.snapshot(),b);
-    assert.equal(state.camera[0],n<2?45:-45);
+    assert.deepEqual(state.camera,[n<2?20:-20,24]);
     assert.equal(shades(t).filter(x=>x===.6).length,21);
     const lines=[],words=[];
     const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
@@ -492,7 +492,7 @@ test("first slot cues follow the green-orange pair and the same destination acro
     if(i===1 || i===3){
       const left=i===1;
       assert.equal(state.hand.left,left);
-      assert.equal(view.yaw<0,left);
+      assert.equal(state.camera[0]<0,left);
       assert.equal(cube.sticker("F","F"),left?"O":"G");
       assert.equal(cube.sticker(left?"L":"R",left?"L":"R"),left?"G":"O");
       assert.equal(cube.sticker(left?"UF":"UFR","F"),left?"O":"W");
@@ -576,4 +576,33 @@ test("playback pauses on aligned stickers and keeps every original turn in order
     prev=time;
   }
   assert.equal(prev,107.5);
+});
+
+test("step three holds its view through decisions, turns and completed slots",()=>{
+  // Score intervals measured in playback seconds, including the seven pauses.
+  const transitions=[[26.5,27,1],[32.5,33,-1],[41.25,41.5,1],[44.5,45,-1],[49.5,49.75,1]];
+  for(let i=20*120;i<54*120;i++){
+    const t=i/120,{state}=playback(t);
+    const [yaw,pitch]=state.camera;
+    assert.equal(pitch,24,"pitch at "+t);
+    const change=transitions.find(([a,b])=>t>=a && t<b);
+    if(!change){
+      const left=transitions.filter(([,b])=>t>=b).length%2;
+      assert.equal(yaw,left?-20:20,"fixed view at "+t);
+    }else{
+      const [start,,sign]=change;
+      if(start===44.5){
+        assert.equal(state.fraction,0);
+        assert.ok(!state.token && !state.slot);
+      }else{
+        assert.equal(state.token,sign===1?"y":"y'");
+        assert.ok(Math.abs(yaw-sign*20*(1-2*state.fraction))<1e-8,"turn sync at "+t);
+      }
+      const prev=playback(t-1/120).state.camera[0];
+      assert.ok(sign*(prev-yaw)>=-1e-8,"no reversal at "+t);
+      assert.ok(Math.abs(prev-yaw)<2.5,"no jump at "+t);
+    }
+    if(state.hand)assert.equal(yaw,state.hand.left?-20:20);
+    if(state.slot)assert.equal(yaw,state.slot.edge==="LF"?-20:20);
+  }
 });

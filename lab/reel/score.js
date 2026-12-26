@@ -76,6 +76,8 @@ export const beats=sections.flatMap(({at,base,moves})=>{
 
 export const slotTimes=[20,30,35.5,41.5];
 const resumes=[22,32,37,Infinity];
+const slotAngle=20;
+const slotCamera=side=>[side*slotAngle,24];
 
 function handsScene(t){
   const demo=t<20;
@@ -84,20 +86,33 @@ function handsScene(t){
   const count=t>=slotTimes[3]?3:2;
   if(milestone>=0){
     const left=milestone>=2;
+    // The next slot is on the other side of the same front face. Cross
+    // over on the still board, after the outline and before the U' turn.
+    if(milestone===2 && t>=resumes[2]-.5){
+      const progress=ease(1+(t-resumes[2])*2);
+      return {cube:shot.after,count,fraction:0,slotCaption:milestone,
+        camera:slotCamera(2*progress-1)};
+    }
     return {cube:milestone===0?cube:shot.after,count,fraction:0,
-      camera:[left?-45:45,21],
+      camera:slotCamera(left?-1:1),
       slot:{index:milestone,edge:left?"LF":"FR"}};
   }
   const active=t<shot.end;
   const length=shot.end-shot.at;
-  const motion=length===.5?.25:length*.89;
+  const regrip=shot.token.startsWith("y");
+  const motion=regrip?length:length===.5?.25:length*.89;
   const fraction=ease(1+(t-shot.end)/motion);
-  // Orbit during setup moves, keeping each four-move group in view.
-  const yaw=demo?(shot.hand.left?-36:36):
-    45-90*ease(t-24.5)+90*ease((t-27.5)*2)-90*ease((t-34.25)*4)
-    +90*ease((t-37)*4)-90*ease((t-40.5)*4);
+  // During a grip change, interpolate between the adjacent four-move
+  // groups in lockstep with the cube. Same-handed groups keep one view.
+  let side=shot.hand?.left?-1:1;
+  if(regrip){
+    const from=beats.findLast(b=>b.end<=shot.at && b.hand)?.hand.left?-1:1;
+    const to=beats.find(b=>b.at>=shot.end && b.hand)?.hand.left?-1:1;
+    side=from+(to-from)*fraction;
+  }
+  const camera=demo?[shot.hand.left?-36:36,30]:slotCamera(side);
   return {cube:active?shot.before:shot.after,token:active?shot.token:null,
-    fraction:active?fraction:0,count,camera:[yaw,30],demo,
+    fraction:active?fraction:0,count,camera,demo,
     hand:(active||demo)?shot.hand:null,beatProgress:(t-shot.at)/length,left:t>=17,
     cue:demo && active ? ease((t-shot.at)/.08)*(1-ease(fraction/.85)) : 0};
 }
@@ -242,10 +257,10 @@ function finalScene(t){
 
 // First-slot storyboard. Freeze the real board before each next turn.
 export const slotViews=[
-  {time:24.5,yaw:45,name:"下の段",caption:"下の段で２色がそろった！",bright:["DF:F","DFR:F","DFR:R","DR:R"]},
-  {time:25.5,yaw:-20,name:"辺を合わせる",caption:"オレンジを縦に。枠は左",bright:["UF:F","UF:U","F:F","L:L","DLF:F","DLF:L"]},
-  {time:27.5,yaw:-45,name:"ペア",caption:"辺と角が上でペアに！",bright:["ULF:U","ULF:F","ULF:L","UF:U","UF:F"]},
-  {time:28,yaw:20,name:"入れる",caption:"白を手前に。枠は右",bright:["UFR:U","UFR:F","UFR:R","UR:U","UR:R","F:F","R:R"]}
+  {time:24.5,name:"下の段",caption:"下の段で２色がそろった！",bright:["DF:F","DFR:F","DFR:R","DR:R"]},
+  {time:25.5,name:"辺を合わせる",caption:"オレンジを縦に。枠は左",bright:["UF:F","UF:U","F:F","L:L","DLF:F","DLF:L"]},
+  {time:27.5,name:"ペア",caption:"辺と角が上でペアに！",bright:["ULF:U","ULF:F","ULF:L","UF:U","UF:F"]},
+  {time:28,name:"入れる",caption:"白を手前に。枠は右",bright:["UFR:U","UFR:F","UFR:R","UR:U","UR:R","F:F","R:R"]}
 ];
 
 // Play the existing score unchanged between holds. The later pairs approach
@@ -253,9 +268,9 @@ export const slotViews=[
 const insertLeft=["ULF:U","ULF:F","ULF:L","UL:U","UL:L","F:F","L:L"];
 export const slotHolds=[
   ...slotViews.map((view,i)=>({...view,length:i%2?2:1.5})),
-  {time:34.5,length:1,yaw:-20,caption:"白を手前に。枠は左",bright:insertLeft},
-  {time:39.75,length:1,yaw:20,caption:"青を縦に。枠は右",bright:["UF:F","UF:U","F:F","R:R","DFR:F","DFR:R"]},
-  {time:40.75,length:1,yaw:-20,caption:"白を手前に。枠は左",bright:insertLeft}
+  {time:34.5,length:1,caption:"白を手前に。枠は左",bright:insertLeft},
+  {time:39.75,length:1,caption:"青を縦に。枠は右",bright:["UF:F","UF:U","F:F","R:R","DFR:F","DFR:R"]},
+  {time:40.75,length:1,caption:"白を手前に。枠は左",bright:insertLeft}
 ];
 export const duration=slotHolds.reduce((t,view)=>t+view.length,scoreDuration);
 
@@ -266,8 +281,6 @@ export function playback(t){
     if(elapsed<view.length){
       const state=scene(view.time);
       const weight=ease(Math.min(elapsed,view.length-elapsed)/.2);
-      const [yaw,pitch]=state.camera;
-      state.camera=[yaw+(view.yaw-yaw)*weight,pitch+(24-pitch)*weight];
       state.attention=view;
       state.emphasis=weight;
       return {time:view.time,state};

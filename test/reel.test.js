@@ -374,7 +374,9 @@ test("step six keeps the last two corners for step seven and reveals three witho
   for(const [t,pos] of [[73,"DFR"],[83,"UFR"],[85,"DFR"],[87,"DLF"]]){
     assert.equal(scene(t).corner,pos);
     assert.equal(shades(t).filter(v=>v===0).length,3);
-    assert.equal(shades(t).filter(v=>v===.68).length,24);
+    const dark=t===73?24:t===83?1:3;
+    assert.equal(shades(t).filter(v=>v===.68).length,dark);
+    assert.equal(shades(t).filter(v=>v===.36).length,24-dark);
   }
   assert.ok(duration>=88);
 });
@@ -799,4 +801,21 @@ test("corner lighting comparison switches in place on phones and fits on desktop
       }
     }
   });
+});
+
+test("step six reveals matching colors once and holds still C through both camera moves",async()=>{
+  const {cornerStills}=await import("../lab/reel/score.js");
+  for(const [i,still] of cornerStills.slice(1).entries()){
+    assert.deepEqual(shades(playback(93+2*i).state),shades({...still,showMatchingStickers:true}));
+  }
+  let previous=frontShade(92);
+  assert.equal(previous,.68);
+  for(let i=1;i<=780;i++){
+    const t=92+i/120,current=frontShade(t);
+    if(t<=92.3 || t===98.5)assert.equal(current,.68);
+    if(t>=93 && t<=98)assert.equal(current,.36);
+    assert.ok(Math.abs(current-previous)<.015,"lighting jump at "+t);
+    assert.ok(t<=98?current<=previous:current>=previous,"lighting reversed at "+t);
+    previous=current;
+  }
 });

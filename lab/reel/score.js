@@ -223,7 +223,9 @@ function cornersScene(t){
     const view=elapsed<1.9 ? 1 : elapsed<3.9 ? 2 : 3;
     const yaw=45-90*ease((elapsed-3.55)/.7);
     const pitch=29-58*ease((elapsed-1.55)/.7);
-    return {...cornerStills[view],camera:[yaw,pitch]};
+    // Reveal the progress once, keeping it steady while the camera moves.
+    const matchStrength=ease((elapsed-.35)/.5)*ease((finalStart-t)/.5);
+    return {...cornerStills[view],camera:[yaw,pitch],showMatchingStickers:true,matchStrength};
   }
   if(t<next.at)return cornerStills[0];
   const {token,hand,cube,at,length}=next;

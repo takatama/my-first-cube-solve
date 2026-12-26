@@ -68,7 +68,7 @@ function yellowShade(cube,position,face,marked,focus){
   return marked || top ? 0 : .39+.25*focus;
 }
 
-function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,showSolvedFaces,showMatchingStickers,attention,emphasis=1,transition},focus){
+function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yellow,target,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -109,7 +109,8 @@ function drawCube(c,{camera:[yaw,pitch],cube,token,fraction,count,cue,slot,yello
         }
         if(corner){
           const matched=showMatchingStickers && cube.sticker(position,face)===cube.sticker(face,face);
-          shade=position===corner ? 0 : solvedFaces.has(face) || matched ? .36 : .68;
+          const lift=solvedFaces.has(face) ? 1 : matched ? matchStrength : 0;
+          shade=position===corner ? 0 : .68*(1-lift)+.36*lift;
         }
         if(compareSides){
           const column="FRBL".includes(face) && (position===face || position==="U"+face || position==="D"+face);

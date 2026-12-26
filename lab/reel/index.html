@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MirIS｜デイジーから６面完成まで</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06172b;color:white;font:14px system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(100%,(100svh - 88px)*.5625,540px)}canvas{display:block;width:100%;cursor:pointer}
+nav{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px}
+button{font:inherit;background:#143755;color:white;border:0;border-radius:18px;padding:8px 7px;cursor:pointer}
+output{font-size:clamp(10px,3.3vw,12px);white-space:nowrap;font-variant-numeric:tabular-nums}button{white-space:nowrap}
+#play{background:#62f5d5;color:#032141;font-weight:bold}input{width:96%;display:block;margin:10px auto;accent-color:#61f4d4}
+.stills{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;width:min(100%,650px)}.stills canvas{cursor:auto;min-width:0}
+@media(min-width:900px){.stills{grid-template-columns:repeat(4,1fr);width:min(100%,210svh,1600px)}}
+.finish{width:min(98%,(100svh - 78px)*1.6875,1380px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.finish figure{margin:0}.finish canvas{cursor:auto}.finish nav{grid-column:1/-1;padding:0;gap:10px}
+.finish a{flex:1;text-align:center;color:#fffcea;text-decoration:none;background:#143755;border-radius:10px;padding:12px 0;font-weight:700}
+@media(max-width:799px){
+.finish{width:100%;gap:8px}.finish nav{padding:0 4px;gap:4px;font-size:12px}
+.finish figure{display:none;grid-column:1/-1;margin:auto;width:min(100%,(100svh - 64px)*.5625)}
+.finish figure:target,.finish:not(:has(:target)) #A{display:block}
+.finish:has(#B:target) a[href="#B"],.finish:has(#C:target) a[href="#C"],.finish:has(#D:target) a[href="#D"],.finish:not(:has(#B:target,#C:target,#D:target)) a[href="#A"]{color:#071d42;background:#62f5d5}
+}
+@media(min-width:800px){.finish.slots{width:min(98%,(100svh - 78px)*2.25,1840px);grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<main>
+<canvas width="1080" height="1920" aria-label="デイジーから６面完成までの117.5秒の動画"></canvas>
+<input type="range" min="0" max="117.5" step=".01" value="0" aria-label="再生位置">
+<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 117.5秒</output><button id="mute">音あり</button></nav>
+</main>
+<script type="module" src="./player.js"></script>
+</html>

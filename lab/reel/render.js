@@ -54,6 +54,11 @@ function drawFramedCube(c,state,focus,polished=false){
     c.globalAlpha=state.emphasis??1;
     outlineSlot(c,state.camera,true);
   }
+  else if(state.slot?.preview!=null){
+    c.globalAlpha=state.slot.preview;
+    // The outline is projected in the local quadrant of the visible slot.
+    outlineSlot(c,[state.camera[0]%90,state.camera[1]],true);
+  }
   else if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
   c.restore();
 }
@@ -144,7 +149,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
           shade=column ? 0 : face==="U" && position.length<=2 ? .24 : .68;
         }
         if(yellow)shade=yellowShade(cube,position,face,marked,focus);
-        if(slot)shade=slotShade(cube,slot,position,face);
+        if(slot)shade+=(slotShade(cube,slot,position,face)-shade)*(slot.preview??1);
         if(transition){
           const {from,mix}=transition;
           const old=from.slot ? slotShade(from.cube,from.slot,position,face) :

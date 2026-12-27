@@ -1,7 +1,7 @@
 // Seconds on the main player's clock. The original cut remains available for comparison.
 import {solutionTurns,shots,scene,playback,ease} from "./score.js";
 export const storyDuration=129;
-const steps=[0,12.6,29,68,79,93,107];
+const steps=[0,12.6,28.5,68,79,93,107];
 // An empty title clears the previous caption until the next cue.
 const captions=[
   [0,"６面そろえたい？"],[1.25,"まずは、お花。"],[3,"デイジー"],
@@ -9,7 +9,7 @@ const captions=[
   [9,"空けてから上へ"],[11,"デイジー完成！"],
   [12.6,"次は白十字"],[14,"花びらの横の色を"],[16,"センターに合わせて下へ"],[19,"緑もセンターに合わせて"],[21.25,""],
   [25,"下はどうなった？"],[26.5,"白十字、できた！"],
-  [29,"次は３つのスロット"],[31.25,"緑とオレンジの角を下へ"],[33.25,"右の４手"],[38,"白十字も元どおり！"],[41,"この２つをペアに！"],
+  [28.5,"次は３つのスロット"],[32.25,"緑とオレンジの角を下へ"],[33.75,"右の４手"],[38.5,""],[41,"この２つをペアに！"],
   [43.25,"左の４手"],[48,"一緒に入れよう"],[50,"ここがスロット"],[51.5,""],
   [53,"１つ完成！"],[54,"あと２つ"],[56,""],[60,"２つ完成！"],
   [62,""],[67,"３つ完成！"],
@@ -25,10 +25,14 @@ const captions=[
 
 const landings=[1.5,3,4.75,6.25,7.5,9.7,11,18.5,19.9,21.25,23.35,24.15,25];
 const cross=scene(11).cube;
+// Hold each empty slot at the front seam, then finish the orbit at FR.
+const tour=[[28.5,405,"FR"],[29.4,495,"RB"],[30.3,585,"BL"]];
 const cameras=[
   [0,-42,14],[1.5,31,28],[3,42,38],[8,135,38],[11,135,54],[14,135,54],
   [16,28,26],[18.5,28,26],[19.9,61,26],[21.25,61,26],[22.5,151,26],
-  [23.35,151,26],[24.15,219,26],[25,219,26],[26.5,219,-52],[28,219,-52],[30,36,30]
+  [23.35,151,26],[24.15,219,26],[25,219,26],[26.5,219,-52],[27.6,219,-52],
+  ...tour.flatMap(([at,yaw])=>[[at,yaw,18],[at+.5,yaw,18]]),
+  [31.5,756,30]
 ];
 // Teach the first half turn at full length, then shorten each repeat.
 const halfTurns={F2:.85,R2:.75,B2:.65,L2:.55};
@@ -49,9 +53,13 @@ function introduction(t){
       state.fraction=ease(progress);
     }
   }
-  if(t>=11 && t<14 || t>=26.5 && t<29){
+  if(t>=11 && t<14 || t>=26.5 && t<28.5){
     state.clearAge=t-(t<14?11:26.5);
-    state.focus=ease(state.clearAge/.25)*ease(((t<14?14:29)-t)/.3);
+    state.focus=ease(state.clearAge/.25)*ease(((t<14?14:28.5)-t)/.3);
+  }
+  for(const [at,,edge] of tour){
+    const age=t-at;
+    if(age>=0 && age<.5)state.slot={edge,preview:ease(Math.min(age,.5-age)/.08)};
   }
   // Only preview the path on the stationary board, before and after making room.
   if((i===5 && t>=8 || i===6) && !state.token){
@@ -75,7 +83,7 @@ function introduction(t){
 // [main cut, original player]. Duplicate source times hold the board.
 // Keep the regrips and compress the later holds rather than dropping turns.
 const timeline=[
-  [30,22],[31,22.5],[34,22.5],[38,24.5],[40,26],[41,27],[44,29],
+  [31.5,22],[32,22.5],[34.5,22.5],[38.5,24.5],[40,26],[41,27],[44,29],
   [48,31],[49.5,32.5],[50,33],[51.5,35],[53,37],[54,39],
   [57.5,41.5],[58.5,42.5],[60,43.5],[61.5,44.5],[62,45],
   [64.75,47.75],[65,48.75],[66,49.75],[66.25,50.75],[67,51.5],[68,54],
@@ -106,19 +114,22 @@ function solve(t){
   if(t<40.5){
     const mix=ease((t-40)/.5);
     // Hold the top and both side faces in view until the fourth turn lands.
-    const reveal=ease((t-38)/.75);
+    const reveal=ease((t-38.5)/.75);
     state.camera=[36-16*mix,30-60*reveal+54*mix];
-    if(t>=31 && t<34 || t>=38 && t<40){
-      const corner=t<34?"UFR":"DFR";
+    if(t>=32 && t<34.5 || t>=38.5 && t<40){
+      const corner=t<34.5?"UFR":"DFR";
       state.attention={cornerOnly:true,bright:["D:D","DR:D","DF:D","DB:D","DL:D","F:F","R:R",
         ...[...corner].map(face=>corner+":"+face)]};
-      state.emphasis=ease(Math.min(t<34?t-31:t-38,t<34?34-t:40-t)/.2);
+      state.emphasis=ease(Math.min(t<34.5?t-32:t-38.5,t<34.5?34.5-t:40-t)/.2);
     }
   }
   // Each demonstration follows one sticker, even while it faces away.
-  if(t>=31 && t<53.75)state.ring={piece:"GOW",color:t<41?"W":"O"};
-  state.countIn=t>=33.25 && t<34 || t>=43.25 && t<44;
-  if(t>=34 && t<38 || t>=44 && t<48){
+  if(t>=32 && t<41)state.ring={piece:"GOW",color:"W"};
+  // During the pair prompt use both front stickers from the score.
+  if(t>=41 && t<43.25)state.emphasis=1;
+  if(t>=43.25 && t<53.75)state.ring={piece:"GOW",color:"O"};
+  state.countIn=t>=33.75 && t<34.5 || t>=43.25 && t<44;
+  if(t>=34.5 && t<38.5 || t>=44 && t<48){
     // Preview the direction for a quarter beat. The number follows the turn.
     state.teaching=true;
     state.fraction=ease((state.beatProgress-.25)/.75);
@@ -134,7 +145,7 @@ export function story(seconds){
   const t=Math.max(0,Math.min(seconds,storyDuration));
   // The closing invitation recalls the exact first goal.
   const recap=t>=126;
-  const state=recap?introduction(13):t<30?introduction(t):solve(t);
+  const state=recap?introduction(13):t<31.5?introduction(t):solve(t);
   if(recap)delete state.clearAge;
   state.step=recap?1:steps.findLastIndex(at=>at<=t)+1;
   state.title=captions.findLast(([at])=>at<=t)[1];

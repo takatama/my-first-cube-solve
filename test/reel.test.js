@@ -983,7 +983,7 @@ test("main headings use the practice chapters and introduce the slot at the mark
   assert.equal(story(48).title,"一緒に入れよう");
   for(let t=50.25;t<51.5;t+=.125){
     const s=story(t);
-    assert.equal(s.title,"ここがスロット");
+    assert.equal(s.title,"最初のスロット");
     assert.ok(s.attention && s.hand && !s.attention.pairRings && s.emphasis>0);
   }
   assert.equal(story(53).title,"１つ完成！");
@@ -1156,10 +1156,10 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
   }
 });
 
-test("the right hand marks one white sticker and the left follows both orange stickers",()=>{
+test("the right hand marks one white sticker and both orange stickers stay marked through the first slot",()=>{
   for(let frame=32*30;frame<54*30;frame++){
     const t=frame/30;
-    const pair=t>=41 && t<50;
+    const pair=t>=41 && t<53.75;
     const pieces=pair?["GOW","GO"]:["GOW"];
     assert.deepEqual(story(t).ring,t<53.75?{pieces,color:t<41?"W":"O"}:undefined);
     const rings=[];
@@ -1179,11 +1179,11 @@ test("the right hand marks one white sticker and the left follows both orange st
       continue;
     }
     assert.ok(rings.length<=1,"extra ring at "+t);
-    const expected=t<41?"#fffdf7":"#ff8318";
+    const expected="#fffdf7";
     if(rings.length)assert.equal(rings[0],expected,"wrong sticker at "+t);
     // The first U turn hides the white sticker on the left until U' returns it.
     if(t>=35.5 && t<36.5 || t>=53.75)assert.deepEqual(rings,[],"hidden at "+t);
-    if([33,34,37.5,39.5,50,53].includes(t))assert.deepEqual(rings,[expected],"visible at "+t);
+    if([33,34,37.5,39.5].includes(t))assert.deepEqual(rings,[expected],"visible at "+t);
   }
 });
 
@@ -1204,7 +1204,7 @@ test("distinguish the yellow cross shape from the side alignment",()=>{
 
 test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
   for(const [t,title,badge] of [
-    [50.5,"ここがスロット","右の４手"],[52,"右の４手","右の４手"],
+    [50.5,"最初のスロット","右の４手"],[52,"右の４手","右の４手"],
     [68,"次は黄色十字"],[69,"次は黄色十字"],[70,"この黄色を中段へ","右の４手"],
     [72,"上の段を回して"],[73.25,"上の段を回して"],[74.25,"空けてから上へ"],
     [74.5,"空けてから上へ","左の４手"],[76,"空けてから上へ","左の４手"],

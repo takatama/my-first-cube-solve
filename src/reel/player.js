@@ -1,15 +1,17 @@
 import {drawStory as draw} from "./render.js";
 import {storyDuration as duration} from "./story.js";
-import {storyMusic,rate} from "./music.js";
+import {storyMusic,rate,mixEnding} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
 const params=new URLSearchParams(location.search);
+const trial=params.get("trial");
+let narration;
 canvas.setAttribute("aria-label","デイジーから６面完成までの"+duration+"秒の動画");
 let audio,buffer,source,gain,start,id,time=0,muted=false;
 function show(t){
   time=t;slider.value=t;
   $("output").textContent=t.toFixed(1)+" / "+duration+"秒";
-  draw(canvas,t);
+  draw(canvas,t,trial);
 }
 function stop(){
   cancelAnimationFrame(id);
@@ -36,7 +38,9 @@ function play(){
     audio=new AudioContext();
     gain=audio.createGain();gain.connect(audio.destination);
     buffer=audio.createBuffer(1,rate*duration,rate);
-    buffer.copyToChannel(storyMusic(),0);
+    const track=storyMusic();
+    if(narration)mixEnding(track,narration);
+    buffer.copyToChannel(track,0);
   }
   audio.resume();
   gain.gain.value=muted?0:1;
@@ -48,7 +52,7 @@ function play(){
   $("#play").textContent="停止";
   frame();
 }
-canvas.onclick=$("#play").onclick=play;
+
 $("#reset").onclick=()=>{stop();show(0)};
 $("#mute").onclick=()=>{
   muted=!muted;
@@ -59,3 +63,25 @@ slider.oninput=()=>{stop();show(+slider.value)};
 slider.max=duration;
 const offset=Number(params.get("t"));
 show(offset>=0 && offset<duration?offset:0);
+
+async function prepare(){
+  const button=$("#play");
+  if(trial==="C" || trial==="D"){
+    button.disabled=true;
+    button.textContent="読込中";
+    try{
+      const response=await fetch(new URL("./last-corners.wav",import.meta.url));
+      const decoder=new OfflineAudioContext(1,1,rate);
+      narration=(await decoder.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
+    }catch{
+      button.textContent="音声再読込";
+      button.disabled=false;
+      button.onclick=prepare;
+      return;
+    }
+    button.disabled=false;
+    button.textContent="再生";
+  }
+  canvas.onclick=button.onclick=play;
+}
+prepare();

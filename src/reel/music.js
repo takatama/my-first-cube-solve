@@ -43,3 +43,13 @@ function synthesize(duration,turns,clears){
 export function storyMusic(){
   return synthesize(storyDuration,storyTurns,storyGoals);
 }
+
+// Mix once on the same sample clock as the landing cues, including after seeks.
+export function mixEnding(track,voice){
+  const start=106*rate;
+  for(let i=0;i<voice.length;i++){
+    const fade=Math.min(1,i/(rate*.4),(voice.length-1-i)/(rate*.25));
+    const mixed=track[start+i]*(1-.69*fade)+1.18*voice[i];
+    track[start+i]=Math.max(-1,Math.min(1,mixed));
+  }
+}

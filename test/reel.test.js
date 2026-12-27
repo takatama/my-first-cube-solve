@@ -767,3 +767,47 @@ test("supporting lines never compete with beat numbers, badges or celebrations",
     assert.ok(s.hint.length<=17);
   }
 });
+
+test("ending trials keep a common board and show four beat dots only on D",()=>{
+  for(const trial of ["A","B","C","D"]){
+    for(let beat=0;beat<4;beat++){
+      const words=[],dots=[];
+      const canvas=recordingCanvas({
+        fillText(word){words.push(word)},
+        arc(x,y,r){if(r===10 && y===819)dots.push(x)},
+      });
+      drawStory(canvas,110.55+beat/4,trial);
+      assert.equal(words.includes("見本"),trial==="A");
+      assert.equal(words.includes("×4"),trial==="A");
+      assert.equal(words.includes("黄色を下へ"),trial!=="A");
+      assert.equal(dots.length,trial==="D"?4:0);
+    }
+  }
+});
+
+test("narrated trials load one local clip and mix into the seekable track",async()=>{
+  await withBrowser(async({cdp,navigate,evaluate,tap})=>{
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument",{source:`
+      const start=AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start=function(when,offset){
+        window.sample={offset,pcm:this.buffer.getChannelData(0).slice(108*44100,108*44100+512)};
+        return start.call(this,when,offset);
+      };
+    `});
+    const tracks=[];
+    for(const trial of ["B","C","D"]){
+      await navigate("ja/?t=106&trial="+trial,"canvas");
+      await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
+      await tap("#play");
+      const info=await evaluate(`({
+        offset:sample.offset,pcm:Array.from(sample.pcm),
+        clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
+      })`);
+      assert.equal(info.offset,106);
+      assert.equal(info.clips,trial==="B"?0:1);
+      tracks.push(info.pcm);
+    }
+    assert.notDeepEqual(tracks[0],tracks[1]);
+    assert.deepEqual(tracks[1],tracks[2]);
+  });
+});

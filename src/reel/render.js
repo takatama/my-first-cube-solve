@@ -1,4 +1,4 @@
-import {chapters,handName} from "../locales/ja.js";
+import {chapters,handName,endingTitles} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
 import {ease} from "./score.js";
@@ -278,8 +278,13 @@ function startFrame(canvas){
   return c;
 }
 
-export function drawStory(canvas,t){
+export function drawStory(canvas,t,trial){
   const state=story(t),c=startFrame(canvas);
+  const short=t>=106 && t<121 && ["B","C","D"].includes(trial);
+  if(short){
+    state.title=endingTitles.findLast(([at])=>at<=t)[1];
+    state.hint=null;
+  }
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
   else drawProgress(c,state.step,state.count);
   if(state.title){
@@ -307,7 +312,15 @@ export function drawStory(canvas,t){
     drawClear(c,state.clearAge);
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
-    drawHand(c,state);
+    drawHand(c,state,short);
+    if(short && trial==="D"){
+      for(let i=0;i<4;i++){
+        c.beginPath();
+        c.arc(219+34*i,819,10,0,2*Math.PI);
+        c.fillStyle=i<=state.hand.beat?ink:"#ffffff9c";
+        c.fill();
+      }
+    }
   }else if(state.hint){
     const width=Math.min(480,state.hint.length*30+40);
     box(c,270-width/2,715,width,65,20,ink);
@@ -328,10 +341,10 @@ function drawClear(c,age){
   storyLabel(c,"CLEAR!",0,-5,68,ink,300);c.restore();
 }
 
-function drawHand(c,{hand,beatProgress}){
+function drawHand(c,{hand,beatProgress},short){
   const {left,beat,remaining}=hand;
   const accent=left?"#1755d9":"#ff912e",fg=left?"white":ink;
-  const multiple=hand.repeats>1;
+  const multiple=!short && hand.repeats>1;
   const width=multiple?356:230;
   c.save();c.translate(270,749);c.transform(1,0,-.12,1,0,0);
   box(c,4-width/2,-33,width,78,12,ink);

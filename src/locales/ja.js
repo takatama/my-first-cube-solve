@@ -39,3 +39,11 @@ export const hints=[
   [118,121,"準備で回した面も最後に戻す"]
 ];
 export const handName=left=>left?"左の４手":"右の４手";
+
+// Short titles shared by the three ending trials, including the silent cut.
+export const endingTitles=[
+  [106,"残りの角は同じ面？"],[107,"２つの角を下に"],
+  [110,"黄色を下へ"],[112.5,"４手は最後まで"],
+  [114.5,"下段だけ"],[116,"黄色を下へ"],
+  [118,"黄色完成！"],[119.5,"下段を戻す"]
+];

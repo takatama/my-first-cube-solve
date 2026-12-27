@@ -288,7 +288,7 @@ function startFrame(canvas,compact){
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
-  const decisions=["H","I","J"].includes(trial);
+  const decisions=["H","I","J","K"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   if(decisions)guideDecision(state,t,lesson,trial);
@@ -314,7 +314,7 @@ export function drawStory(canvas,time,trial){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
-  if(state.examples!=null)return drawExamples(c,state.examples,state.slots,trial==="J");
+  if(state.examples!=null)return drawExamples(c,state.examples,state.slots,trial==="J" || trial==="K");
   drawFramedCube(c,state,state.focus??0);
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);

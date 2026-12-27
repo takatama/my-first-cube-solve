@@ -7,14 +7,20 @@ const later=[[75.75,2],[79,4],[87,8]];
 const original=[[42,3],[56.25,2],...later];
 const guided=slotCut=>[[42,1],slotCut,[56.25,3],[57.75,3],[68.5,1],...later];
 
+// K adds inspection time at rest, before the original turns begin.
+const setupCuts=[[31.5,3],[54.5,1],[62.25,2],[62.75,1.5],[65.75,1.5],[72.25,3],[75,2]];
 const reviewAt=53.5;
 const skipSetup=3; // Enter the split screen after the setup turn has landed.
 const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H"){
-  const review=trial==="J",slotAt=review?reviewAt:50;
+  const review=trial==="J" || trial==="K",slotAt=review?reviewAt:50;
   const cuts=trial==="H"?original:guided([slotAt,review?6:8]);
+  if(trial==="K"){
+    cuts.push(...setupCuts);
+    cuts.sort((a,b)=>a[0]-b[0]);
+  }
   const delay=t=>cuts.reduce((sum,[at,length])=>sum+(t>at?length:0),0);
   const beats=start=>IS.map((token,beat)=>({token,hand:{beat},end:start+(beat+1)/4}));
   const slots=slotAt+delay(slotAt);
@@ -164,7 +170,13 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const teachSlots=trial!=="H",review=trial==="J";
+  const setup=trial==="K" && setupCuts.some(([at])=>at===t);
+  decisions(s,t,setup?undefined:age,trial);
+  if(trial==="K")guideSetup(s,t,age);
+}
+
+function decisions(s,t,age,trial){
+  const teachSlots=trial!=="H",review=trial==="J" || trial==="K";
   // Land directly at the working angle. Only the outline fades during the
   // preview, so neither the preview nor the question reverses the pan.
   if(t>=53.5 && t<55.25){
@@ -206,4 +218,78 @@ export function guideDecision(s,t,age,trial="H"){
     s.examples=age;
   }
   if(t===87)matchEdges(s,age);
+}
+
+// The two bottom edges identify the gap even if the corner is twisted.
+// Follow its stickers by piece identity while the top turns into position.
+function showGap(s,piece){
+  const p=s.cube.locate(piece);
+  const edges=["DF:F","DR:R"];
+  const bright=[...edges,...[...p].map(face=>p+":"+face)];
+  s.slot=s.ring=null;
+  const white=[...p].find(face=>s.cube.sticker(p,face)==="W");
+  s.attention={bright,columnsOnly:true,pairRings:[...edges,p+":"+white]};
+  s.emphasis=.83;
+}
+
+function guideSetup(s,t,age){
+  if(t>=31.5 && t<33.75){
+    showGap(s,"GOW");
+    s.title=age!=null && age<1.5?"下段の辺は緑とオレンジ":"同じ２色の角を真上へ";
+    s.hint=t<32?"白・緑・オレンジの角":"白を手前に";
+    if(t<32)s.fraction=ease((t-31.5)/.5);
+  }
+  if(t>=54.5 && t<56.25){
+    if(t<55.25){
+      showGap(s,"BOW");
+      s.title="白い角はもう真上";
+    }else{
+      s.choice=null;
+      s.hand={...s.hand,repeats:1};
+      s.ring={pieces:["BOW"],color:"W"};
+    }
+  }
+  if(t>=60.5 && t<62.75){
+    s.hint=null;
+    if(t>=62.25){
+      showGap(s,"BRW");
+      s.title="青と赤の間の真上へ";
+      s.hint="白・青・赤の角";
+    }
+  }
+  if(t>=62.75 && t<65.75){
+    s.title="白が上なら右を３回";
+    s.hand={...s.hand,repeats:1};
+    if(age!=null){
+      showGap(s,"BRW");
+      s.title="今度は白が上";
+    }
+  }
+  if(t>=65.75 && t<66.25){
+    s.title="次は青と赤の辺";
+    s.ring={pieces:["BR"],color:"R"};
+    s.hint="青を手前の中央へ";
+  }
+  if(t>=71.25 && t<72.75){
+    s.title="黄色い辺で十字";
+    if(t<72.25 || age!=null && age<1.5){
+      s.target=null;
+      s.focus=ease((t-71.25)/.8);
+      s.hint="黄色い辺を４枚上へ";
+    }else{
+      s.title="横向きの黄色を中段へ";
+      s.inSlot=true;
+      s.hint="残した場所に黄色がない";
+    }
+  }
+  if(t>=72.75 && t<73.75){
+    s.title="横向きの黄色を中段へ";
+    s.choice=null;
+  }
+  if(t>=73.75 && t<75)s.title="中段の黄色を手前に";
+  if(t>=75 && t<75.75){
+    s.title="真上の黄色をよける";
+    s.ring={pieces:[s.cube.piece(t<75.5?"UL":"UR")],color:"Y"};
+  }
+  if(t>=75.75 && t<77.5)s.title=s.choice.progress?"中段の黄色と同じ側":"中段の黄色はどっち？";
 }

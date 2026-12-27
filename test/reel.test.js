@@ -105,7 +105,7 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   assert.deepEqual(board(25),cross.snapshot());
   assert.ok(story(27).camera[1]<-35);
   const moves=[];
-  const pauses=[[21.25,25],[38.5,41],[51.5,53],[56,60],[62,67],[84,90],[104.4,107],[110,119.5]];
+  const pauses=[[21.25,25],[38.5,41],[51.5,53],[56,60],[62,67],[84,90],[104.4,107],[112.5,113.25],[114.5,117]];
   let prev=story(0);
   for(let i=1;i<126*120;i++){
     const t=i/120,s=story(t);
@@ -164,7 +164,7 @@ test("the slot tour shows the three destinations in solve order on the intact cr
   const seen=[];
   for(let i=0;i<90;i++){
     const t=28.5+i/30,s=story(t);
-    assert.equal(s.title,"次は３つのスロット");
+    assert.equal(s.title,"角と辺を入れる場所は３つ");
     assert.deepEqual(s.cube.snapshot(),before);
     if(s.slot?.preview>0 && seen.at(-1)!==s.slot.edge)seen.push(s.slot.edge);
   }
@@ -572,4 +572,49 @@ test("language entry preserves the requested time through the English notice",as
       else await until(()=>evaluate('document.querySelector("input").value==="34"'),"Japanese seek");
     }
   });
+});
+
+test("the daisy ring follows each white edge through its landing and the blocked lift",()=>{
+  assert.equal(story(1.8).cube.center("U"),"Y");
+  assert.equal(story(1.8).ring,undefined);
+  for(const [start,end,piece,landing,destination] of [
+    [2,3.6,"BW",3.25,"UL"],[3.6,6.5,"GW",6.25,"UF"],
+    [6.5,7.7,"RW",7.5,"UB"],[7.7,11,"OW",11,"UB"]
+  ]){
+    for(let frame=Math.round(start*30);frame<Math.round(end*30);frame++){
+      const t=frame/30,s=story(t);
+      assert.deepEqual(s.ring,{pieces:[piece],color:"W"});
+      const colors=[];
+      let sticker;
+      drawStory(recordingCanvas({
+        roundRect(x,y,w){if(w===.91 && this.fillStyle.startsWith("#"))sticker=this.fillStyle},
+        arc(x,y,r){if(r===.34)colors.push(sticker)}
+      }),t);
+      assert.deepEqual(colors,["#fffdf7"],"one visible white target at "+t);
+    }
+    const {cube}=story(landing);
+    assert.equal(cube.locate(piece),destination);
+    assert.equal(cube.sticker(destination,"U"),"W");
+  }
+  assert.equal(story(11).ring,undefined);
+});
+
+test("single layer directions match the front sticker motion between four-move groups",()=>{
+  const seen=[];
+  for(const {end,token,hand} of storyTurns){
+    const s=story(end-.01);
+    if(end<84 || hand || !/^[UD]'?$/.test(token)){
+      assert.ok(!s.layerCue);
+      continue;
+    }
+    const layer=token[0],piece=s.cube.piece(layer+"F");
+    const destination=story(end+.01).cube.locate(piece);
+    assert.deepEqual(s.layerCue,{upper:layer==="U",left:destination.endsWith("L")});
+    seen.push(token);
+  }
+  assert.deepEqual(seen,["U","U","U'","D","D'","D'","D'"]);
+  assert.equal(story(111).title,"くずれても大丈夫");
+  assert.equal(story(114).title,"次は下段だけ");
+  assert.equal(story(115.1).title,"");
+  assert.equal(story(117).title,"黄色がそろった！");
 });

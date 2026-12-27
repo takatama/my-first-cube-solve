@@ -1,4 +1,4 @@
-import {storyDuration,storyTurns,storyGoals} from "./story.js";
+import {layerCue,storyDuration,storyTurns,storyGoals} from "./story.js";
 export const rate=44100;
 function synthesize(duration,turns,clears){
   const pcm=new Float32Array(rate*duration);
@@ -20,7 +20,12 @@ function synthesize(duration,turns,clears){
     if(i%2)note(t,.17,.12,noise);
     if(i<22 && i!==10)pluck(t+.25,f*[4,6,8,6][i%4],.103);
   }
-  for(const {end} of turns){
+  for(const turn of turns){
+    const {end}=turn;
+    // A short, hollow tap separates the setup turns from the four-note pattern.
+    if(end>=84 && layerCue(turn)){
+      note(end,.13,.22,t=>wave(330*t+2*(1-Math.exp(-65*t))));
+    }
     note(end-.043,.06,.14,noise);
     note(end,.079,.35,t=>noise()*.5+wave(780*t)+.4*wave(1670*t));
   }

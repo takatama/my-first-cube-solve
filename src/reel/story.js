@@ -3,7 +3,7 @@ import {solutionTurns,shots,cross,playback,ease} from "./score.js";
 export const storyDuration=129;
 const steps=[0,12.6,28.5,68,79,93,107];
 
-const landings=[1.5,3,4.75,6.25,7.5,9.7,11,18.5,19.9,21.25,23.35,24.15,25];
+const landings=[1.5,3.25,4.75,6.25,7.5,9.7,11,18.5,19.9,21.25,23.35,24.15,25];
 // Hold each empty slot at the front seam, then finish the orbit at FR.
 const tour=[[28.5,405,"FR"],[29.4,495,"RB"],[30.3,585,"BL"]];
 const cameras=[
@@ -25,7 +25,7 @@ function introduction(t){
   const camera=a.slice(1).map((x,k)=>x+(b[k+1]-x)*f);
   const state={cube:next?.cube??cross,camera,count:t>=26.5?2:t>=11?1:0,fraction:0};
   if(next){
-    const len=i===0?1:turnLength(next.token);
+    const len=i===0?1:i===1?.8:turnLength(next.token);
     const progress=1+(t-landings[i])/len;
     if(progress>=0){
       state.token=next.token;
@@ -40,6 +40,12 @@ function introduction(t){
     const age=t-at;
     if(age>=0 && age<.5)state.slot={edge,preview:ease(Math.min(age,.5-age)/.08)};
   }
+  // Track a sticker by identity, even when two turns are needed to lift it.
+  if(t>=1.5 && t<11){
+    const piece=t<3.6?"BW":t<6.5?"GW":t<7.7?"RW":"OW";
+    if(t>=2)state.ring={pieces:[piece],color:"W"};
+    state.daisyFocus=ease((t-1.5)/.25)*ease((11-t)/.25);
+  }
   // Only preview the path on the stationary board, before and after making room.
   if((i===5 && t>=8 || i===6) && !state.token){
     const start=i===5 ? 8 : landings[i-1];
@@ -48,7 +54,7 @@ function introduction(t){
       progress:ease((t-start)/(i===5 ? .5 : .32)),
       opacity:ease((landings[i]-turnLength(next.token)-t)/.1)
     };
-  }else if(t>=7.5 && t<11)state.ring={pieces:["OW"],color:"W"};
+  }
   if(t>=14 && t<25){
     const {end,face}=crossTurns.find(turn=>t<turn.end);
     if(state.cube.sticker("U"+face,face)===state.cube.sticker(face,face)){
@@ -84,6 +90,12 @@ export const storyTurns=[
   ...landings.map((end,i)=>({end,token:shots[i].token})),
   ...solutionTurns.map(turn=>({...turn,end:landingTime(turn.end)}))
 ];
+// Isolated layer turns connect four-move groups. Share the cue with audio.
+export function layerCue({token,hand}){
+  if(hand || !/^[UD]'?$/.test(token))return null;
+  const upper=token[0]==="U";
+  return {upper,left:upper!==token.endsWith("'")};
+}
 export const storyGoals=[11,26.5,53,60,67,76.5,90,102.5,121];
 
 function solve(t){
@@ -113,6 +125,7 @@ function solve(t){
     state.fraction=ease((state.beatProgress-.25)/.75);
     state.cue=ease(state.beatProgress/.16)*(1-ease(state.fraction/.85));
   }
+  if(t>=84)state.layerCue=layerCue(state);
   if(t>=76.5 && t<79)state.focus=ease((t-76.5)/.2);
   if(t>=102.5 && t<104.4)state.whiteFaceFocus=ease((104.4-t)/.4);
   if(t>=121)state.clearAge=t-121;

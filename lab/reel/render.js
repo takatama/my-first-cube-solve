@@ -268,16 +268,24 @@ function drawMainBackground(c){
 
 const handName=left=>left?"左の４手":"右の４手";
 
-export function drawStory(canvas,t){
-  const state=story(t),c=canvas.getContext("2d");
+function drawProgress(c,step,count,write=label){
+  write(c,"STEP  0"+step+" / 07",166,129,25,cream,180);
+  for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<count?lemon:"#67c9ca");
+}
+
+function startFrame(canvas,demo=false){
+  const c=canvas.getContext("2d");
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  drawMainBackground(c);
+  if(demo)drawNotebook(c);
+  else drawMainBackground(c);
   box(c,67,107,406,48,24,ink);
+  return c;
+}
+
+export function drawStory(canvas,t){
+  const state=story(t),c=startFrame(canvas);
   if(t<3)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
-  else{
-    storyLabel(c,"STEP  0"+state.step+" / 07",166,129,25,cream,180);
-    for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
-  }
+  else drawProgress(c,state.step,state.count,storyLabel);
   if(state.title){
     const size=Math.min(68,458/state.title.length);
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
@@ -302,22 +310,16 @@ export function draw(canvas,t){
 
 export function drawScore(canvas,t,preview,state=scene(t)){
   if(t>=cornersStart)return drawCornerStill(canvas,state);
-  const c=canvas.getContext("2d");
-  if(preview?.bright){
-    state.attention=preview;
-  }
-  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  if(state.demo)drawNotebook(c);
-  else drawMainBackground(c);
+  const c=startFrame(canvas,state.demo);
+  if(preview?.bright)state.attention=preview;
   const extended=t>=14;
   const changeAt=6.5;
   const intro=t<1.65,second=t>=changeAt;
   const age=t-(state.yellow?yellowEnd:goals[Number(second)]);
   const clear=(!extended || state.yellow) && age>=0;
-  box(c,67,107,406,48,24,ink);
   if(state.demo)label(c,"基本の動き",270,129,25,cream);
-  else label(c,state.sides?"STEP  05 / 07":state.yellow?"STEP  04 / 07":extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
-  if(!intro && !state.demo)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
+  else if(intro)label(c,"MirIS   /   7 STEPS",270,129,25,cream,180);
+  else drawProgress(c,state.sides?5:state.yellow?4:extended?3:second?2:1,state.count);
   const pairCue=state.attention?.pairRings;
   const title=pairCue?state.attention.caption:state.sides?"黄色十字の位置":state.yellow?"黄色十字":state.demo?handName(state.left):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
   const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
@@ -422,12 +424,8 @@ function drawSlotCaption(c,index){
 }
 
 export function drawCornerStill(canvas,state){
-  const c=canvas.getContext("2d");
-  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  drawMainBackground(c);
-  box(c,67,107,406,48,24,ink);
-  label(c,state.final?"STEP  07 / 07":"STEP  06 / 07",166,129,25,cream,180);
-  for(let j=0;j<7;j++)box(c,273+j*26,128,20,7,4,j<state.count?lemon:"#67c9ca");
+  const c=startFrame(canvas);
+  drawProgress(c,state.final?7:6,state.count);
   const title=state.count===7?"６面そろった！":state.final?"最後の２コーナー":"さらに３コーナー";
   for(const dy of [6,0])label(c,title,270,209+dy,58,dy?cream:ink,450);
   drawFramedCube(c,state,0);

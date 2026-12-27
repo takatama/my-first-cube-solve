@@ -4,7 +4,8 @@ import {storyDuration} from "./story.js";
 import {music,storyMusic,rate} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
-const original=new URLSearchParams(location.search).get("version")==="original";
+const params=new URLSearchParams(location.search);
+const original=params.get("version")==="original";
 const duration=original?originalDuration:storyDuration;
 const draw=original?originalDraw:drawStory;
 canvas.setAttribute("aria-label","デイジーから６面完成までの"+duration+"秒の動画");
@@ -60,10 +61,11 @@ $("#mute").onclick=()=>{
 };
 slider.oninput=()=>{stop();show(+slider.value)};
 slider.max=duration;
-const offset=Number(new URLSearchParams(location.search).get("t"));
+const offset=Number(params.get("t"));
 show(offset>=0 && offset<duration?offset:0);
 
-if(new URLSearchParams(location.search).get("stills")==="corners"){
+const stills=params.get("stills");
+if(stills==="corners"){
   document.title="MirIS｜さらに３コーナー・静止画";
   const main=$("main");
   main.className="stills";
@@ -75,10 +77,9 @@ if(new URLSearchParams(location.search).get("stills")==="corners"){
   }));
 }
 
-const stills=new URLSearchParams(location.search).get("stills");
 if(stills==="finish" || stills==="slots" || stills==="faces"){
   const faces=stills==="faces";
-  const index=Number(new URLSearchParams(location.search).get("corner"));
+  const index=Number(params.get("corner"));
   const pose=cornerStills[[1,2,3].includes(index)?index:1];
   const slots=stills==="slots";
   document.title=faces?"MirIS｜角と面の比較":slots?"MirIS｜１組目のスロット":"MirIS｜デイジー完成の３案";

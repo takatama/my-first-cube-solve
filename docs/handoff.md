@@ -1,6 +1,6 @@
 # MirIS Lab 開発引き継ぎ
 
-[動画の引き継ぎ](reel-handoff.md) ・ [白十字の再開用プロンプト](white-cross-prompt.md) ・ [Lab仕様](lab.md) ・ [共通の品質条件](lab-quality.md)
+[リールの時刻表と実装](../lab/reel/README.md) ・ [白十字の再開用プロンプト](white-cross-prompt.md) ・ [Lab仕様](lab.md) ・ [共通の品質条件](lab-quality.md)
 
 ## 自力課題の現在地（PR #14 時点）
 
@@ -30,19 +30,6 @@ PR #14 の実装基準は `3fe4ec8`。デイジーの4問を実装済み。seed 
 | `/lab/` | 自由操作、パーツ探し、移動ガイド、白い辺1個 | 保存進捗は従来版から独立。再読込は初期化 |
 | デイジー | 初回のお手本と4問の通常進行。ヒント時に紫の円錐と円弧、必要に応じて視点移動 | 体験者から「見やすくなった」と評価。全問で理解できるかは未評価 |
 | 白十字以降 | `cross` は自力課題。`white-cross` から後ろの6工程は一手ずつ再生するお手本 | デイジーの視点制御は未展開。半回転と準備操作を別に扱う |
-
-## 作業先と再開手順
-
-[takatama/my-first-cube-solve](https://github.com/takatama/my-first-cube-solve) の最新の main を使う。`harness-first`、`daisy-guided-practice`、`daisy-sideways-warning` は過去の作業ブランチ。未保存の変更を保護し、PR #14 の反映を確認してから新規ブランチを作る。以下は名前の一例。
-
-```sh
-git status -sb
-git fetch origin main:refs/remotes/origin/main
-git log -3 --oneline origin/main
-git switch -c daisy-to-white-cross origin/main
-```
-
-環境準備は [README](../README.md) と [AGENTS.md](../AGENTS.md) を確認する。コミットとPRは英語、利用者との相談は日本語。
 
 ## コードの読み順
 
@@ -99,20 +86,7 @@ npm run build
 npm run harness
 ```
 
-最後のコマンドは変更後に必ず実行し、エラー・UX警告0件まで修正する。失敗の再現・観測の再生は [Lab仕様](lab.md) を参照。`0b2d336` で従来41件とスタジオの監査が0件、Labの3画面サイズで計799観測、実時間試験も通過。これは過去の結果で、次の変更の合格条件を観測数だけで判断しない。
+検証とPRプレビューは [AGENTS.md](../AGENTS.md)、失敗の再現は [Lab仕様](lab.md) を参照。
 
 - 正解経路での完走は操作・状態遷移を検証する。表示文からヒントを使う方策と進捗だけで探索する方策はクラウドのChromiumで実行できる。両者ともボタンや表示形式を知っている。初見の人が意味を理解した証拠にはならない。
 - 自動判定できるずれや操作不能はCodexが修正する。人には「お手本の後、最初に何を動かすか分かったか」など、今回の設計判断に必要な一点を尋ねる。報告された迷いは可能な限り次のテストに変える。
-
-## Cloudflareでの比較
-
-以下は過去の比較例。最新の確認には作業中のPRに対応する配信先を使う。
-
-- [デイジー・自動視点](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=daisy)
-- [デイジー・テンポB](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=daisy&tempo=b)
-- [デイジー・従来の枠表示](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=daisy&view=manual)
-- [白い辺1個](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=edge)
-
-このブランチで使用したプレビューは Cloudflare Workers の `workers.dev`。README の Pages 手順は別の公開方法。公開を伴う依頼では、検証後に対象の変更だけをコミットし、`git push origin harness-first` でブランチの自動ビルドを確認する。本番へのマージは別作業。URLは同じまま更新されるので、HTMLの応答に加え、配信されたJSがローカルビルドと一致するか、対象画面で操作できるかを確かめる。文書だけの変更ではJSが変わらないため、リモートのコミットで反映を確認する。
-
-次の引き継ぎでは、基準コミット、実装済み範囲、残る課題、検証結果、次の一単位を更新する。動作仕様の変更は [Lab仕様](lab.md) にも反映する。

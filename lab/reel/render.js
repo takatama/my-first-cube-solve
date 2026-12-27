@@ -216,17 +216,17 @@ function drawLift(c,{blocked,progress,opacity},X,Y){
   c.restore();
 }
 
-function drawBeats(c,{hand,countIn,beatProgress}){
+function drawBeats(c,{hand,countIn,fraction}){
   const beat=countIn?-1:hand.beat,accent=hand.left?"#1755d9":"#ff912e";
-  const jump=Math.sin(Math.PI*Math.min(1,beatProgress/.4));
+  const jump=countIn?0:Math.sin(Math.PI*fraction);
   for(let i=0;i<4;i++){
-    const active=i===beat,r=active?42+4*jump:31;
-    c.save();c.translate(120+i*100,active?771-12*jump:778);
+    const active=i===beat,pulse=active?jump:0,r=31+15*pulse;
+    c.save();c.translate(120+i*100,778-19*pulse);
     c.beginPath();c.arc(0,0,r,0,Math.PI*2);
     c.fillStyle=active?accent:i<beat?ink:"#dcfff5";c.fill();
     c.lineWidth=active?6:3;c.strokeStyle=ink;c.stroke();
     c.textAlign="center";c.textBaseline="middle";
-    c.font="900 "+(active?64:40)+"px sans-serif";
+    c.font="900 "+(40+24*pulse)+"px sans-serif";
     c.fillStyle=i<beat || active && hand.left?cream:ink;
     c.fillText(String(i+1),0,3);
     if(active){
@@ -304,7 +304,7 @@ export function drawStory(canvas,t){
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
     drawClear(c,state.clearAge,storyLabel);
     c.restore();
-  }else if(t>=52 && state.hand && !state.corner){
+  }else if(t>=50 && state.hand && !state.corner){
     drawHand(c,state,state.hand.remaining,storyLabel);
   }
 }

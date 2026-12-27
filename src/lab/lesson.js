@@ -193,3 +193,17 @@ export function practiceGuide(task,cube) {
   return {...next,...(lift ? {token:face+"2",destination,half:true} : {}),
     automatic:true,visualOnly:count===1};
 }
+
+// Only accept positions reachable by learner controls from a Daisy exercise.
+export function replayDaisy(seed,path) {
+  if(!Number.isInteger(seed) || seed<3 || seed>0xffffffff ||
+     !/^[URFDLBy]['2]?(?: [URFDLBy]['2]?)*$/.test(path)) return null;
+  const cube=lesson("daisy",seed).cube.apply(path);
+  return daisyDone(cube) ? cube : null;
+}
+
+export function crossPrompt(cube) {
+  const matched=U_EDGES.some(p=>cube.sticker(p,"U")==="W" && cube.sticker(p,p[1])===cube.center(p[1]));
+  return matched ? "花びらの横と、その下のセンターが同じ色のところはどこかな？"
+    : "花びらの横とセンターを見比べよう。上段を回すと、どこが同じ色になるかな？";
+}

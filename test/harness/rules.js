@@ -355,3 +355,17 @@ export function checkSpace(before,after,source) {
   assert.ok(below,"lost the waiting edge");
   assert.notEqual(after.U["U"+below[1]],"W","still blocked");
 }
+
+export function checkChapterStart(before,after,mode) {
+  assert.equal(after.mode,mode);
+  assert.equal(Object.values(before.board).flatMap(Object.values).length,54);
+  assert.deepEqual(after.board,before.board,"chapter changed stickers");
+  assert.equal(after.reverse,before.reverse);
+  // The note may wrap differently. Compare sticker geometry within the stage.
+  const shape=frame=>frame.projection.map(([id,x,y,w,h])=>
+    [id,...[x-frame.projection[0][1],y-frame.projection[0][2],w,h].map(v=>v.toFixed(2))]);
+  assert.deepEqual(shape(after),shape(before));
+  assert.equal(after.moves,0);
+  assert.equal(after.canUndo,false);
+  assert.ok(!after.selected && !after.guide && !after.done);
+}

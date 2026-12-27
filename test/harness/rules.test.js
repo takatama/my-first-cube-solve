@@ -2,7 +2,7 @@ import {recordChecks,requireCoverage} from "./coverage.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Cube} from "../../src/engine/cube.js";
-import {checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
+import {checkChapterStart,checkSpace,checkTurnControls,checkStableSelection,checkFrontRight,checkFaceColors,checkRightward,checkRegrip,checkFaceRow,checkGripCue,checkSupport,inferTurn,checkHalfDepth,checkObliqueGuide,checkRestart, checkLift, checkArc, checkQuarterTrace, checkGuide, layout, turn, petals} from "./rules.js";
 
 test("face cycles independently predict every sticker",()=>{
   const cube = new Cube().apply("F2 U B' R D2 L");
@@ -190,7 +190,22 @@ test("coverage rejects skipped exercises and individual checks even with other p
   assert.throws(()=>requireCoverage(records),/Missing sandbox/);
   for(const mode of ["sandbox","guide","edge","cross"])
     recordChecks(records,{...frame,mode},checks);
+  for(const check of ["transfer","alternative","regrip","transfer-reset","transfer-reload","alternative-reset","alternative-reload","regrip-reset","regrip-reload","standalone","recovery","completion"]) {
+    assert.throws(()=>requireCoverage(records),new RegExp(check));
+    records.get("cross").add(check);
+  }
   requireCoverage(records);
   records.get(2).delete("orientation");
   assert.throws(()=>requireCoverage(records,"daisy"),/Daisy 3 checks: orientation/);
+});
+
+test("chapter boundary rejects sticker, view and history changes",()=>{
+  const cube=new Cube().apply("x2 F2 R2 B2 L2");
+  const start={board:cube.snapshot(),projection:[["U",1,2,3,4]],mode:"cross",moves:0,canUndo:false};
+  checkChapterStart(start,start,"cross");
+  const bad=structuredClone(start.board);
+  bad.F.F="W";
+  for(const change of [{board:bad},{board:cube.turn("y").snapshot()},{projection:[]},
+      {moves:1},{canUndo:true},{selected:"F"},{guide:{}},{done:true}])
+    assert.throws(()=>checkChapterStart(start,{...start,...change},"cross"));
 });

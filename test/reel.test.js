@@ -3,7 +3,8 @@ import {cross} from "../src/reel/score.js";
 import {drawStory} from "../src/reel/render.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {turn,petals} from "./harness/rules.js";
+import {stickerGeometry,faceNormals} from "../src/engine/cube.js";
+import {turn,petals,moved} from "./harness/rules.js";
 import {story,storyDuration,storyGoals,storyTurns} from "../src/reel/story.js";
 import {withBrowser,until} from "./harness/browser.js";
 import {storyMusic,rate} from "../src/reel/music.js";
@@ -599,7 +600,53 @@ test("the daisy ring follows each white edge through its landing and the blocked
   assert.equal(story(11).ring,undefined);
 });
 
-test("single layer directions match the front sticker motion between four-move groups",()=>{
+// Compare each triangle on screen to the motion predicted by independent face cycles.
+function checkTriangles(t){
+  const {token,camera,fraction,cue}=story(t);
+  assert.equal(fraction,0);
+  assert.ok(cue>.9);
+  const triangles=[];
+  let basis,angle;
+  drawStory(recordingCanvas({
+    transform(...matrix){basis=matrix},
+    rotate(a){angle=a},
+    moveTo(x,y){
+      if(x!==0 || y!==.24)return;
+      const [a,b,c,d,sx,sy]=basis;
+      const u=-Math.sin(angle),v=Math.cos(angle);
+      triangles.push({sx,sy,dx:a*u+c*v,dy:b*u+d*v});
+    },
+    fillText(text){assert.ok(!["上段","下段"].includes(text))}
+  }),t);
+  const [yaw,pitch]=camera.map(a=>a*Math.PI/180);
+  function project([x,y,z]){
+    const depth=x*Math.sin(yaw)+z*Math.cos(yaw);
+    return [(x*Math.cos(yaw)-z*Math.sin(yaw))*83.215,
+      (depth*Math.sin(pitch)-y*Math.cos(pitch))*83.215,
+      depth*Math.cos(pitch)+y*Math.sin(pitch)];
+  }
+  for(const {position,point,face,normal} of stickerGeometry){
+    if(!position.includes(token[0]) || position.length===1 || project(normal)[2]<=.0001)continue;
+    const [x,y]=project(point.map((v,i)=>v+normal[i]/2));
+    const i=triangles.findIndex(({sx,sy})=>Math.hypot(x-sx,y-sy)<.001);
+    const label=token+" "+position+":"+face+" at "+t;
+    assert.notEqual(i,-1,label);
+    const [{dx,dy}]=triangles.splice(i,1);
+    // On the outer face the tangent follows the rotated radius. On a side
+    // sticker it follows the next face in the cycle.
+    const cycle=moved(position,token);
+    const radial=face===token[0]?[...position].filter(f=>f!==face):[face];
+    const [tx,ty]=project([0,1,2].map(k=>radial.reduce((sum,f)=>sum+faceNormals[cycle(f)][k],0)));
+    assert.ok(tx*dx+ty*dy>0 && Math.abs(tx*dy-ty*dx)<.001,label);
+  }
+  assert.deepEqual(triangles,[],"no marks on stationary or hidden stickers");
+}
+
+test("both teaching sets mark all moving faces",()=>{
+  for(const start of [34.5,44])for(let i=0;i<4;i++)checkTriangles(start+i+.2);
+});
+
+test("single layer directions match all visible sticker motion between four-move groups",()=>{
   const seen=[];
   for(const {end,token,hand} of storyTurns){
     const s=story(end-.01);
@@ -607,25 +654,7 @@ test("single layer directions match the front sticker motion between four-move g
       if(end>=51.5)assert.ok(!s.cue);
       continue;
     }
-    const layer=token[0],piece=s.cube.piece(layer+"F");
-    const destination=story(end+.01).cube.locate(piece);
-    const t=end-.4;
-    assert.equal(story(t).fraction,0);
-    assert.ok(story(t).cue>.9);
-    const triangles=[];
-    let axis=1;
-    const labels=[];
-    drawStory(recordingCanvas({
-      // Project the local triangle direction onto the screen, including
-      // the mirrored sticker coordinates on the right face.
-      transform(a){axis=Math.sign(a)},
-      scale(x){axis*=Math.sign(x)},
-      rotate(a){if(Math.abs(a)===Math.PI/2)triangles.push(axis*a)},
-      fillText(text){labels.push(text)}
-    }),t);
-    const direction=destination.endsWith("L")?1:-1;
-    assert.deepEqual(triangles,Array(3).fill(direction*Math.PI/2));
-    assert.ok(!labels.some(text=>["上段","下段"].includes(text)));
+    checkTriangles(end-.4);
     seen.push(token);
   }
   assert.deepEqual(seen,["U'","U","U","U'","D","D'","D'","D'"]);

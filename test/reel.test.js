@@ -989,3 +989,18 @@ test("J finishes the first slot before reviewing both hands without a setup turn
   assert.equal(frame(64).title,"角はどっち？");
   assert.equal(frame(68).title,"白はどっち？");
 });
+
+test("third pair shows only the chosen hand from setup through all four turns",()=>{
+  const words=[];
+  const canvas=recordingCanvas({fillText(word){words.push(word)}});
+  for(const [trial,offset] of [["I",2],["J",0]]){
+    for(const [start,end,label] of [[79.25,81,"右の４手"],[81.5,84.25,"左の４手"]]){
+      for(let time=start;time<end;time+=.125){
+        words.length=0;
+        drawStory(canvas,time+offset,trial);
+        assert.deepEqual(words.filter(word=>/^[左右]の４手$/.test(word)),[label],trial+" at "+time);
+        assert.ok(!words.some(word=>word.includes("どっち")));
+      }
+    }
+  }
+});

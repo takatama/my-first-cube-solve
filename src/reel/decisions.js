@@ -155,9 +155,9 @@ function teachInsertion(s,t,age,review){
     const second=t<60,ready=t>=(second?57.75:68.5);
     s.title=ready?"白と同じ側の４手":"白を手前に";
     s.ring={pieces:[second?"BOW":"BRW"],color:"W"};
-    if(ready){
-      s.emphasis=1;
-      s.choice={left:true,progress:age==null || !second?1:ease((age-1.5)/.35)};
+    if(ready)s.emphasis=1;
+    if(ready && second){
+      s.choice={left:true,progress:age==null?1:ease((age-1.5)/.35)};
       if(!s.choice.progress)s.title="白はどっち？";
     }
   }

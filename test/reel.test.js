@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D"]){
+    for(const trial of ["B","C","D","E"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,10 +804,35 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
+      assert.equal(await evaluate('document.querySelector("input").max'),trial==="E"?"150":"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
     assert.deepEqual(tracks[1],tracks[2]);
+    assert.notDeepEqual(tracks[2],tracks[3]);
   });
+});
+
+test("spoken cut reserves half a second after each line and preserves all landings",async()=>{
+  const {spokenEnding:cut,narrationTiming}=await import("../src/reel/narration.js");
+  const {endingVoice}=await import("../src/locales/ja.js");
+  assert.equal(cut.duration,150);
+  for(const {time,from,to,hold,extra} of cut.cues){
+    assert.ok(hold+extra-time>=to-from+.499);
+    assert.equal(extra%.5,0);
+  }
+  const longer=endingVoice.map(([a,b,title],i)=>[a,b+(i===1?1:0),title]);
+  const other=narrationTiming(longer);
+  assert.equal(other.duration,cut.duration+1);
+  for(const timing of [cut,other]){
+    for(const {end,token,hand} of storyTurns){
+      const t=timing.landing(end);
+      const before=story(timing.frame(t-.001).t);
+      assert.equal(before.token,token);
+      assert.deepEqual(story(timing.frame(t+.001).t).cube.snapshot(),turn(before.cube.snapshot(),token));
+      if(hand && end>106)assert.ok(Math.abs(timing.frame(t-.25).t-(end-.25))<1e-6);
+    }
+    assert.equal(timing.frame(timing.duration).t,storyDuration);
+  }
 });

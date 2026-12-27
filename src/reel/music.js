@@ -15,7 +15,7 @@ function synthesize(duration,turns,clears){
   for(let i=0;i<duration*2;i++){
     const t=i/2,f=[130.81,110,87.31,98,130.81,87.31,130.81][(i>>2)%7];
     // Leave room for the prediction, the underside reveal and the last turn.
-    if(t===8.5 || t===26 || t===120.5)continue;
+    if(t===8.5 || t===26 || t===clears.at(-1)-.5)continue;
     note(t,.42,.38,x=>wave(51*x+2.9*(1-Math.exp(-35*x))));
     note(t+.04,.65,.21,x=>wave(f*x)+.34*wave(2*f*x));
     note(t+.25,.08,.075,noise);
@@ -40,12 +40,40 @@ function synthesize(duration,turns,clears){
   note(clears.at(-1)+.267,2.4,.13,t=>wave(523.25*t)+.5*wave(1046.5*t));
   return pcm.map((v,i)=>Math.tanh(v*1.45)*Math.min(1,(pcm.length-i)/22050));
 }
-export function storyMusic(){
+export function storyMusic(timing){
+  if(timing){
+    const turns=storyTurns.map(turn=>({...turn,end:timing.landing(turn.end)}));
+    return synthesize(timing.duration,turns,storyGoals.map(timing.landing));
+  }
   return synthesize(storyDuration,storyTurns,storyGoals);
 }
 
 // Mix once on the same sample clock as the landing cues, including after seeks.
-export function mixEnding(track,voice){
+export function mixEnding(track,voice,timing){
+  if(timing){
+    // Duck once per group of lines. Leave the clicks between groups at full level.
+    const startAt=Math.round(timing.cues[0].time*rate)-rate;
+    const gain=new Float32Array(track.length-startAt).fill(1);
+    for(const {time,from,to} of timing.cues){
+      const start=Math.round(time*rate);
+      const length=Math.round((to-from)*rate);
+      const ramp=rate*.5;
+      for(let i=-ramp;i<length+ramp;i++){
+        const level=.28+.72*Math.max(0,-i,i-length)/ramp;
+        gain[start+i-startAt]=Math.min(gain[start+i-startAt],level);
+      }
+    }
+    for(let i=0;i<gain.length;i++)track[startAt+i]*=gain[i];
+    for(const {time,from,to} of timing.cues){
+      const start=Math.round(time*rate),offset=Math.round(from*rate);
+      const length=Math.round((to-from)*rate);
+      for(let i=0;i<length;i++){
+        const fade=Math.min(1,i/(rate*.01),(length-1-i)/(rate*.01));
+        track[start+i]=Math.max(-1,Math.min(1,track[start+i]+voice[offset+i]*fade));
+      }
+    }
+    return;
+  }
   const start=106*rate;
   for(let i=0;i<voice.length;i++){
     const fade=Math.min(1,i/(rate*.4),(voice.length-1-i)/(rate*.25));

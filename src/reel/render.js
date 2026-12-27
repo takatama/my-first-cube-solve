@@ -4,6 +4,7 @@ import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
 import {ease} from "./score.js";
 
 import {story} from "./story.js";
+import {spokenEnding} from "./narration.js";
 
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
@@ -278,12 +279,24 @@ function startFrame(canvas){
   return c;
 }
 
-export function drawStory(canvas,t,trial){
+export function drawStory(canvas,time,trial){
+  const {t,title,holding,progress}=trial==="E"?spokenEnding.frame(time):{t:time};
   const state=story(t),c=startFrame(canvas);
-  const short=t>=106 && t<121 && ["B","C","D"].includes(trial);
+  const short=t>=106 && t<121 && ["B","C","D","E"].includes(trial);
   if(short){
-    state.title=endingTitles.findLast(([at])=>at<=t)[1];
+    state.title=title??endingTitles.findLast(([at])=>at<=t)[1];
     state.hint=null;
+  }
+  if(holding){
+    state.token=state.hand=null;
+    state.cue=0;
+    // Keep attention on the corner while the instruction is spoken.
+    if(t===110.5 || t===116 || t===114.5){
+      state.attention={cornerOnly:true,bright:["DFR:D","DFR:F","DFR:R","D:D"]};
+      const focus=Math.sin(Math.PI*progress)**2;
+      state.emphasis=.55*focus;
+      state.camera=[45,-29-11*focus];
+    }
   }
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
   else drawProgress(c,state.step,state.count);

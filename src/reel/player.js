@@ -1,10 +1,13 @@
 import {drawStory as draw} from "./render.js";
-import {storyDuration as duration} from "./story.js";
+import {spokenEnding} from "./narration.js";
+import {storyDuration} from "./story.js";
 import {storyMusic,rate,mixEnding} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
 const params=new URLSearchParams(location.search);
 const trial=params.get("trial");
+const timing=trial==="E"?spokenEnding:null;
+const duration=timing?.duration??storyDuration;
 let narration;
 canvas.setAttribute("aria-label","デイジーから６面完成までの"+duration+"秒の動画");
 let audio,buffer,source,gain,start,id,time=0,muted=false;
@@ -38,8 +41,8 @@ function play(){
     audio=new AudioContext();
     gain=audio.createGain();gain.connect(audio.destination);
     buffer=audio.createBuffer(1,rate*duration,rate);
-    const track=storyMusic();
-    if(narration)mixEnding(track,narration);
+    const track=storyMusic(timing);
+    if(narration)mixEnding(track,narration,timing);
     buffer.copyToChannel(track,0);
   }
   audio.resume();
@@ -66,11 +69,11 @@ show(offset>=0 && offset<duration?offset:0);
 
 async function prepare(){
   const button=$("#play");
-  if(trial==="C" || trial==="D"){
+  if(trial==="C" || trial==="D" || timing){
     button.disabled=true;
     button.textContent="読込中";
     try{
-      const response=await fetch(new URL("./last-corners.wav",import.meta.url));
+      const response=await fetch(timing?new URL("./ending-ja.wav",import.meta.url):new URL("./last-corners.wav",import.meta.url));
       const decoder=new OfflineAudioContext(1,1,rate);
       narration=(await decoder.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
     }catch{

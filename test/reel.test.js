@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H"]){
+    for(const trial of ["B","C","D","E","F","H","I"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,7 +804,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),trial==="H"?"166":trial==="F"?"147":trial==="E"?"150":"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),trial==="I"?"177":trial==="H"?"166":trial==="F"?"147":trial==="E"?"150":"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
@@ -910,4 +910,55 @@ test("H teaches both hands and tracks the matching edges back to left and back",
   assert.equal(placed.cube.key,story(87).cube.key);
   assert.equal(frame(106).cube.key,placed.cube.key);
   assert.deepEqual(cut.addedTurns.map(turn=>turn.end),[88.25,88.5,88.75,89,99.5,104]);
+});
+
+test("only the hand on the front white sticker's side inserts each staged pair",async()=>{
+  const {IS,MIRIS}=await import("../src/engine/cube.js");
+  const {slotExample}=await import("../src/reel/decisions.js");
+  for(const [time,left] of [[50,false],[57.75,true],[68.5,true]]){
+    const ready=story(time).cube,slot=left?"LF":"FR";
+    const edge=ready.home(slot),corner=ready.home("D"+slot);
+    assert.equal(ready.locate(corner),"U"+slot);
+    assert.equal(ready.sticker("U"+slot,"F"),"W");
+    assert.equal(ready.locate(edge),left?"UL":"UR");
+    // All four upper-layer offsets, four viewing sides and both hands.
+    for(let u=0;u<4;u++)for(let y=0;y<4;y++)for(const hand of [IS,MIRIS]){
+      const end=ready.apply(Array(u).fill("U")).apply(Array(y).fill("y")).apply(hand);
+      const solved=end.isSolved(end.locate(corner)) && end.isSolved(end.locate(edge));
+      assert.equal(solved,u===0 && y===0 && (hand===MIRIS)===left);
+    }
+    if(time===68.5)continue;
+    const setup=slotExample(left,0);
+    assert.equal(setup.cube.turn(setup.token).key,ready.key);
+    assert.equal(slotExample(left,3).cube.key,ready.key);
+    assert.equal(slotExample(left,6.5).cube.key,story(left?59.5:52.5).cube.key);
+  }
+});
+
+test("I demonstrates both hands before asking and lands the mirrored examples together",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("I");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson,true);
+    return s;
+  }
+  assert.equal(cut.duration,177);
+  assert.equal(cut.frame(177).t,storyDuration);
+  assert.equal(cut.cues[0].time,endingTiming("H").cues[0].time+11);
+  for(let time=32;time<51;time+=.125){
+    const s=frame(time);
+    assert.ok(!s.choice);
+    assert.doesNotMatch(s.hint??"",/４手/);
+  }
+  assert.equal(frame(35).title,"右の４手");
+  assert.equal(frame(45).title,"左の４手");
+  assert.ok(frame(52).slots);
+  assert.deepEqual(cut.addedTurns.slice(0,5).map(turn=>turn.end),[54,56.75,57,57.25,57.5]);
+  assert.equal(frame(66).title,"角はどっち？");
+  assert.equal(frame(68).choice.left,false);
+  assert.equal(frame(70).title,"白はどっち？");
+  assert.equal(frame(72).choice.left,true);
+  assert.equal(frame(72).emphasis,1);
 });

@@ -3,10 +3,15 @@ import {story} from "./story.js";
 import {ease} from "./score.js";
 
 // Source seconds, inserted seconds. Pause only between complete actions.
-const cuts=[[42,3],[56.25,2],[75.75,2],[79,4],[87,8]];
-const delay=t=>cuts.reduce((sum,[at,length])=>sum+(t>at?length:0),0);
+const later=[[75.75,2],[79,4],[87,8]];
+const original=[[42,3],[56.25,2],...later];
+const guided=[[42,1],[50,8],[56.25,3],[57.75,3],[68.5,1],...later];
 
-export function withDecisions(base){
+export function withDecisions(base,teachSlots=false){
+  const cuts=teachSlots?guided:original;
+  const delay=t=>cuts.reduce((sum,[at,length])=>sum+(t>at?length:0),0);
+  const beats=start=>IS.map((token,beat)=>({token,hand:{beat},end:start+(beat+1)/4}));
+  const slots=50+delay(50);
   const shift=delay(Infinity);
   const recap=79+delay(79),exchange=87+delay(87);
   return {
@@ -14,7 +19,8 @@ export function withDecisions(base){
     cues:base.cues.map(c=>({...c,time:c.time+shift})),
     landing:t=>base.landing(t)+delay(t),
     addedTurns:[
-      ...IS.map((token,beat)=>({token,hand:{beat},end:recap+2+(beat+1)/4})),
+      ...(teachSlots?[{token:"U'",end:slots+3},...beats(slots+5.5)]:[]),
+      ...beats(recap+2),
       {token:"U",end:exchange+1.5},{token:"U'",end:exchange+6}
     ],
     frame(time){
@@ -34,10 +40,35 @@ const cross=story(84.5).cube;
 const examples=[story(75.75).cube,cross.apply(inverse(IS))];
 export function liftExample(left,age){
   const moves=left?MIRIS:IS,initial=examples[left?0:1];
-  const beat=Math.min(4,Math.max(0,(age-2)*4)),i=Math.floor(beat);
-  return {cube:initial.apply(moves.slice(0,i)),camera:[left?-31:31,36],
-    target:initial.piece(left?"LF":"FR"),yellow:true,token:moves[i],
-    fraction:ease((beat-i-.12)/.88),count:3};
+  return {...fourMoves(initial,moves,age-2),camera:[left?-31:31,36],
+    target:initial.piece(left?"LF":"FR"),yellow:true,count:3};
+}
+
+function fourMoves(initial,moves,elapsed){
+  const beat=Math.min(4,Math.max(0,elapsed*4)),i=Math.floor(beat);
+  return {cube:initial.apply(moves.slice(0,i)),token:moves[i],
+    fraction:ease((beat-i-.12)/.88)};
+}
+
+// Rewind the two real inserts by one setup turn. Both examples land together.
+const inserts=[story(50).cube,story(57.75).cube];
+export function slotExample(left,age){
+  const ready=inserts[Number(left)],side=left?"L":"R";
+  const turn=left?"U":"U'",corner=left?"ULF":"UFR";
+  const pair=[ready.piece(corner),ready.piece("U"+side)];
+  const state=age<3?
+    {cube:ready.turn(left?"U'":"U"),token:turn,fraction:ease(age-2),
+      cue:ease((age-1.75)/.25)*ease((3-age)/.2)}:
+    fourMoves(ready,left?MIRIS:IS,age-5.5);
+  const {cube}=state;
+  const bright=["F:F",side+":"+side];
+  for(const piece of pair){
+    const p=cube.locate(piece);
+    for(const f of p)bright.push(p+":"+f);
+  }
+  return {...state,camera:[left?-30:30,26],attention:{bright,columnsOnly:true},
+    ring:age<3?{pieces:pair,color:ready.center(side)}:{pieces:[pair[0]],color:"W"},
+    emphasis:.85};
 }
 
 function choose(s,left,pair,age,length){
@@ -82,7 +113,41 @@ function matchEdges(s,a){
   if(a>=6)s.title="左と奥に置いたら";
 }
 
-export function guideDecision(s,t,age){
+function teachInsertion(s,t,age){
+  if(t>=32 && t<33.75)s.hint="白を手前に";
+  if(t>=41 && t<43.25){
+    s.title=t<42?"辺と中央を合わせる":"次は左の４手";
+    s.hint=null;
+  }
+  if(t>=48 && t<50){
+    s.hint="白を手前に持ち替える";
+    if(t>=49)s.ring={pieces:["GOW"],color:"W"};
+  }
+  if(t>=50 && t<51.5){
+    s.title="白が右にある";
+    s.emphasis=1;
+    s.ring={pieces:["GOW"],color:"W"};
+    if(age!=null){
+      s.examples=age;
+      s.slots=true;
+      s.title=age<1.75?"２色で入れ先を探す":age<3.25?"角を点線の真上へ":
+        age<5?"白を手前に":age<6.5?"白と同じ側の４手":"ペアが入った！";
+    }
+  }
+  if(t>=57.25 && t<58.5 || t>=68 && t<69.25){
+    const second=t<60,ready=t>=(second?57.75:68.5);
+    s.title=ready?"白と同じ側の４手":"白を手前に";
+    s.ring={pieces:[second?"BOW":"BRW"],color:"W"};
+    if(ready){
+      s.emphasis=1;
+      s.choice={left:true,progress:age==null || !second?1:ease((age-1.5)/.35)};
+      if(!s.choice.progress)s.title="白はどっち？";
+    }
+  }
+}
+
+export function guideDecision(s,t,age,teachSlots=false){
+  if(teachSlots && (t<55.25 || t>=57.25 && t<71.25))return teachInsertion(s,t,age);
   if(t>=41 && t<43.25){
     s.hint=null;
     s.title=t<42?"辺と中央を合わせる":"角のある側を使う";
@@ -106,7 +171,7 @@ export function guideDecision(s,t,age){
   if(age==null)return;
   Object.assign(s,{hand:null,token:null,fraction:0,cue:0,hint:null,exchange:null});
   if(t===42)choose(s,true,true,age,3);
-  if(t===56.25)choose(s,false,true,age,2);
+  if(t===56.25)choose(s,false,true,age,teachSlots?3:2);
   if(t===75.75)choose(s,true,false,age,2);
   if(t===79){
     s.title=age<2?"黄色を手前に":"同じ側の４手";

@@ -23,7 +23,7 @@ function synthesize(duration,turns,clears){
   for(const turn of turns){
     const {end}=turn;
     // A short, hollow tap separates the setup turns from the four-note pattern.
-    if(end>=84 && layerCue(turn)){
+    if(layerCue(turn,end)){
       note(end,.13,.22,t=>wave(330*t+2*(1-Math.exp(-65*t))));
     }
     note(end-.043,.06,.14,noise);

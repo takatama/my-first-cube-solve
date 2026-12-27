@@ -76,7 +76,7 @@ test("main camera and grip never combine to swing the cube back during a vertica
 test("main yellow sticker ring stays horizontally anchored through the spare-slot regrip",()=>{
   let anchor;
   for(let i=0;i<=60;i++){
-    const t=72.5+i/120,ring=[];
+    const t=74.5+i/120,ring=[];
     let center;
     const canvas=recordingCanvas({
       transform(a,b,c,d,x){center=x},
@@ -105,7 +105,7 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   assert.deepEqual(board(25),cross.snapshot());
   assert.ok(story(27).camera[1]<-35);
   const moves=[];
-  const pauses=[[21.25,25],[38.5,41],[51.5,53],[56,60],[62,67],[84,90],[104.4,107],[112.5,113.25],[114.5,117]];
+  const pauses=[[21.25,25],[38.5,41],[51.5,52.5],[55.25,59.5],[62.25,70.25],[84,90],[104.4,107],[112.5,113.25],[114.5,117]];
   let prev=story(0);
   for(let i=1;i<126*120;i++){
     const t=i/120,s=story(t);
@@ -125,7 +125,7 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
 
   const expected=solution;
   assert.deepEqual(moves,expected);
-  for(const [t,count] of [[11,1],[27,2],[67.5,3],[77,4],[90,5],[103,6],[121,7],[125,7]])
+  for(const [t,count] of [[11,1],[27,2],[70.5,3],[78,4],[90,5],[103,6],[121,7],[125,7]])
     assert.equal(story(t).count,count,"progress at "+t);
 });
 
@@ -170,7 +170,7 @@ test("the slot tour shows the three destinations in solve order on the intact cr
   }
   assert.deepEqual(seen,["FR","RB","BL"]);
   for(const [i,t] of [28.75,29.65,30.55].entries()){
-    const s=story(t),done=story([53,60,67][i]);
+    const s=story(t),done=story([52.5,59.5,70.25][i]);
     const colors=(cube,edge)=>[...edge].map(face=>cube.center(face)).sort();
     assert.deepEqual(colors(s.cube,s.slot.edge),colors(done.cube,done.slot.edge));
     assert.equal(s.camera[0]%360,45+90*i);
@@ -187,7 +187,7 @@ test("the slot tour shows the three destinations in solve order on the intact cr
 
 test("main headings use the seven chapters and introduce the slot at the marked destination",()=>{
   const names=["デイジー","白十字","3つのスロット","黄色十字","黄色十字の位置","さらに3コーナー","最後の2コーナー"];
-  for(const [index,t] of [3,12.6,28.5,68,79,93,107].entries()){
+  for(const [index,t] of [3,12.6,28.5,71.25,79.5,93,107].entries()){
     const words=[];
     const canvas=recordingCanvas({
       fillText(text){words.push(text)}});
@@ -202,7 +202,7 @@ test("main headings use the seven chapters and introduce the slot at the marked 
     assert.ok(s.attention && s.hand && !s.attention.pairRings && s.emphasis>0);
   }
   assert.equal(story(53).title,"１つ完成！");
-  assert.equal(story(54).title,"あと２つ");
+  assert.equal(story(54).title,"次はオレンジと青");
   const {cube,title}=story(102.5);
   assert.equal(title,"白い面が完成！");
   assert.equal(story(102.5).whiteFaceFocus,1);
@@ -374,9 +374,9 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
 test("the right hand marks one white sticker and both orange stickers stay marked through the first slot",()=>{
   for(let frame=32*30;frame<54*30;frame++){
     const t=frame/30;
-    const pair=t>=41 && t<53.75;
+    const pair=t>=41 && t<53.25;
     const pieces=pair?["GOW","GO"]:["GOW"];
-    assert.deepEqual(story(t).ring,t<53.75?{pieces,color:t<41?"W":"O"}:undefined);
+    assert.deepEqual(story(t).ring,t<53.25?{pieces,color:t<41?"W":"O"}:undefined);
     const rings=[];
     let sticker;
     const canvas=recordingCanvas({
@@ -397,20 +397,20 @@ test("the right hand marks one white sticker and both orange stickers stay marke
     const expected="#fffdf7";
     if(rings.length)assert.equal(rings[0],expected,"wrong sticker at "+t);
     // The first U turn hides the white sticker on the left until U' returns it.
-    if(t>=35.5 && t<36.5 || t>=53.75)assert.deepEqual(rings,[],"hidden at "+t);
+    if(t>=35.5 && t<36.5 || t>=53.25)assert.deepEqual(rings,[],"hidden at "+t);
     if([33,34,37.5,39.5].includes(t))assert.deepEqual(rings,[expected],"visible at "+t);
   }
 });
 
 test("distinguish the yellow cross shape from the side alignment",()=>{
-  for(const t of [76.5,77,78.9]){
+  for(const t of [77.5,78,79.4]){
     const {cube,title,clearAge}=story(t);
     assert.equal(title,"十字の形ができた！");
     assert.equal(clearAge,undefined);
     for(const face of "FRBL")assert.equal(cube.sticker("U"+face,"U"),"Y");
     assert.ok([..."FRBL"].some(face=>cube.sticker("U"+face,face)!==cube.sticker(face,face)));
   }
-  assert.equal(story(79).title,"次は横の色を合わせよう");
+  assert.equal(story(79.5).title,"次は横の色を合わせよう");
   for(const face of "FRBL"){
     const {cube}=story(90);
     assert.equal(cube.sticker("U"+face,face),cube.sticker(face,face));
@@ -420,10 +420,10 @@ test("distinguish the yellow cross shape from the side alignment",()=>{
 test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
   for(const [t,title,badge] of [
     [50.5,"最初のスロット","右の４手"],[52,"右の４手","右の４手"],
-    [68,"次は黄色十字"],[69,"次は黄色十字"],[70,"この黄色を中段へ","右の４手"],
-    [72,"上の段を回して"],[73.25,"上の段を回して"],[74.25,"空けてから上へ"],
-    [74.5,"空けてから上へ","左の４手"],[76,"空けてから上へ","左の４手"],
-    [76.5,"十字の形ができた！"]
+    [71.25,"次は黄色十字"],[72,"次は黄色十字"],[73,"この黄色を中段へ","右の４手"],
+    [74,"上の段を回して"],[75.25,"上の段を回して"],[76,"空けてから上へ"],
+    [76.5,"空けてから上へ","左の４手"],[77,"空けてから上へ","左の４手"],
+    [77.5,"十字の形ができた！"]
   ]){
     const labels=new Set();
     const canvas=recordingCanvas({
@@ -432,15 +432,15 @@ test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
     drawStory(canvas,t);
     assert.ok(labels.has(title),"heading at "+t);
     assert.deepEqual([...labels].filter(x=>/^[左右]の４手$/.test(x)),badge?[badge]:[],"badge at "+t);
-    if(t>=68 && t<76.5)assert.equal(story(t).target,"BY");
+    if(t>=71.25 && t<77.5)assert.equal(story(t).target,"BY");
   }
-  assert.equal(story(72).inSlot,true);
-  assert.equal(story(73.25).token,"U2");
-  assert.equal(story(73.5).title,story(9.5).title);
-  const gap=story(73.5).cube;
+  assert.equal(story(74).inSlot,true);
+  assert.equal(story(75.25).token,"U2");
+  assert.equal(story(75.5).title,story(9.5).title);
+  const gap=story(75.5).cube;
   assert.equal(gap.locate("BY"),"LF");
   assert.notEqual(gap.sticker("UL","U"),"Y");
-  assert.equal(story(76.5).cube.locate("BY"),"UB");
+  assert.equal(story(77.5).cube.locate("BY"),"UB");
 });
 
 test("let viewers find the marked corner before naming the move and shorten the yellow pause",()=>{
@@ -455,9 +455,9 @@ test("let viewers find the marked corner before naming the move and shorten the 
   }
   assert.equal(story(33.75).title,"右の４手");
   assert.deepEqual(story(33.75).ring,{pieces:["GOW"],color:"W"});
-  assert.equal(story(69).transition,undefined);
-  assert.equal(story(69.5).hand.beat,0);
-  assert.ok(story(69.75).fraction>0);
+  assert.equal(story(72.25).transition,undefined);
+  assert.equal(story(72.75).hand.beat,0);
+  assert.ok(story(72.9).fraction>0);
 });
 
 test("main badges count remaining complete sets, even after a backward seek",()=>{
@@ -469,8 +469,8 @@ test("main badges count remaining complete sets, even after a backward seek",()=
     drawStory(canvas,t);
     return labels;
   };
-  for(const [start,end,total] of [[54.35,57.15,2],[62.25,64.5,3],[86,88,2],
-    [97,101.21,5],[110.5,114.5,4],[115,117,2]]){
+  for(const [start,end,total] of [[55.25,57.25,2],[62.75,65.75,3],[86,88,2],
+    [96,101,5],[110.5,114.5,4],[115,117,2]]){
     for(let i=total*4-1;i>=0;i--){
       const t=start+(i+.5)*(end-start)/(total*4);
       assert.deepEqual(badge(t),["×"+(total-Math.floor(i/4))],"at "+t);
@@ -489,7 +489,7 @@ test("every main audio cue lands on its visual turn, including holds and regrips
     assert.ok(before.fraction>.99);
     assert.deepEqual(after.cube.snapshot(),turn(before.cube.snapshot(),token));
   }
-  assert.deepEqual(storyGoals,[11,26.5,53,60,67,76.5,90,102.5,121]);
+  assert.deepEqual(storyGoals,[11,26.5,52.5,59.5,70.25,77.5,90,102.5,121]);
   for(const t of storyGoals)assert.notEqual(story(t-.01).title,story(t).title);
 });
 
@@ -603,18 +603,64 @@ test("single layer directions match the front sticker motion between four-move g
   const seen=[];
   for(const {end,token,hand} of storyTurns){
     const s=story(end-.01);
-    if(end<84 || hand || !/^[UD]'?$/.test(token)){
-      assert.ok(!s.layerCue);
+    if(end<62.25 || hand || !/^[UD]'?$/.test(token)){
+      if(end>=51.5)assert.ok(!s.cue);
       continue;
     }
     const layer=token[0],piece=s.cube.piece(layer+"F");
     const destination=story(end+.01).cube.locate(piece);
-    assert.deepEqual(s.layerCue,{upper:layer==="U",left:destination.endsWith("L")});
+    const t=end-.4;
+    assert.equal(story(t).fraction,0);
+    assert.ok(story(t).cue>.9);
+    const triangles=[];
+    let axis=1;
+    const labels=[];
+    drawStory(recordingCanvas({
+      // Project the local triangle direction onto the screen, including
+      // the mirrored sticker coordinates on the right face.
+      transform(a){axis=Math.sign(a)},
+      scale(x){axis*=Math.sign(x)},
+      rotate(a){if(Math.abs(a)===Math.PI/2)triangles.push(axis*a)},
+      fillText(text){labels.push(text)}
+    }),t);
+    const direction=destination.endsWith("L")?1:-1;
+    assert.deepEqual(triangles,Array(3).fill(direction*Math.PI/2));
+    assert.ok(!labels.some(text=>["上段","下段"].includes(text)));
     seen.push(token);
   }
-  assert.deepEqual(seen,["U","U","U'","D","D'","D'","D'"]);
+  assert.deepEqual(seen,["U'","U","U","U'","D","D'","D'","D'"]);
   assert.equal(story(111).title,"くずれても大丈夫");
   assert.equal(story(114).title,"次は下段だけ");
   assert.equal(story(115.1).title,"");
   assert.equal(story(117).title,"黄色がそろった！");
+});
+
+test("each learned four-move set takes one second and uses a common motion curve",()=>{
+  const learned=storyTurns.filter(turn=>turn.end>51.5 && turn.hand);
+  assert.ok(learned.length>80);
+  for(const {end,token,hand} of learned){
+    for(const progress of [.05,.5,.95]){
+      const s=story(end-(1-progress)*.25);
+      assert.equal(s.token,token);
+      assert.equal(s.hand.beat,hand.beat);
+      assert.ok(Math.abs(s.beatProgress-progress)<1e-9);
+      assert.ok(Math.abs(s.fraction-story(84.5+progress*.25).fraction)<1e-9);
+    }
+  }
+});
+
+test("the next slot is framed on a still board before the setup turn",()=>{
+  for(const [start,colors,title] of [[54,"OB","次はオレンジと青"],[61,"BR","最後は青と赤"]]){
+    const before=story(start).cube.snapshot();
+    for(let i=0;i<150;i++){
+      const s=story(start+i/120);
+      assert.equal(s.title,title);
+      assert.equal(s.slot.edge,"FR");
+      assert.equal(s.cube.center("F")+s.cube.center("R"),colors);
+      assert.deepEqual(s.cube.snapshot(),before);
+      assert.ok(!s.token && !s.hand);
+      if(i>=42 && i<=108)assert.equal(s.slot.preview,1);
+    }
+    assert.ok(story(start+1.25).token);
+  }
 });

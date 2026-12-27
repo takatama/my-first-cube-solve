@@ -1,7 +1,7 @@
 import {captions} from "../locales/ja.js";
 import {solutionTurns,shots,cross,playback,ease} from "./score.js";
 export const storyDuration=129;
-const steps=[0,12.6,28.5,68,79,93,107];
+const steps=[0,12.6,28.5,71.25,79.5,93,107];
 
 const landings=[1.5,3.25,4.75,6.25,7.5,9.7,11,18.5,19.9,21.25,23.35,24.15,25];
 // Hold each empty slot at the front seam, then finish the orbit at FR.
@@ -69,11 +69,14 @@ function introduction(t){
 // Keep the regrips and compress the later holds rather than dropping turns.
 const timeline=[
   [31.5,22],[32,22.5],[34.5,22.5],[38.5,24.5],[40,26],[41,27],[44,29],
-  [48,31],[49.5,32.5],[50,33],[51.5,35],[53,37],[54,39],
-  [57.5,41.5],[58.5,42.5],[60,43.5],[61.5,44.5],[62,45],
-  [64.75,47.75],[65,48.75],[66,49.75],[66.25,50.75],[67,51.5],[68,54],
-  [69,54.8],[69.5,55.5],[76.5,62.5],[79,65],[84,70],[90,76],[91.1,78],[91.95,78.85],
-  [93,81],[94.5,82.5],[96.5,85],[102.5,92],
+  [48,31],[49.5,32.5],[50,33],[51.5,35],[52.5,37],[53.5,39],
+  // Hold the next destination after the regrip. Each learned set takes one second.
+  [54,39.25],[55.25,39.25],[57.25,41.25],[57.75,41.5],[58.5,42.5],[59.5,43.5],
+  [60.5,44.5],[61,45],[62.25,45],[62.75,45.25],[65.75,47.5],
+  [66.25,47.75],[67,48.75],[68,49.5],[68.5,49.75],[69.25,50.75],[70.25,51.5],
+  [71.25,54],[72.25,54.8],[72.75,55.5],[73.75,57.5],[74.5,58.5],
+  [75.5,59.5],[76.5,60.5],[77.5,62.5],[79.5,65],[84,70],[90,76],[91.1,78],[91.95,78.85],
+  [93,81],[94.5,82.5],[95.5,85],[102.5,92],
   // Trim the holds between the three corner views, keeping the camera sweeps.
   [104.75,94.25],[105.5,95.55],[106.2,96.25],[107,98.5],
   [108.75,100.5],[110,102.5],[114.5,107],[117,109.5],[120,111],[121,112],[122.2,113.4],[123.6,115.1],[126,117.5]
@@ -91,12 +94,10 @@ export const storyTurns=[
   ...solutionTurns.map(turn=>({...turn,end:landingTime(turn.end)}))
 ];
 // Isolated layer turns connect four-move groups. Share the cue with audio.
-export function layerCue({token,hand}){
-  if(hand || !/^[UD]'?$/.test(token))return null;
-  const upper=token[0]==="U";
-  return {upper,left:upper!==token.endsWith("'")};
+export function layerCue({token,hand},time){
+  return time>=62.25 && !hand && /^[UD]'?$/.test(token);
 }
-export const storyGoals=[11,26.5,53,60,67,76.5,90,102.5,121];
+export const storyGoals=[11,26.5,52.5,59.5,70.25,77.5,90,102.5,121];
 
 function solve(t){
   const i=timeline.findLastIndex(([at])=>at<=t);
@@ -116,7 +117,7 @@ function solve(t){
   }
   // Follow the same stickers across turns. A hidden sticker stays hidden.
   if(t>=32 && t<41)state.ring={pieces:["GOW"],color:"W"};
-  if(t>=41 && t<53.75)state.ring={pieces:["GOW","GO"],color:"O"};
+  if(t>=41 && t<53.25)state.ring={pieces:["GOW","GO"],color:"O"};
   if(t>=41 && t<43.25)state.emphasis=1;
   state.countIn=t>=33.75 && t<34.5 || t>=43.25 && t<44;
   if(t>=34.5 && t<38.5 || t>=44 && t<48){
@@ -125,8 +126,29 @@ function solve(t){
     state.fraction=ease((state.beatProgress-.25)/.75);
     state.cue=ease(state.beatProgress/.16)*(1-ease(state.fraction/.85));
   }
-  if(t>=84)state.layerCue=layerCue(state);
-  if(t>=76.5 && t<79)state.focus=ease((t-76.5)/.2);
+  if(from===to && t>=54){
+    // Both destinations are on the front right after the camera has settled.
+    const age=t-a;
+    const reveal=ease(Math.min(age,b-t)/.35);
+    state.camera=[20+25*reveal,24];
+    state.slot={edge:"FR",preview:reveal};
+    state.token=state.hand=null;
+    state.fraction=0;
+  }
+  // Reuse the same motion curve as well as the same beat length.
+  if(t>=51.5 && state.hand && state.token){
+    const {end}=storyTurns.find(turn=>turn.end>t);
+    state.beatProgress=1-(end-t)/.25;
+    state.fraction=ease((state.beatProgress-.12)/.88);
+  }
+  if(layerCue(state,t)){
+    const progress=state.beatProgress;
+    state.fraction=ease((progress-.3)/.7);
+    state.cue=ease(progress/.12)*(1-ease(state.fraction/.8));
+    // The first lower turn of the finale starts with the front face hidden.
+    if(t>=110 && t<110.5)state.cueFace="R";
+  }
+  if(t>=77.5 && t<79.5)state.focus=ease((t-77.5)/.2);
   if(t>=102.5 && t<104.4)state.whiteFaceFocus=ease((104.4-t)/.4);
   if(t>=121)state.clearAge=t-121;
   return state;

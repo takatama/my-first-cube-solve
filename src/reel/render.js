@@ -27,7 +27,7 @@ export function goalShade(step,position,face){
 function markTurn(c,token){
   // Local sticker axes on the front face point right and up.
   c.save();
-  c.rotate(({U:Math.PI/2,"U'":-Math.PI/2,R:0,"L'":0,"R'":Math.PI,L:Math.PI})[token]);
+  c.rotate(({U:Math.PI/2,"U'":-Math.PI/2,D:-Math.PI/2,"D'":Math.PI/2,R:0,"L'":0,"R'":Math.PI,L:Math.PI})[token]);
   c.beginPath();c.moveTo(0,.24);c.lineTo(-.21,-.16);c.lineTo(.21,-.16);c.closePath();
   c.lineWidth=.057;c.lineJoin="round";c.strokeStyle=ink;c.stroke();c.fillStyle="white";c.fill();
   c.restore();
@@ -94,7 +94,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,layerCue,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,cueFace="F",slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const finish=stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
@@ -159,7 +159,6 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,layerCue,cube,token,fra
             yellowShade(from.cube,position,face,false,1);
           shade=old+(shade-old)*mix;
         }
-        if(layerCue && !position.includes(token[0]))shade+=.26*Math.sin(Math.PI*fraction);
         if(cue && !ringHere && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
         c.fillStyle=finish.gloss;c.fill();
@@ -172,7 +171,10 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,layerCue,cube,token,fra
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
           c.strokeStyle=ink;c.lineWidth=.068;c.stroke();
         }
-        if(cue && face==="F" && position.includes(token[0])){
+        if(cue && position.includes(token[0]) && face===cueFace){
+          // At the last regrip the right face turns towards us. Its local
+          // horizontal axis points left on screen.
+          if(face==="R")c.scale(-1,1);
           c.globalAlpha=cue;
           markTurn(c,token);
         }
@@ -292,8 +294,6 @@ export function drawStory(canvas,t){
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
     drawClear(c,state.clearAge);
     c.restore();
-  }else if(state.layerCue){
-    drawLayerCue(c,state.layerCue,state.fraction);
   }else if(t>=50 && state.hand && !state.corner){
     drawHand(c,state);
   }
@@ -310,25 +310,6 @@ function drawClear(c,age){
   c.save();c.translate(270,763);c.rotate(-.064);c.scale(s,s);c.transform(1,0,-.2,1,0,0);
   box(c,-161,-35,330,85,4,cream);box(c,-165,-42,330,85,4,lemon);
   storyLabel(c,"CLEAR!",0,-5,68,ink,300);c.restore();
-}
-
-// Direction is read across the front face, just like the first four moves.
-function drawLayerCue(c,{upper,left},fraction){
-  c.save();
-  c.translate(270,749);
-  box(c,-121,-33,242,78,14,ink);
-  box(c,-121,-39,242,78,14,cream);
-  for(let row=0;row<3;row++){
-    const active=row===(upper?0:2);
-    box(c,-103,row*18-25,56,14,4,active?ink:"#b4c6d4");
-  }
-  storyLabel(c,upper?"上段":"下段",5,0,36,ink,80);
-  c.translate(78+(fraction-.5)*(left?-16:16),0);
-  if(left)c.scale(-1,1);
-  c.beginPath();c.moveTo(-19,0);c.lineTo(19,0);
-  c.moveTo(3,-16);c.lineTo(19,0);c.lineTo(3,16);
-  c.lineWidth=9;c.lineCap=c.lineJoin="round";c.strokeStyle=ink;c.stroke();
-  c.restore();
 }
 
 function drawHand(c,{hand,beatProgress}){

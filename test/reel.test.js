@@ -1093,13 +1093,42 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
   }
 });
 
+test("main hand demonstrations keep rings through the turns and pair insertion",()=>{
+  for(let frame=33*30;frame<58*30;frame++){
+    const t=frame/30;
+    assert.deepEqual(story(t).trackedRings,t<44?{GOW:"W"}:t<57.75?{GOW:"O",GO:"O"}:undefined);
+    let rings=0;
+    const ctx=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      arc(x,y,r){if(r===.34)rings++}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    assert.equal(rings,t<44?1:t<57.75?2:0,"ring count at "+t);
+  }
+});
+
+test("distinguish the yellow cross shape from the side alignment",()=>{
+  for(const t of [80.5,81,82.9]){
+    const {cube,title,clearAge}=story(t);
+    assert.equal(title,"十字の形ができた！");
+    assert.equal(clearAge,undefined);
+    for(const face of "FRBL")assert.equal(cube.sticker("U"+face,"U"),"Y");
+    assert.ok([..."FRBL"].some(face=>cube.sticker("U"+face,face)!==cube.sticker(face,face)));
+  }
+  assert.equal(story(83).title,"次は横の色を合わせよう");
+  for(const face of "FRBL"){
+    const {cube}=story(94);
+    assert.equal(cube.sticker("U"+face,face),cube.sticker(face,face));
+  }
+});
+
 test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
   for(const [t,title,badge] of [
     [54.5,"ここがスロット","右の４手"],[56,"右の４手","右の４手"],
     [72,"次は黄色十字"],[73,"次は黄色十字"],[74,"次は黄色十字","右の４手"],
     [76,"空きを合わせて"],[77.25,"空きを合わせて"],[78.25,"空きを合わせて"],
     [78.5,"ここから上へ","左の４手"],[80,"ここから上へ","左の４手"],
-    [80.5,"黄色十字、完成！"]
+    [80.5,"十字の形ができた！"]
   ]){
     const labels=new Set();
     const ctx=new Proxy({
@@ -1121,13 +1150,13 @@ test("let viewers find the marked corner before naming the move and shorten the 
   for(let i=0;i<8;i++){
     const frame=story(33.25+i/4);
     assert.equal(frame.title,"緑とオレンジの角を下へ");
-    assert.equal(frame.ringPiece,"GOW");
+    assert.deepEqual(frame.trackedRings,{GOW:"W"});
     assert.equal(frame.emphasis,1);
     assert.equal(frame.cube.sticker("UFR","F"),"W");
     assert.equal(frame.fraction,0);
   }
   assert.equal(story(35.25).title,"右の４手");
-  assert.equal(story(35.25).ringPiece,"GOW");
+  assert.deepEqual(story(35.25).trackedRings,{GOW:"W"});
   assert.equal(story(73).transition,undefined);
   assert.equal(story(73.5).hand.beat,0);
   assert.ok(story(73.75).fraction>0);

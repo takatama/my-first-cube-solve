@@ -13,8 +13,8 @@ const captions=[
   [46.25,"左の４手"],[52,"一緒に入れよう"],[54,"ここがスロット"],[55.5,""],
   [57,"１つ完成！"],[58,"あと２つ"],[60,""],[64,"２つ完成！"],
   [66,""],[71,"３つ完成！"],
-  [72,"次は黄色十字"],[76,"空きを合わせて"],[78.5,"ここから上へ"],[80.5,"黄色十字、完成！"],
-  [83,"次は十字の横の色"],[85.5,"赤とオレンジが逆！"],[88,""],
+  [72,"次は黄色十字"],[76,"空きを合わせて"],[78.5,"ここから上へ"],[80.5,"十字の形ができた！"],
+  [83,"次は横の色を合わせよう"],[85.5,"赤とオレンジが逆！"],[88,""],
   [94,"横もそろった！"],
   [98,"次は白い面"],[99.5,"この角を上へ"],[101.5,"ここでも、あの４手"],
   [107.5,"白い面が完成！"],[109.4,""],
@@ -104,21 +104,20 @@ function solve(t){
     state.camera=[36-16*mix,30-60*reveal+54*mix];
     if(t>=33 && t<36 || t>=41 && t<43){
       const corner=t<36?"UFR":"DFR";
-      state.ringPiece="GOW";
-      state.attention={bright:["D:D","DR:D","DF:D","DB:D","DL:D","F:F","R:R",
+      state.attention={cornerOnly:true,bright:["D:D","DR:D","DF:D","DB:D","DL:D","F:F","R:R",
         ...[...corner].map(face=>corner+":"+face)]};
       state.emphasis=ease(Math.min(t<36?t-33:t-41,t<36?36-t:43-t)/.2);
     }
   }
+  // Keep tracking the same cubies across turns, holds and the regrip.
+  if(t>=33 && t<44)state.trackedRings={GOW:"W"};
+  if(t>=44 && t<57.75)state.trackedRings={GOW:"O",GO:"O"};
   state.countIn=t>=35.25 && t<36 || t>=46.25 && t<47;
   if(t>=36 && t<41 || t>=47 && t<52){
     state.teaching=true;
     state.cue=ease(state.beatProgress/.16)*(1-ease(state.fraction/.85));
   }
-  if(t>=80.5 && t<83){
-    state.focus=ease((t-80.5)/.2);
-    state.clearAge=t-80.5;
-  }
+  if(t>=80.5 && t<83)state.focus=ease((t-80.5)/.2);
   if(t>=107.5 && t<109.4)state.whiteFaceFocus=ease((109.4-t)/.4);
   if(t>=129)state.clearAge=t-129;
   return state;

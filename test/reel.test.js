@@ -857,3 +857,18 @@ test("F reassures during motion and confirms only after the yellow corner lands"
   assert.equal(cut.frame(end).title,"下を向いた！");
   assert.equal(story(cut.frame(end).t).cube.sticker("DFR","D"),"Y");
 });
+
+test("G keeps F's clock and lets the sticker carry the second repetition",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("G"),endingTiming("F"));
+  for(const [time,...expected] of [
+    [108,"最後の角"],[113],[115,"黄色を下へ"],
+    [118.75,"黄色を下へ","右の４手"],[120,"黄色を下へ","右の４手"],
+    [122.5],[124.9],[125,"下段だけ"],[128.8,"下段だけ"],
+    [129],[133,"右の４手"],[134.5],[136,"下段を戻す"],[139.3,"６面完成！"]
+  ]){
+    const labels=new Set();
+    drawStory(recordingCanvas({fillText(word){labels.add(word)}}),time,"G");
+    assert.deepEqual([...labels],expected,"labels at "+time);
+  }
+});

@@ -9,7 +9,9 @@ import {endingTiming} from "../src/reel/narration.js";
 import {storyDuration} from "../src/reel/story.js";
 import {storyMusic as music,rate,mixEnding} from "../src/reel/music.js";
 
-const trial=process.argv.includes("--spoken-ending=F")?"F":process.argv.includes("--spoken-ending")?"E":null;
+const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
+const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":null);
+if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G]");
 const spokenEnding=endingTiming(trial);
 const duration=spokenEnding?.duration??storyDuration;
 const fps=30;

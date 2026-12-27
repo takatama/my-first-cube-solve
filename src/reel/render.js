@@ -1,4 +1,4 @@
-import {chapters,handName,endingTitles} from "../locales/ja.js";
+import {chapters,handName,endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
 import {ease} from "./score.js";
@@ -265,26 +265,33 @@ function drawMainBackground(c){
 
 
 
-function drawProgress(c,step,count){
+function drawProgress(c,step,count,compact){
+  if(compact){
+    box(c,186,115,168,32,16,ink);
+    for(let i=0;i<7;i++)box(c,202+20*i,127,16,8,4,i<count?lemon:"#67c9ca");
+    return;
+  }
   storyLabel(c,"STEP "+step+"　"+chapters[step-1],203,130,23,cream,246);
   const gap=17;
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
 
-function startFrame(canvas){
+function startFrame(canvas,compact){
   const c=canvas.getContext("2d");
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
   drawMainBackground(c);
-  box(c,67,107,406,48,24,ink);
+  if(!compact)box(c,67,107,406,48,24,ink);
   return c;
 }
 
 export function drawStory(canvas,time,trial){
-  const {t,title,holding,progress}=endingTiming(trial)?.frame(time)??{t:time};
-  const state=story(t),c=startFrame(canvas);
-  const short=t>=106 && t<121 && ["B","C","D","E","F"].includes(trial);
+  const timing=endingTiming(trial);
+  const {t,title,holding,progress}=timing?.frame(time)??{t:time};
+  const compact=trial==="G" && t>=106 && t<124.5;
+  const state=story(t),c=startFrame(canvas,compact);
+  const short=compact || t>=106 && t<121 && ["B","C","D","E","F"].includes(trial);
   if(short){
-    state.title=title??endingTitles.findLast(([at])=>at<=t)[1];
+    state.title=compact?minimalEndingTitle(t,time,timing.cues):title??endingTitles.findLast(([at])=>at<=t)[1];
     state.hint=null;
   }
   if(holding){
@@ -299,7 +306,7 @@ export function drawStory(canvas,time,trial){
     }
   }
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
-  else drawProgress(c,state.step,state.count);
+  else drawProgress(c,state.step,state.count,compact);
   if(state.title){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
@@ -322,7 +329,7 @@ export function drawStory(canvas,time,trial){
   }else if(state.clearAge!=null && state.clearAge<1.6){
     c.save();
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
-    drawClear(c,state.clearAge);
+    drawClear(c,state.clearAge,compact);
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
     drawHand(c,state,short);
@@ -341,13 +348,14 @@ export function drawStory(canvas,time,trial){
   }
 }
 
-function drawClear(c,age){
+function drawClear(c,age,compact){
   for(let i=0;i<28;i++){
     const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);
     c.save();c.translate(270+r*Math.cos(a),485+r*Math.sin(a)+age*age*72);
     c.rotate(a+age*5);c.globalAlpha=1-ease(age/1.4);
     box(c,-4,-9,8,18,1,[lemon,cream,ink,"#ff6b69"][i%4]);c.restore();
   }
+  if(compact)return;
   const s=.65+.35*ease(age/.15)+.13*Math.sin(Math.PI*ease(age/.32));
   c.save();c.translate(270,763);c.rotate(-.064);c.scale(s,s);c.transform(1,0,-.2,1,0,0);
   box(c,-161,-35,330,85,4,cream);box(c,-165,-42,330,85,4,lemon);

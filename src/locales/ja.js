@@ -59,3 +59,15 @@ export const endingVoice=[
   [19.1,22,"黄色を下へ"],
   [22.5,24.8,"下段を戻す"]
 ];
+
+// G uses F's narration clock. Keep the goal visible through the reassurance.
+export function minimalEndingTitle(t,time,cues){
+  if(t<110.5)return "最後の角";
+  if(time<cues[2].time)return "";
+  if(t<114.5)return "黄色を下へ";
+  if(time<cues[5].time)return "";
+  if(t<116)return "下段だけ";
+  if(time<cues[7].time)return "";
+  if(t<121)return "下段を戻す";
+  return "６面完成！";
+}

@@ -1,3 +1,4 @@
+import {chapters} from "../../src/trainer/lessons.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../../src/engine/cube.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
 import {lessonConeHeight,rotatePoint} from "../../src/trainer/diagram.js";
@@ -89,7 +90,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus,polished){
+function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus,polished){
   const finish=polished?stickerFinish(c):null;
   const half=polished?.455:.463,radius=polished?.123:.098;
   const a=yaw*rad,b=pitch*rad;
@@ -134,6 +135,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
           const matched=showMatchingStickers && cube.sticker(position,face)===cube.sticker(face,face);
           const lift=solvedFaces.has(face) ? 1 : matched ? matchStrength : 0;
           shade=position===corner ? 0 : .68*(1-lift)+.36*lift;
+          if(whiteFaceFocus && face==="U")shade*=1-whiteFaceFocus;
         }
         if(compareSides){
           const column="FRBL".includes(face) && (position===face || position==="U"+face || position==="D"+face);
@@ -268,9 +270,11 @@ function drawMainBackground(c){
 
 const handName=left=>left?"左の４手":"右の４手";
 
-function drawProgress(c,step,count,write=label){
-  write(c,"STEP  0"+step+" / 07",166,129,25,cream,180);
-  for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<count?lemon:"#67c9ca");
+function drawProgress(c,step,count,named=false){
+  if(named)storyLabel(c,"STEP "+step+"　"+chapters[step-1].short,203,130,23,cream,246);
+  else label(c,"STEP  0"+step+" / 07",166,129,25,cream,180);
+  const gap=named?17:26;
+  for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-(named?4:6),7,4,i<count?lemon:"#67c9ca");
 }
 
 function startFrame(canvas,demo=false){
@@ -285,7 +289,7 @@ function startFrame(canvas,demo=false){
 export function drawStory(canvas,t){
   const state=story(t),c=startFrame(canvas);
   if(t<3)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
-  else drawProgress(c,state.step,state.count,storyLabel);
+  else drawProgress(c,state.step,state.count,true);
   if(state.title){
     const size=Math.min(68,458/state.title.length);
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);

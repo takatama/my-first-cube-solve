@@ -888,7 +888,7 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   assert.deepEqual(board(27),scene(11).cube.snapshot());
   assert.ok(story(29).camera[1]<-35);
   const moves=[];
-  const pauses=[[21.5,27],[52,54],[60,64],[66,71],[83,85.5],[88,94],[107.5,114],[118,127.5]];
+  const pauses=[[21.5,27],[55.5,57],[60,64],[66,71],[88,94],[109.4,114],[118,127.5]];
   let prev=story(0);
   for(let i=1;i<137*120;i++){
     const t=i/120,s=story(t);
@@ -910,6 +910,32 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   assert.deepEqual(moves,expected);
   for(const [t,count] of [[11,1],[29,2],[71.5,3],[81,4],[94,5],[108,6],[129,7],[136,7]])
     assert.equal(story(t).count,count,"progress at "+t);
+});
+
+test("main headings use the practice chapters and introduce the slot at the marked destination",()=>{
+  const names=["デイジー","白十字","3つのスロット","黄色十字","黄色十字の位置","さらに3コーナー","最後の2コーナー"];
+  for(const [index,t] of [3,12.6,31,72,83,98,114].entries()){
+    const words=[];
+    const ctx=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+      fillText(text){words.push(text)}},{get:(o,k)=>o[k]??(()=>{})});
+    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    assert.equal(words[0],"STEP "+(index+1)+"　"+names[index]);
+    if(index)assert.equal(story(t-.01).step,index);
+  }
+  assert.equal(story(52).title,"一緒に入れよう");
+  for(let t=54.25;t<55.5;t+=.125){
+    const s=story(t);
+    assert.equal(s.title,"ここがスロット");
+    assert.ok(s.attention && s.hand && !s.attention.pairRings && s.emphasis>0);
+  }
+  assert.equal(story(57).title,"１つ完成！");
+  assert.equal(story(58).title,"あと２つ");
+  const {cube,title}=story(107.5);
+  assert.equal(title,"白い面が完成！");
+  assert.equal(story(107.5).whiteFaceFocus,1);
+  assert.ok(story(109.2).whiteFaceFocus<1 && story(109.2).whiteFaceFocus>0);
+  assert.equal(story(109.4).whiteFaceFocus,undefined);
+  for(const pos of ["U","UF","UR","UB","UL","UFR","URB","UBL","ULF"])assert.equal(cube.sticker(pos,"U"),"W");
 });
 
 test("teach the center match, then show both side colors before the right hand",()=>{
@@ -942,7 +968,7 @@ test("name each hand before teaching its four moves on the real cross",()=>{
       assert.equal(frame.title,name);
     }
     const result=story(start+5);
-    assert.equal(result.title,start===36?"白十字も元どおり！":"");
+    assert.equal(result.title,start===36?"白十字も元どおり！":"一緒に入れよう");
     for(const face of "FRBL"){
       assert.equal(result.cube.sticker("D"+face,"D"),"W");
       assert.equal(result.cube.sticker("D"+face,face),result.cube.sticker(face,face));
@@ -1069,7 +1095,7 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
 
 test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
   for(const [t,title,badge] of [
-    [54.5,"一緒に入れよう","右の４手"],[56,"一緒に入れよう","右の４手"],
+    [54.5,"ここがスロット","右の４手"],[56,"右の４手","右の４手"],
     [72,"次は黄色十字"],[73,"次は黄色十字"],[74,"次は黄色十字","右の４手"],
     [76,"空きを合わせて"],[77.25,"空きを合わせて"],[78.25,"空きを合わせて"],
     [78.5,"ここから上へ","左の４手"],[80,"ここから上へ","左の４手"],

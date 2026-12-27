@@ -990,17 +990,48 @@ test("J finishes the first slot before reviewing both hands without a setup turn
   assert.equal(frame(68).title,"白はどっち？");
 });
 
-test("third pair shows only the chosen hand from setup through all four turns",()=>{
-  const words=[];
-  const canvas=recordingCanvas({fillText(word){words.push(word)}});
+test("choice badges stay paired and keep the selected hand highlighted during turns",()=>{
+  const badges=[];
+  const canvas=recordingCanvas({fillText(word){
+    if(/^[左右]の４手$/.test(word))badges.push([word,this.globalAlpha]);
+  }});
   for(const [trial,offset] of [["I",2],["J",0]]){
-    for(const [start,end,label] of [[79.25,81,"右の４手"],[81.5,84.25,"左の４手"]]){
+    for(const [start,end,left] of [[66.25,67.25,false],[70.75,72.5,true],
+      [79.25,81,false],[81.5,84.25,true],[92.5,93.5,true]]){
       for(let time=start;time<end;time+=.125){
-        words.length=0;
+        badges.length=0;
         drawStory(canvas,time+offset,trial);
-        assert.deepEqual(words.filter(word=>/^[左右]の４手$/.test(word)),[label],trial+" at "+time);
-        assert.ok(!words.some(word=>word.includes("どっち")));
+        assert.deepEqual(badges.map(b=>b[0]),["左の４手","右の４手"],trial+" at "+time);
+        assert.equal(badges[left?0:1][1],1);
+        assert.ok(badges[left?1:0][1]>0 && badges[left?1:0][1]<1);
       }
+    }
+  }
+});
+
+test("slot pans in I and J arrive once and stay still through the decision",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision}=await import("../src/reel/decisions.js");
+  for(const trial of ["I","J"]){
+    const cut=endingTiming(trial);
+    for(const [start,end,travel] of [[53.5,57.25,90],[57.25,59.5,50],[60.5,68,40],[68,70.25,50]]){
+      const from=cut.landing(start),until=cut.landing(end);
+      let previous,stopped=false,total=0;
+      for(let i=from*120;i<=until*120;i++){
+        const {t,lesson}=cut.frame(i/120),s=story(t);
+        guideDecision(s,t,lesson,trial);
+        if(previous){
+          const grip=previous.token==="y"?90*((s.token==="y"?s.fraction:1)-previous.fraction):0;
+          const step=s.camera[0]-previous.camera[0]+grip;
+          const where=trial+" at "+i/120;
+          assert.ok(step>=-1e-7 && step<2, "reversal or jump "+where);
+          if(total>.01 && Math.abs(step)<1e-7)stopped=true;
+          if(stopped)assert.ok(Math.abs(step)<1e-7,"restart "+where);
+          total+=step;
+        }
+        previous=s;
+      }
+      assert.ok(Math.abs(total-travel)<1e-6);
     }
   }
 });

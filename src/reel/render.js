@@ -408,7 +408,7 @@ function drawChoice(c,{left,progress}){
   for(const side of [true,false]){
     const x=side?150:390,chosen=side===left;
     c.save();
-    c.globalAlpha=chosen?1:1-.8*progress;
+    c.globalAlpha=chosen?1:1-.45*progress;
     box(c,x-101,714,202,70,16,ink);
     if(chosen){
       c.globalAlpha=progress;

@@ -81,7 +81,7 @@ export function slotExample(left,age){
 function choose(s,left,pair,age,length){
   const side=left?"L":"R",corner=left?"DLF":"DFR";
   const mix=ease(Math.min(age,length-age)/.45);
-  s.camera=[s.camera[0]*(1-mix)+(left?-12:12)*mix,s.camera[1]];
+  if(!pair)s.camera=[s.camera[0]*(1-mix)+(left?-12:12)*mix,s.camera[1]];
   const bright=pair?["UF:F","UF:U","F:F",corner+":F",corner+":"+side,side+":"+side]:
     ["LF:F","UL:U","U:U"];
   s.attention={bright};
@@ -165,6 +165,17 @@ function teachInsertion(s,t,age,review){
 
 export function guideDecision(s,t,age,trial="H"){
   const teachSlots=trial!=="H",review=trial==="J";
+  // Land directly at the working angle. Only the outline fades during the
+  // preview, so neither the preview nor the question reverses the pan.
+  if(t>=53.5 && t<55.25){
+    const grip=t<54?s.fraction:1;
+    s.camera[0]=20+90*(ease((t-53.5)/.7)-grip);
+  }
+  if(t>=60.5 && t<62.25)s.camera[0]=-20+40*ease((t-60.5)/.7);
+  // Keep the same two positions through the answer and all four turns.
+  if(s.hand && t>=50 && t<77.5 && !(t>=62.75 && t<65.75)){
+    s.choice={left:s.hand.left,progress:1};
+  }
   if(teachSlots && (t<55.25 || t>=57.25 && t<71.25))return teachInsertion(s,t,age,review);
   if(t>=41 && t<43.25){
     s.hint=null;
@@ -174,7 +185,6 @@ export function guideDecision(s,t,age,trial="H"){
   if(t>=55.25 && t<57.25){
     s.title=t<56.25?"角を入れる":"ペアを作る";
     if(t>=56.25)s.ring={pieces:["BOW","BO"],color:"O"};
-    if(s.hand)s.hand={...s.hand,repeats:1};
   }
   if(t>=73.75 && t<76.5)s.hint=null;
   if(t>=75.75 && t<76.5){

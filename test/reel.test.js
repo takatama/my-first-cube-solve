@@ -698,3 +698,34 @@ test("the next slot is framed on a still board before the setup turn",()=>{
     assert.ok(story(start+1.25).token);
   }
 });
+
+test("continuous pans do not brake and restart at a keyframe or regrip",()=>{
+  // Unwrap the angle seen by the viewer, including whole-cube y rotations.
+  const fps=120, yaw=[0],pitch=[0];
+  let last=story(0);
+  for(let i=1;i<storyDuration*fps;i++){
+    const s=story(i/fps);
+    const delta=(s.camera[0]-last.camera[0]+900)%360-180;
+    const grip=last.token==="y"?90:last.token==="y'"?-90:0;
+    const progress=(s.token===last.token?s.fraction:1)-last.fraction;
+    yaw.push(yaw.at(-1)+delta+grip*progress);
+    pitch.push(s.camera[1]);
+    last=s;
+  }
+  // Do not backtrack on the way into the first pair or either slot preview.
+  for(const [start,end] of [[40,41],[53.5,54.35],[60.5,61.35]]){
+    for(let i=start*fps+1;i<=end*fps;i++)
+      assert.ok(yaw[i]>yaw[i-1],"interrupted pan at "+i/fps);
+  }
+  // A real hold, or a change of direction, separates two distinct moves.
+  // Flag a near-stop between two substantial same-direction sweeps.
+  for(const [name,angles] of Object.entries({yaw,pitch})){
+    for(let i=24;i<angles.length-24;i++){
+      const before=angles[i-2]-angles[i-24],after=angles[i+24]-angles[i+2];
+      if(before*after<=0 || Math.min(Math.abs(before),Math.abs(after))<.1)continue;
+      const middle=angles[i+2]-angles[i-2];
+      assert.ok(Math.abs(middle)/4>=.3*Math.min(Math.abs(before),Math.abs(after))/22,
+        name+" stalled near "+(i/fps).toFixed(3)+"s");
+    }
+  }
+});

@@ -81,13 +81,9 @@ function handsScene(t){
   const count=t>=slotTimes[3]?3:2;
   if(milestone>=0){
     const left=milestone>=2;
-    // The next slot is on the other side of the same front face. Cross
-    // over on the still board, after the outline and before the U' turn.
-    if(milestone===2 && t>=resumes[2]-.5){
-      const progress=ease(1+(t-resumes[2])*2);
-      return {cube:shot.after,count,fraction:0,slotCaption:milestone,
-        camera:slotCamera(2*progress-1)};
-    }
+    // The main timeline pans directly from the second result to the third slot.
+    if(milestone===2 && t>=resumes[2]-.5)
+      return {cube:shot.after,count,fraction:0,camera:slotCamera(-1)};
     return {cube:milestone===0?cross:shot.after,count,fraction:0,
       camera:slotCamera(left?-1:1),
       slot:{index:milestone,edge:left?"LF":"FR"}};

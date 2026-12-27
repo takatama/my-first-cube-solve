@@ -7,7 +7,7 @@ const landings=[1.5,3.25,4.75,6.25,7.5,9.7,11,18.5,19.9,21.25,23.35,24.15,25];
 // Hold each empty slot at the front seam, then finish the orbit at FR.
 const tour=[[28.5,405,"FR"],[29.4,495,"RB"],[30.3,585,"BL"]];
 const cameras=[
-  [0,-42,14],[1.5,31,28],[3,42,38],[8,135,38],[11,135,54],[14,135,54],
+  [0,-42,14],[1.5,31,28,12,6],[3,42,38,12,0],[8,135,38],[11,135,54],[14,135,54],
   [16,28,26],[18.5,28,26],[19.9,61,26],[21.25,61,26],[22.5,151,26],
   [23.35,151,26],[24.15,219,26],[25,219,26],[26.5,219,-52],[27.6,219,-52],
   ...tour.flatMap(([at,yaw])=>[[at,yaw,18],[at+.5,yaw,18]]),
@@ -21,8 +21,11 @@ function turnLength(token){return halfTurns[token]??.56}
 function introduction(t){
   const i=landings.findIndex(at=>at>t),next=shots[i];
   const j=cameras.findLastIndex(([at])=>at<=t);
-  const a=cameras[j],b=cameras[j+1],f=ease((t-a[0])/(b[0]-a[0]));
-  const camera=a.slice(1).map((x,k)=>x+(b[k+1]-x)*f);
+  // Optional yaw/pitch speeds (degrees per second) carry motion through
+  // intermediate keys. Other keys ease into a deliberate stop.
+  const a=cameras[j],b=cameras[j+1],dt=b[0]-a[0],u=(t-a[0])/dt;
+  const camera=[1,2].map(k=>a[k]+(b[k]-a[k])*ease(u)
+    +dt*u*(1-u)*((1-u)*(a[k+2]??0)-u*(b[k+2]??0)));
   const state={cube:next?.cube??cross,camera,count:t>=26.5?2:t>=11?1:0,fraction:0};
   if(next){
     const len=i===0?1:i===1?.8:turnLength(next.token);
@@ -107,7 +110,7 @@ function solve(t){
     const mix=ease((t-40)/.5);
     // Hold the top and both side faces in view until the fourth turn lands.
     const reveal=ease((t-38.5)/.75);
-    state.camera=[36-16*mix,30-60*reveal+54*mix];
+    state.camera=[36,30-60*reveal+54*mix];
     if(t>=32 && t<34.5 || t>=38.5 && t<40){
       const corner=t<34.5?"UFR":"DFR";
       state.attention={cornerOnly:true,bright:["D:D","DR:D","DF:D","DB:D","DL:D","F:F","R:R",
@@ -134,6 +137,20 @@ function solve(t){
     state.slot={edge:"FR",preview:reveal};
     state.token=state.hand=null;
     state.fraction=0;
+  }
+  // Interpolate the visible yaw once across the join. Subtract any
+  // rotation already supplied by a whole-cube regrip.
+  if(t>=40 && t<41){
+    const grip=t<40.5?0:state.fraction;
+    state.camera[0]=36+34*ease(t-40)-90*grip;
+  }else if(t>=53.5 && t<54.35){
+    const grip=t<54?state.fraction:1;
+    state.camera[0]=20+115*ease((t-53.5)/.85)-90*grip;
+  }else if(t>=60.5 && t<61.35){
+    state.camera[0]=-20+65*ease((t-60.5)/.85);
+  }else if(t>=83.325 && t<84.5){
+    const grip=t<84?0:state.fraction;
+    state.camera[0]=225-270*ease((t-83.325)/1.175)+90*grip;
   }
   // Reuse the same motion curve as well as the same beat length.
   if(t>=51.5 && state.hand && state.token){

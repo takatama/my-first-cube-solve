@@ -888,7 +888,7 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   assert.deepEqual(board(27),scene(11).cube.snapshot());
   assert.ok(story(29).camera[1]<-35);
   const moves=[];
-  const pauses=[[19,27],[52,54],[60,64],[66,71],[107.5,114],[118,125]];
+  const pauses=[[21.5,27],[52,54],[60,64],[66,71],[83,85.5],[88,94],[107.5,114],[118,127.5]];
   let prev=story(0);
   for(let i=1;i<137*120;i++){
     const t=i/120,s=story(t);
@@ -910,6 +910,25 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   assert.deepEqual(moves,expected);
   for(const [t,count] of [[11,1],[29,2],[71.5,3],[81,4],[94,5],[108,6],[129,7],[136,7]])
     assert.equal(story(t).count,count,"progress at "+t);
+});
+
+test("teach the center match, then show both side colors before the right hand",()=>{
+  for(const [t,face,color] of [[16,"F","B"],[20,"R","G"]]){
+    const {cube,title}=story(t);
+    assert.match(title,/センター/);
+    assert.equal(cube.sticker(face,face),color);
+    assert.equal(cube.sticker("U"+face,face),color);
+  }
+  const {cube,camera}=story(33.25);
+  assert.ok(camera.every(angle=>angle>=20 && angle<=45));
+  for(const [face,side] of [["U","F"],["R","R"]]){
+    assert.equal(cube.sticker("UFR",face),cube.sticker("D"+side,side));
+    assert.equal(cube.sticker("UFR",face),cube.sticker(side,side));
+  }
+  for(let t=33.25;t<=41;t+=.125)assert.deepEqual(story(t).camera,camera);
+  assert.ok(story(42).camera[1]<0);
+  for(let t=114;t<118;t+=.25)assert.equal(story(t).title,"黄色が横向きの角は２つ");
+  assert.equal(story(127.5).title,"最後の半回転！");
 });
 
 test("name each hand before teaching its four moves on the real cross",()=>{
@@ -1072,10 +1091,10 @@ test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
 });
 
 test("let viewers find the marked corner before naming the move and shorten the yellow pause",()=>{
-  assert.notEqual(story(32.9).title,"この角を下へ");
+  assert.notEqual(story(32.9).title,"緑とオレンジの角を下へ");
   for(let i=0;i<8;i++){
     const frame=story(33.25+i/4);
-    assert.equal(frame.title,"この角を下へ");
+    assert.equal(frame.title,"緑とオレンジの角を下へ");
     assert.equal(frame.ringPiece,"GOW");
     assert.equal(frame.emphasis,1);
     assert.equal(frame.cube.sticker("UFR","F"),"W");

@@ -313,7 +313,7 @@ export function drawStory(canvas,t){
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
     drawClear(c,state.clearAge,storyLabel);
     c.restore();
-  }else if(t>=54 && state.hand && !state.corner){
+  }else if(t>=52 && state.hand && !state.corner){
     drawHand(c,state,state.hand.remaining,storyLabel);
   }
 }

@@ -1,3 +1,4 @@
+import {guideDecision,liftExample} from "./decisions.js";
 import {chapters,handName,endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
@@ -141,7 +142,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,cou
         }
         if(attention){
           const lit=attention.bright.includes(position+":"+face);
-          const connected=attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
+          const connected=!attention.columnsOnly && attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
           shade+=((lit ? 0 : connected ? .10 : .62)-shade)*emphasis;
         }
         if(corner){
@@ -286,9 +287,10 @@ function startFrame(canvas,compact){
 
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
-  const {t,title,holding,progress}=timing?.frame(time)??{t:time};
-  const compact=trial==="G" && t>=106 && t<124.5;
+  const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
+  const compact=(trial==="G" || trial==="H") && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
+  if(trial==="H")guideDecision(state,t,lesson);
   const short=compact || t>=106 && t<121 && ["B","C","D","E","F"].includes(trial);
   if(short){
     state.title=compact?minimalEndingTitle(t,time,timing.cues):title??endingTitles.findLast(([at])=>at<=t)[1];
@@ -311,7 +313,11 @@ export function drawStory(canvas,time,trial){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
+  if(state.examples!=null)return drawExamples(c,state.examples);
   drawFramedCube(c,state,state.focus??0);
+  if(state.choice)return drawChoice(c,state.choice);
+  if(state.overhead)drawDestinations(c);
+  if(state.exchange!=null)return drawExchange(c,state.exchange);
   if(t<1.5){
     // Foreshadow the first goal without cutting away from the scramble.
     c.save();c.translate(270,758);
@@ -395,4 +401,48 @@ function outlineSlot(c,[yaw,pitch],dashed){
  c.lineJoin="round";c.strokeStyle=ink;c.lineWidth=8;c.stroke();
  if(dashed)c.setLineDash([11,6]);
  c.strokeStyle=lemon;c.lineWidth=4;c.stroke();
+}
+
+function drawChoice(c,{left,progress}){
+  for(const side of [true,false]){
+    const x=side?150:390,chosen=side===left;
+    c.save();
+    c.globalAlpha=chosen?1:1-.8*progress;
+    box(c,x-101,714,202,70,16,ink);
+    if(chosen){
+      c.globalAlpha=progress;
+      box(c,x-97,718,194,62,12,side?"#1755d9":"#ff912e");
+      c.globalAlpha=1;
+    }
+    storyLabel(c,handName(side),x,747,34,chosen && !side && progress>.5?ink:cream);
+    c.restore();
+  }
+}
+
+function drawExamples(c,age){
+  for(const left of [true,false]){
+    const x=left?142:398;
+    c.save();c.translate(x,472);c.scale(.63,.63);
+    drawCube(c,liftExample(left,age),ease((age-3)/.3));
+    c.restore();
+    box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");
+    storyLabel(c,handName(left),x,674,34,left?cream:ink);
+  }
+}
+
+function drawDestinations(c){
+  // With yaw zero the back edge is screen-up and the left edge screen-left.
+  for(const [x,y,label] of [[270,264,"奥"],[54,474,"左"],[270,684,"手前"]]){
+    box(c,x-40,y-26,80,52,12,ink);
+    storyLabel(c,label,x,y-2,31,label==="手前"?cream:lemon);
+  }
+}
+
+function drawExchange(c,time){
+  const active=time<0 || time>=2.5?-1:time<1?0:time<1.5?1:2;
+  for(const [i,label] of ["右の４手","上を左へ","右の４手"].entries()){
+    const x=110+160*i;
+    box(c,x-76,716,152,66,12,active===i?lemon:ink);
+    storyLabel(c,label,x,747,29,active===i?ink:cream);
+  }
 }

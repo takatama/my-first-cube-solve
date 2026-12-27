@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F"]){
+    for(const trial of ["B","C","D","E","F","H"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,7 +804,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),trial==="F"?"147":trial==="E"?"150":"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),trial==="H"?"166":trial==="F"?"147":trial==="E"?"150":"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
@@ -871,4 +871,43 @@ test("G keeps F's clock and lets the sticker carry the second repetition",async(
     drawStory(recordingCanvas({fillText(word){labels.add(word)}}),time,"G");
     assert.deepEqual([...labels],expected,"labels at "+time);
   }
+});
+
+test("H teaches both hands and tracks the matching edges back to left and back",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision,liftExample}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("H");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson);
+    return s;
+  }
+  assert.equal(cut.duration,166);
+  assert.equal(cut.frame(166).t,storyDuration);
+  for(const [time,left] of [[44,true],[61,false]]){
+    const {cube,choice,ring}=frame(time);
+    assert.equal(choice.left,left);
+    const corner=left?"DLF":"DFR";
+    assert.equal(cube.piece(corner),cube.piece("UF")+"W");
+    for(const p of ["UF",corner]){
+      assert.ok(ring.pieces.includes(cube.piece(p)));
+      assert.equal(cube.sticker(p,"F"),cube.center("F"));
+    }
+    const {cube:start,target}=liftExample(left,0);
+    const edge=left?"LF":"FR";
+    assert.equal(start.sticker(edge,"F"),"Y");
+    assert.equal(start.piece(edge),target);
+    const {cube:end}=liftExample(left,3);
+    assert.equal(end.piece("UB"),target);
+    for(const face of "FRBL")assert.equal(end.sticker("U"+face,"U"),"Y");
+  }
+  const matched=frame(100).cube,placed=frame(104.5);
+  for(const face of "FRBL"){
+    assert.equal(matched.sticker("U"+face,face)===matched.center(face),"RB".includes(face));
+  }
+  assert.deepEqual(placed.ring.pieces,[matched.piece("UR"),matched.piece("UB")]);
+  assert.deepEqual(placed.ring.pieces,[placed.cube.piece("UB"),placed.cube.piece("UL")]);
+  assert.equal(placed.cube.key,story(87).cube.key);
+  assert.equal(frame(106).cube.key,placed.cube.key);
+  assert.deepEqual(cut.addedTurns.map(turn=>turn.end),[88.25,88.5,88.75,89,99.5,104]);
 });

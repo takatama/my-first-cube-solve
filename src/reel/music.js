@@ -43,7 +43,7 @@ function synthesize(duration,turns,clears){
 export function storyMusic(timing){
   if(timing){
     const turns=storyTurns.map(turn=>({...turn,end:timing.landing(turn.end)}));
-    return synthesize(timing.duration,turns,storyGoals.map(timing.landing));
+    return synthesize(timing.duration,turns.concat(timing.addedTurns??[]),storyGoals.map(timing.landing));
   }
   return synthesize(storyDuration,storyTurns,storyGoals);
 }

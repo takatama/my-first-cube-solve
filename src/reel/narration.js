@@ -1,3 +1,4 @@
+import {withDecisions} from "./decisions.js";
 import {endingVoice} from "../locales/ja.js";
 import {storyDuration} from "./story.js";
 
@@ -44,6 +45,8 @@ const overlap=windows.slice();
 overlap[3]=[111.25,114.5,4];
 overlap[4]=[114.5,114.5,3];
 const overlappingEnding=narrationTiming(endingVoice,overlap);
+const decisions=withDecisions(overlappingEnding);
 export function endingTiming(trial){
+  if(trial==="H")return decisions;
   return trial==="F" || trial==="G"?overlappingEnding:trial==="E"?spokenEnding:null;
 }

@@ -5,13 +5,19 @@ import {ease} from "./score.js";
 // Source seconds, inserted seconds. Pause only between complete actions.
 const later=[[75.75,2],[79,4],[87,8]];
 const original=[[42,3],[56.25,2],...later];
-const guided=[[42,1],[50,8],[56.25,3],[57.75,3],[68.5,1],...later];
+const guided=slotCut=>[[42,1],slotCut,[56.25,3],[57.75,3],[68.5,1],...later];
 
-export function withDecisions(base,teachSlots=false){
-  const cuts=teachSlots?guided:original;
+const reviewAt=53.5;
+const skipSetup=3; // Enter the split screen after the setup turn has landed.
+const question=1.5;
+const insertAt=5.5;
+
+export function withDecisions(base,trial="H"){
+  const review=trial==="J",slotAt=review?reviewAt:50;
+  const cuts=trial==="H"?original:guided([slotAt,review?6:8]);
   const delay=t=>cuts.reduce((sum,[at,length])=>sum+(t>at?length:0),0);
   const beats=start=>IS.map((token,beat)=>({token,hand:{beat},end:start+(beat+1)/4}));
-  const slots=50+delay(50);
+  const slots=slotAt+delay(slotAt);
   const shift=delay(Infinity);
   const recap=79+delay(79),exchange=87+delay(87);
   return {
@@ -19,7 +25,8 @@ export function withDecisions(base,teachSlots=false){
     cues:base.cues.map(c=>({...c,time:c.time+shift})),
     landing:t=>base.landing(t)+delay(t),
     addedTurns:[
-      ...(teachSlots?[{token:"U'",end:slots+3},...beats(slots+5.5)]:[]),
+      ...(review?beats(slots+question+insertAt-skipSetup):
+        trial==="I"?[{token:"U'",end:slots+skipSetup},...beats(slots+insertAt)]:[]),
       ...beats(recap+2),
       {token:"U",end:exchange+1.5},{token:"U'",end:exchange+6}
     ],
@@ -59,7 +66,7 @@ export function slotExample(left,age){
   const state=age<3?
     {cube:ready.turn(left?"U'":"U"),token:turn,fraction:ease(age-2),
       cue:ease((age-1.75)/.25)*ease((3-age)/.2)}:
-    fourMoves(ready,left?MIRIS:IS,age-5.5);
+    fourMoves(ready,left?MIRIS:IS,age-insertAt);
   const {cube}=state;
   const bright=["F:F",side+":"+side];
   for(const piece of pair){
@@ -113,7 +120,16 @@ function matchEdges(s,a){
   if(a>=6)s.title="左と奥に置いたら";
 }
 
-function teachInsertion(s,t,age){
+function teachInsertion(s,t,age,review){
+  if(review && t===reviewAt && age!=null){
+    s.title="なぜ右だった？";
+    if(age>=question){
+      s.slots=true;
+      s.examples=age-question+skipSetup;
+      s.title=age<3?"手前の白に注目":"白と同じ側の４手";
+    }
+    return;
+  }
   if(t>=32 && t<33.75)s.hint="白を手前に";
   if(t>=41 && t<43.25){
     s.title=t<42?"辺と中央を合わせる":"次は左の４手";
@@ -124,7 +140,7 @@ function teachInsertion(s,t,age){
     if(t>=49)s.ring={pieces:["GOW"],color:"W"};
   }
   if(t>=50 && t<51.5){
-    s.title="白が右にある";
+    s.title=review?"角を点線の真上へ":"白が右にある";
     s.emphasis=1;
     s.ring={pieces:["GOW"],color:"W"};
     if(age!=null){
@@ -134,6 +150,7 @@ function teachInsertion(s,t,age){
         age<5?"白を手前に":age<6.5?"白と同じ側の４手":"ペアが入った！";
     }
   }
+  if(review && t>=51.5 && t<52.5)s.ring={pieces:["GOW"],color:"W"};
   if(t>=57.25 && t<58.5 || t>=68 && t<69.25){
     const second=t<60,ready=t>=(second?57.75:68.5);
     s.title=ready?"白と同じ側の４手":"白を手前に";
@@ -146,8 +163,9 @@ function teachInsertion(s,t,age){
   }
 }
 
-export function guideDecision(s,t,age,teachSlots=false){
-  if(teachSlots && (t<55.25 || t>=57.25 && t<71.25))return teachInsertion(s,t,age);
+export function guideDecision(s,t,age,trial="H"){
+  const teachSlots=trial!=="H",review=trial==="J";
+  if(teachSlots && (t<55.25 || t>=57.25 && t<71.25))return teachInsertion(s,t,age,review);
   if(t>=41 && t<43.25){
     s.hint=null;
     s.title=t<42?"辺と中央を合わせる":"角のある側を使う";

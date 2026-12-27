@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I"]){
+    for(const trial of ["B","C","D","E","F","H","I","J"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,7 +804,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),trial==="I"?"177":trial==="H"?"166":trial==="F"?"147":trial==="E"?"150":"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175"})[trial]??"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
@@ -941,7 +941,7 @@ test("I demonstrates both hands before asking and lands the mirrored examples to
   const cut=endingTiming("I");
   function frame(time){
     const {t,lesson}=cut.frame(time),s=story(t);
-    guideDecision(s,t,lesson,true);
+    guideDecision(s,t,lesson,"I");
     return s;
   }
   assert.equal(cut.duration,177);
@@ -961,4 +961,31 @@ test("I demonstrates both hands before asking and lands the mirrored examples to
   assert.equal(frame(70).title,"白はどっち？");
   assert.equal(frame(72).choice.left,true);
   assert.equal(frame(72).emphasis,1);
+});
+
+test("J finishes the first slot before reviewing both hands without a setup turn",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision,slotExample}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("J");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson,"J");
+    return s;
+  }
+  assert.equal(cut.duration,175);
+  assert.equal(cut.frame(175).t,storyDuration);
+  assert.equal(cut.landing(52.5),53.5);
+  assert.equal(frame(52).examples,undefined);
+  assert.equal(frame(53.5).title,"１つ完成！");
+  assert.equal(frame(54.5).title,"なぜ右だった？");
+  for(const t of [54.5,56,59.5,60.5])assert.equal(frame(t).cube.key,frame(53.5).cube.key);
+  for(const left of [true,false]){
+    const ready=slotExample(left,frame(56).examples);
+    assert.equal(ready.cube.key,story(left?57.75:50).cube.key);
+    assert.equal(ready.ring.color,"W");
+    assert.equal(slotExample(left,frame(59.5).examples).cube.key,story(left?59.5:52.5).cube.key);
+  }
+  assert.deepEqual(cut.addedTurns.filter(turn=>turn.end<61).map(turn=>turn.end),[58.75,59,59.25,59.5]);
+  assert.equal(frame(64).title,"角はどっち？");
+  assert.equal(frame(68).title,"白はどっち？");
 });

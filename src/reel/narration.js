@@ -46,8 +46,10 @@ overlap[3]=[111.25,114.5,4];
 overlap[4]=[114.5,114.5,3];
 const overlappingEnding=narrationTiming(endingVoice,overlap);
 const decisions=withDecisions(overlappingEnding);
-const slots=withDecisions(overlappingEnding,true);
+const slots=withDecisions(overlappingEnding,"I");
+const review=withDecisions(overlappingEnding,"J");
 export function endingTiming(trial){
+  if(trial==="J")return review;
   if(trial==="I")return slots;
   if(trial==="H")return decisions;
   return trial==="F" || trial==="G"?overlappingEnding:trial==="E"?spokenEnding:null;

@@ -48,10 +48,6 @@ function drawFramedCube(c,state,focus){
     outlineSlot(c,state.camera,true);
   }
   else if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
-  if(state.spare){
-    c.globalAlpha=state.spare;
-    outlineSlot(c,state.camera,true);
-  }
   c.restore();
 }
 
@@ -263,7 +259,7 @@ export function drawStory(canvas,t){
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
     drawClear(c,state.clearAge);
     c.restore();
-  }else if(t>=56 && state.hand && !state.attention && !state.corner){
+  }else if(t>=52 && state.hand && !state.corner){
     drawHand(c,state);
   }
 }

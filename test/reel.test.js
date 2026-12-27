@@ -933,7 +933,6 @@ test("name each hand before teaching its four moves on the real cross",()=>{
     assert.equal(story(t).cube.locate("GO"),edge);
   }
   assert.deepEqual(story(43).attention.pairRings,["UF:F","DLF:F"]);
-  assert.equal(story(72).spare,1);
   for(const [t,n] of [[118,2],[122.5,1],[125,0]]){
     const {cube}=story(t);
     assert.equal(["DFR","DLF","DRB","DBL"].filter(p=>cube.sticker(p,"D")!=="Y").length,n);
@@ -1022,4 +1021,27 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
     }
     assert.deepEqual(numbers(start+5),[]);
   }
+});
+
+test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
+  for(const [t,title,badge] of [
+    [52.5,"一緒に入れよう","右の４手"],[54,"一緒に入れよう","右の４手"],
+    [70,"次は黄色十字"],[72,"次は黄色十字"],[74,"次は黄色十字","右の４手"],
+    [76,"空きを合わせて"],[77.25,"空きを合わせて"],[78.25,"空きを合わせて"],
+    [78.5,"ここから上へ","左の４手"],[80,"ここから上へ","左の４手"],
+    [80.5,"黄色十字、完成！"]
+  ]){
+    const labels=new Set();
+    const ctx=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      fillText(text){labels.add(text)}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    assert.ok(labels.has(title),"heading at "+t);
+    assert.deepEqual([...labels].filter(x=>/^[左右]の４手$/.test(x)),badge?[badge]:[],"badge at "+t);
+    if(t>=70 && t<80.5)assert.equal(story(t).target,"BY");
+  }
+  assert.equal(story(76).inSlot,true);
+  assert.equal(story(77.25).token,"U2");
+  assert.equal(story(80.5).cube.locate("BY"),"UB");
 });

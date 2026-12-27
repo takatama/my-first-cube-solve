@@ -124,7 +124,7 @@ function solve(t){
     // Preview the direction for a quarter beat. The number follows the turn.
     state.teaching=true;
     state.fraction=ease((state.beatProgress-.25)/.75);
-    state.cue=ease(state.beatProgress/.16)*(1-ease(state.fraction/.85));
+    state.cue=ease(state.beatProgress/.16)*ease((1-state.beatProgress)/.2);
   }
   if(from===to && t>=54){
     // Both destinations are on the front right after the camera has settled.
@@ -144,9 +144,7 @@ function solve(t){
   if(layerCue(state,t)){
     const progress=state.beatProgress;
     state.fraction=ease((progress-.3)/.7);
-    state.cue=ease(progress/.12)*(1-ease(state.fraction/.8));
-    // The first lower turn of the finale starts with the front face hidden.
-    if(t>=110 && t<110.5)state.cueFace="R";
+    state.cue=ease(progress/.12)*ease((1-progress)/.2);
   }
   if(t>=77.5 && t<79.5)state.focus=ease((t-77.5)/.2);
   if(t>=102.5 && t<104.4)state.whiteFaceFocus=ease((104.4-t)/.4);

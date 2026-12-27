@@ -603,13 +603,11 @@ test("the daisy ring follows each white edge through its landing and the blocked
 // Compare each triangle on screen to the motion predicted by independent face cycles.
 function checkTriangles(t){
   const {token,camera,fraction,cue}=story(t);
-  assert.equal(fraction,0);
-  assert.ok(cue>.9);
+  assert.ok(cue>0);
   const triangles=[];
   let basis,angle;
   drawStory(recordingCanvas({
     transform(...matrix){basis=matrix},
-    scale(x,y){if(basis){basis[0]*=x;basis[1]*=x;basis[2]*=y;basis[3]*=y}},
     rotate(a){angle=a},
     moveTo(x,y){
       if(x!==0 || y!==.24)return;
@@ -626,27 +624,34 @@ function checkTriangles(t){
       (depth*Math.sin(pitch)-y*Math.cos(pitch))*83.215,
       depth*Math.cos(pitch)+y*Math.sin(pitch)];
   }
-  assert.equal(triangles.length,3,"a single row or column at "+t);
-  const front=t>=110 && t<110.5?"R":"F";
-  for(const {position,point,face,normal} of stickerGeometry){
-    if(!position.includes(token[0]) || face!==front || project(normal)[2]<=.0001)continue;
-    const [x,y]=project(point.map((v,i)=>v+normal[i]/2));
+  const belt=stickerGeometry.filter(({position,face})=>position.includes(token[0]) && face!==token[0]);
+  assert.equal(belt.length,12);
+  const radians=fraction*Math.PI/2;
+  for(const {position,face,normal} of belt){
+    const cycle=moved(position,token);
+    function current(f){
+      return faceNormals[f].map((v,k)=>f===token[0]?v:
+        v*Math.cos(radians)+faceNormals[cycle(f)][k]*Math.sin(radians));
+    }
+    if(project(current(face))[2]<=.0001)continue;
+    const [x,y]=project(normal.map((_,k)=>[...position].reduce((sum,f)=>sum+current(f)[k],current(face)[k]/2)));
     const i=triangles.findIndex(({sx,sy})=>Math.hypot(x-sx,y-sy)<.001);
     const label=token+" "+position+":"+face+" at "+t;
     assert.notEqual(i,-1,label);
     const [{dx,dy}]=triangles.splice(i,1);
-    const nextFace=moved(position,token)(face);
-    const [tx,ty]=project(faceNormals[nextFace]);
+    const [tx,ty]=project(current(cycle(face)));
     assert.ok(tx*dx+ty*dy>0 && Math.abs(tx*dy-ty*dx)<.001,label);
   }
-  assert.deepEqual(triangles,[],"no marks outside the front strip");
+  assert.deepEqual(triangles,[],"no marks on the turning face or outside the visible belt");
 }
 
-test("both teaching sets mark only one front strip",()=>{
-  for(const start of [34.5,44])for(let i=0;i<4;i++)checkTriangles(start+i+.2);
+test("both teaching sets mark the visible belt throughout each turn",()=>{
+  for(const start of [34.5,44])for(let frame=1;frame<120;frame++){
+    if(frame%30)checkTriangles(start+frame/30);
+  }
 });
 
-test("single layer directions match the front strip motion between four-move groups",()=>{
+test("single layer directions follow the visible belt between four-move groups",()=>{
   const seen=[];
   for(const {end,token,hand} of storyTurns){
     const s=story(end-.01);
@@ -654,7 +659,7 @@ test("single layer directions match the front strip motion between four-move gro
       if(end>=51.5)assert.ok(!s.cue);
       continue;
     }
-    checkTriangles(end-.4);
+    for(let frame=1;frame<15;frame++)checkTriangles(end-frame/30);
     seen.push(token);
   }
   assert.deepEqual(seen,["U'","U","U","U'","D","D'","D'","D'"]);

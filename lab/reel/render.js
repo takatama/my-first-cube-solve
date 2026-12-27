@@ -260,7 +260,7 @@ export function drawStory(canvas,t){
     drawClear(c,state.clearAge);
     c.restore();
   }else if(t>=54 && state.hand && !state.corner){
-    drawHand(c,state);
+    drawHand(c,state,state.hand.remaining);
   }
 }
 
@@ -331,7 +331,7 @@ function drawClear(c,age){
   label(c,"CLEAR!",0,-5,68,ink,300);c.restore();
 }
 
-function drawHand(c,{demo,hand,token,beatProgress}){
+function drawHand(c,{demo,hand,token,beatProgress},count=hand?.repeats){
   if(!hand){
     const text=token?.startsWith("y")?"持ち替えよう":token?"上の段を合わせよう":"４手を組み合わせよう";
     label(c,text,270,756,30,ink,455);
@@ -350,7 +350,7 @@ function drawHand(c,{demo,hand,token,beatProgress}){
     label(c,handName(left),multiple?207:270,746,39,fg,191);
     if(multiple){
       const pulse=beat===3?Math.sin(Math.PI*beatProgress):0;
-      label(c,"×"+hand.repeats,380,744,46+5*pulse,ink,104);
+      label(c,"×"+count,380,744,46+5*pulse,ink,104);
     }
     return;
   }

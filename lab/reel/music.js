@@ -1,7 +1,7 @@
-import {storyDuration} from "./story.js";
+import {storyDuration,storyTurns,storyGoals} from "./story.js";
 import {duration,scoreDuration,slotHolds,yellowStart,shots,goals,beats,slotTimes} from "./score.js";
 export const rate=44100;
-function originalTrack(duration){
+function synthesize(duration,turns,clears){
   const pcm=new Float32Array(rate*duration);
   const wave=x=>Math.sin(2*Math.PI*x);
   let seed=9;
@@ -21,12 +21,12 @@ function originalTrack(duration){
     if(i%2)note(t,.17,.12,noise);
     if(i<22 && i!==10)pluck(t+.25,f*[4,6,8,6][i%4],.103);
   }
-  for(const {end} of [...shots,...beats]){
+  for(const {end} of turns){
     note(end-.043,.06,.14,noise);
     note(end,.079,.35,t=>noise()*.5+wave(780*t)+.4*wave(1670*t));
   }
-  for(const {end,hand} of beats)if(hand)pluck(end,[392,494,587,784][hand.beat],.16);
-  for(const goal of [...goals,...slotTimes.slice(1)]) [523.25,659.25,784,1046.5].forEach((f,i)=>{
+  for(const {end,hand} of turns)if(hand)pluck(end,[392,494,587,784][hand.beat],.16);
+  for(const goal of clears) [523.25,659.25,784,1046.5].forEach((f,i)=>{
     pluck(goal+i*.089,f,.23);
     pluck(goal+i*.089+.18,f,.055);
   });
@@ -35,7 +35,7 @@ function originalTrack(duration){
 
 // Reuse the recorded timing of the two demonstrations and the slot finish.
 function scoreTrack(){
-  const source=originalTrack(yellowStart);
+  const source=synthesize(yellowStart,[...shots,...beats],[...goals,...slotTimes.slice(1)]);
   const track=new Float32Array(rate*scoreDuration);
   track.set(source);
   let offset=source.length;
@@ -81,28 +81,8 @@ export function music(){
   return track;
 }
 
-// Temporary edit of the existing score for the longer cut. Keep its pitch
-// and reuse whole beats. Per-turn sound synchronization is a separate pass.
+// Render the existing instruments directly against the main cut. Reusing
+// mixed clips would also replay their old turn clicks and clear chimes.
 export function storyMusic(){
-  const source=music(),track=new Float32Array(rate*storyDuration);
-  const clips=[
-    [0,5],[0,5],[4,5],[5,8], // daisy
-    [8,11],[0,5],[0,5],[11,15], // cross
-    [18,24],[14,18],[24,27],[27,30],[17,20],[29,33],[33,37],
-    [38,45],[45,52], // remaining slots
-    [54,65],[65,80],[81,97],[97,112],
-    [112,117.5],[11,14],[5,8.5]
-  ];
-  let offset=0;
-  for(const [start,end] of clips){
-    const clip=source.subarray(start*rate,end*rate);
-    track.set(clip,offset);
-    for(let i=0;i<176;i++){
-      track[offset+i]*=i/176;
-      track[offset+clip.length-1-i]*=i/176;
-    }
-    offset+=clip.length;
-  }
-  if(offset!==track.length)throw Error("Incomplete story track");
-  return track;
+  return synthesize(storyDuration,storyTurns,storyGoals);
 }

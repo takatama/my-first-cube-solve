@@ -1,5 +1,5 @@
 // Seconds on the main player's clock. The original cut remains available for comparison.
-import {shots,scene,playback,ease} from "./score.js";
+import {solutionTurns,shots,scene,playback,ease} from "./score.js";
 export const storyDuration=141;
 const steps=[0,14,33,72,83,98,114];
 const captions=[
@@ -13,13 +13,13 @@ const captions=[
   [57,"１組完成！"],[58,"３つのスロット"],[60,"次はオレンジと青"],[64,"２組完成！"],
   [66,"青と赤も"],[71,"３組完成！"],
   [72,"次は黄色十字"],[76,"空きを合わせて"],[78.5,"ここから上へ"],[80.5,"黄色十字、完成！"],
-  [83,"横は合ってる？"],[85.5,"赤とオレンジが逆！"],[88,"黄色十字の位置"],
+  [83,"横は合ってる？"],[85.5,"赤とオレンジが逆！"],[88,"横もそろえよう"],
   [94,"横もそろった！"],[96.4,"反対側も！"],
   [98,"白を上に"],[99.5,"この角を上へ"],[101.5,"ここでも、あの４手"],
-  [107.5,"さらに３コーナー"],[109.4,"真下も！"],[111.4,"隣もそろった！"],
-  [114,"最後の２コーナー"],[116,"こっちも横向き"],[118,"あと２つ"],[122.5,"あと１つ"],
+  [107.5,"上に入った！"],[109.4,"真下も！"],[111.4,"隣もそろった！"],
+  [114,"最後の２コーナー"],[116,"こっちも横向き"],[118,"１つ目の角"],[122.5,"最後の角"],
   [125,"黄色がそろった！"],[127,"横は？"],[128,"最後の半回転！"],
-  [129,"６面そろった！"],[135,"次は、あなたの番。"],[137,"まずは、お花から。"]
+  [129,"６面そろった！"],[135,"次は、あなたの番。"],[137,"お花を作ってみよう"]
 ];
 
 const landings=[1.5,3,4.75,6.25,7.5,9.7,11,18.5,20,21.5,24,25.5,27];
@@ -78,6 +78,19 @@ const timeline=[
   [98,81],[99.5,82.5],[101.5,85],[107.5,92],[114,98.5],
   [118,102.5],[122.5,107],[125,109.5],[128,111],[129,112],[137,117.5]
 ];
+
+// Invert the player timeline at each landing. The first matching endpoint
+// keeps the click on the move that arrived, before any stationary frames.
+function landingTime(time){
+  const i=timeline.findIndex(([,source])=>source>=time);
+  const [a,from]=timeline[i-1],[b,to]=timeline[i];
+  return a+(time-from)*(b-a)/(to-from);
+}
+export const storyTurns=[
+  ...landings.map((end,i)=>({end,token:shots[i].token})),
+  ...solutionTurns.map(turn=>({...turn,end:landingTime(turn.end)}))
+];
+export const storyGoals=[11,28.5,57,64,71,80.5,94,107.5,129];
 
 function solve(t){
   const i=timeline.findLastIndex(([at])=>at<=t);

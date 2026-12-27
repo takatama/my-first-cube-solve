@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {turn,petals} from "./harness/rules.js";
 import {shots,goals,scene,duration,playback,beats,handGroups} from "../lab/reel/score.js";
-import {story,storyDuration} from "../lab/reel/story.js";
+import {story,storyDuration,storyGoals,storyTurns} from "../lab/reel/story.js";
 import {drawStory} from "../lab/reel/render.js";
 import {storyMusic,music,rate} from "../lab/reel/music.js";
 
@@ -937,7 +937,23 @@ test("name each hand before teaching its four moves on the real cross",()=>{
     const {cube}=story(t);
     assert.equal(["DFR","DLF","DRB","DBL"].filter(p=>cube.sticker(p,"D")!=="Y").length,n);
   }
+});
+
+test("main PCM has a click at every landing and stays free of old turn cues",()=>{
   const pcm=storyMusic();
+  // Measure the 780 Hz attack independently of the bass and drums.
+  function click(at){
+    let x=0,y=0;
+    const n=Math.round(rate*.022);
+    for(let i=0;i<n;i++){
+      const angle=2*Math.PI*780*i/rate,v=pcm[Math.round(at*rate)+i];
+      x+=v*Math.cos(angle);
+      y+=v*Math.sin(angle);
+    }
+    return 2*Math.hypot(x,y)/n;
+  }
+  for(const {end} of storyTurns)assert.ok(click(end)>.14,"missing click at "+end);
+  for(const at of [5,7,32,34,36,118,135])assert.ok(click(at)<.07,"stray click at "+at);
   assert.equal(pcm.length,141*rate);
   assert.ok(pcm.every(x=>Number.isFinite(x) && Math.abs(x)<1));
   assert.ok(pcm.slice(-rate).some(x=>x>.1));
@@ -945,6 +961,13 @@ test("name each hand before teaching its four moves on the real cross",()=>{
 
 test("main cut plays, seeks, finishes and restarts on each phone size",async()=>{
   await withBrowser(async({cdp,navigate,tap,evaluate,advance})=>{
+    // Advance the output clock with the harness rather than the host sound card.
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument",{source:`
+      Object.defineProperty(AudioContext.prototype,"currentTime",{get:()=>performance.now()/1000});
+      AudioContext.prototype.getOutputTimestamp=()=>({
+        contextTime:performance.now()/1000,performanceTime:performance.now()
+      });
+    `});
     for(const [width,height] of [[320,568],[375,620],[390,844]]){
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
       await navigate("lab/reel/?t=8&width="+width,"canvas");
@@ -1061,4 +1084,75 @@ test("let viewers find the marked corner before naming the move and shorten the 
   assert.equal(story(73).transition,undefined);
   assert.equal(story(73.5).hand.beat,0);
   assert.ok(story(73.75).fraction>0);
+});
+
+test("main badges count remaining complete sets, even after a backward seek",()=>{
+  const badge=t=>{
+    const labels=[];
+    const ctx=new Proxy({
+      createLinearGradient(){return this},createRadialGradient(){return this},
+      fillText(text){if(text.startsWith("×"))labels.push(text)}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    return labels;
+  };
+  for(const [start,end,total] of [[58.35,61.15,2],[66.25,68.5,3],[90,92,2],
+    [102,106.21,5],[118.5,122.5,4],[123,125,2]]){
+    for(let i=total*4-1;i>=0;i--){
+      const t=start+(i+.5)*(end-start)/(total*4);
+      assert.deepEqual(badge(t),["×"+(total-Math.floor(i/4))],"at "+t);
+    }
+  }
+  for(const t of [55,71,75,92.75,106.95,122.75,125])assert.deepEqual(badge(t),[]);
+});
+
+test("every main audio cue lands on its visual turn, including holds and regrips",async()=>{
+  const {observation}=await import("../src/trainer/fixtures.js");
+  assert.deepEqual(storyTurns.map(s=>s.token),observation(4).moves);
+  for(const {end,token,hand} of storyTurns){
+    const before=story(end-.0001),after=story(end+.0001);
+    assert.equal(before.token,token,"at "+end);
+    assert.equal(before.hand?.beat,hand?.beat);
+    assert.ok(before.fraction>.99);
+    assert.deepEqual(after.cube.snapshot(),turn(before.cube.snapshot(),token));
+  }
+  assert.deepEqual(storyGoals,[11,28.5,57,64,71,80.5,94,107.5,129]);
+  for(const t of storyGoals)assert.notEqual(story(t-.01).title,story(t).title);
+});
+
+test("main playback follows audible time across pauses, resume and seeking",async()=>{
+  await withBrowser(async({cdp,navigate,tap,evaluate,advance})=>{
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument",{source:`
+      window.rendered=10;window.audible=9.9;
+      Object.defineProperty(AudioContext.prototype,"currentTime",{get:()=>rendered});
+      AudioContext.prototype.getOutputTimestamp=()=>({contextTime:audible,performanceTime:performance.now()});
+    `});
+    await navigate("lab/reel/?t=101.5","canvas");
+    await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
+    const position=()=>evaluate('Number(document.querySelector("input").value)');
+    await tap("#play");
+    await evaluate("rendered=11.1;audible=11");
+    await advance(1,1300);
+    assert.equal(await position(),102.5);
+    await tap("#play");
+    await evaluate("rendered=15;audible=14.9");
+    await advance(1,4000);
+    assert.equal(await position(),102.5);
+    await tap("#play");
+    await evaluate("rendered=15.6;audible=15.5");
+    await advance(1,800);
+    assert.equal(await position(),103);
+    await evaluate('const slider=document.querySelector("input");slider.value=36;slider.dispatchEvent(new Event("input"))');
+    await tap("#play");
+    await evaluate("rendered=16.95;audible=16.85");
+    await advance(1,1500);
+    assert.equal(await position(),37.25);
+  });
+});
+
+test("the final corners have separate prompts and the recap invites a first solve",()=>{
+  assert.equal(story(119).title,"１つ目の角");
+  assert.equal(story(124).title,"最後の角");
+  assert.equal(story(137).title,"お花を作ってみよう");
+  assert.equal(petals(story(137).cube.snapshot()).length,4);
 });

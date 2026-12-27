@@ -19,8 +19,17 @@ function stop(){
   source?.stop();source=null;
   $("#play").textContent="再生";
 }
+// The context renders ahead of the speakers. Interpolate its reported
+// output position to this frame, without getting ahead of rendered audio.
+function audibleTime(){
+  const stamp=audio.getOutputTimestamp?.();
+  if(!stamp?.performanceTime)return audio.currentTime-(audio.outputLatency||0);
+  const elapsed=(performance.now()-stamp.performanceTime)/1000;
+  return Math.min(audio.currentTime,stamp.contextTime+Math.max(0,elapsed));
+}
 function frame(){
-  show(Math.min(duration,performance.now()/1000-start));
+  const clock=original?performance.now()/1000:audibleTime();
+  show(Math.min(duration,Math.max(time,clock-start)));
   if(time>=duration)stop();
   else id=requestAnimationFrame(frame);
 }
@@ -36,8 +45,9 @@ function play(){
   gain.gain.value=muted?0:1;
   source=audio.createBufferSource();source.buffer=buffer;source.connect(gain);
   if(time>=duration)time=0;
-  start=performance.now()/1000-time;
-  source.start(0,time);
+  const when=audio.currentTime;
+  start=(original?performance.now()/1000:when)-time;
+  source.start(when,time);
   $("#play").textContent="停止";
   frame();
 }

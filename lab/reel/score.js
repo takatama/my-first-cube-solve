@@ -70,7 +70,10 @@ export function handGroups(moves){
     const start=i;
     while(matches(seq))i+=seq.length;
     const repeats=(i-start)/seq.length;
-    for(let j=start;j<i;j++)hands[j]={left:seq===MIRIS,beat:(j-start)%seq.length,repeats};
+    for(let j=start;j<i;j++)hands[j]={
+      left:seq===MIRIS,beat:(j-start)%seq.length,repeats,
+      remaining:repeats-Math.floor((j-start)/seq.length)
+    };
   }
   return hands;
 }
@@ -139,13 +142,13 @@ const stage=movie.stages[3];
 const moves=movie.moves.slice(stage.start,stage.end);
 const groups=handGroups(moves);
 const yellowTurns=moves.map((token,i)=>({
-  token,hand:groups[i],before:yellowBase.apply(moves.slice(0,i)),
+  token,hand:groups[i],length:.5,before:yellowBase.apply(moves.slice(0,i)),
   at:45.5+i*.5+(i>=4?1:0)+(i>=6?1:0)
 }));
 const yellowGrip=yellowTurns.find(turn=>turn.token==="y");
 const yellowResult=yellowBase.apply(moves);
 function yellowScene(t){
-  const next=yellowTurns.find(b=>t<b.at+.5);
+  const next=yellowTurns.find(b=>t<b.at+b.length);
   const active=next && t>=next.at;
   // Rotate the grip and camera together so the tracked sticker stays
   // anchored. Only face turns have a lead-in before the motion starts.
@@ -310,3 +313,14 @@ export function playback(t){
   }
   return {time:t,state:scene(t)};
 }
+
+// A landing at the start of a hold is heard before that hold. Exclude the
+// two standalone demonstrations, which the main cut never visits.
+export const solutionTurns=[
+  ...beats.filter(b=>b.at>=slotTimes[0]),
+  ...yellowTurns,...sideTurns,...cornerTurns,...finalTurns
+].map(({token,hand,end,at,length})=>{
+  const landing=end??at+length;
+  const delay=slotHolds.reduce((sum,h)=>sum+(h.time<landing?h.length:0),0);
+  return {token,hand,end:landing+delay};
+});

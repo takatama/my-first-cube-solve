@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E"]){
+    for(const trial of ["B","C","D","E","F"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,18 +804,19 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),trial==="E"?"150":"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),trial==="F"?"147":trial==="E"?"150":"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
     assert.deepEqual(tracks[1],tracks[2]);
     assert.notDeepEqual(tracks[2],tracks[3]);
+    assert.deepEqual(tracks[3],tracks[4]);
   });
 });
 
 test("spoken cut reserves half a second after each line and preserves all landings",async()=>{
-  const {spokenEnding:cut,narrationTiming}=await import("../src/reel/narration.js");
+  const {spokenEnding:cut,narrationTiming,endingTiming}=await import("../src/reel/narration.js");
   const {endingVoice}=await import("../src/locales/ja.js");
   assert.equal(cut.duration,150);
   for(const {time,from,to,hold,extra} of cut.cues){
@@ -825,7 +826,7 @@ test("spoken cut reserves half a second after each line and preserves all landin
   const longer=endingVoice.map(([a,b,title],i)=>[a,b+(i===1?1:0),title]);
   const other=narrationTiming(longer);
   assert.equal(other.duration,cut.duration+1);
-  for(const timing of [cut,other]){
+  for(const timing of [cut,other,endingTiming("F")]){
     for(const {end,token,hand} of storyTurns){
       const t=timing.landing(end);
       const before=story(timing.frame(t-.001).t);
@@ -835,4 +836,24 @@ test("spoken cut reserves half a second after each line and preserves all landin
     }
     assert.equal(timing.frame(timing.duration).t,storyDuration);
   }
+});
+
+test("F reassures during motion and confirms only after the yellow corner lands",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const cut=endingTiming("F");
+  const line=cut.cues.find(c=>c.title==="崩れても大丈夫");
+  assert.equal(cut.duration,147);
+  assert.equal(line.extra,0);
+  const end=cut.landing(114.5);
+  const start=cut.landing(110.75)-.25; // First quarter-turn starts after the narration hold.
+  assert.equal(end-start,4);
+  assert.ok(line.time+line.to-line.from<=end-1);
+  for(let time=line.time;time<line.time+line.to-line.from;time+=1/30){
+    const frame=cut.frame(time);
+    assert.equal(frame.title,line.title);
+    assert.ok(!frame.holding && story(frame.t).hand);
+  }
+  assert.equal(cut.frame(end-.25).title,undefined);
+  assert.equal(cut.frame(end).title,"下を向いた！");
+  assert.equal(story(cut.frame(end).t).cube.sticker("DFR","D"),"Y");
 });

@@ -48,7 +48,7 @@ export const endingTitles=[
   [118,"黄色完成！"],[119.5,"下段を戻す"]
 ];
 
-// Trial E. Clip boundaries in the Japanese recording (seconds, original speed).
+// Trials E and F. Clip boundaries in the Japanese recording (seconds, original speed).
 export const endingVoice=[
   [0,3.7,"２つの角を下に"],
   [4.15,6.4,"右手前の角"],

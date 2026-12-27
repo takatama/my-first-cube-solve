@@ -4,7 +4,7 @@ import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
 import {ease} from "./score.js";
 
 import {story} from "./story.js";
-import {spokenEnding} from "./narration.js";
+import {endingTiming} from "./narration.js";
 
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
@@ -280,9 +280,9 @@ function startFrame(canvas){
 }
 
 export function drawStory(canvas,time,trial){
-  const {t,title,holding,progress}=trial==="E"?spokenEnding.frame(time):{t:time};
+  const {t,title,holding,progress}=endingTiming(trial)?.frame(time)??{t:time};
   const state=story(t),c=startFrame(canvas);
-  const short=t>=106 && t<121 && ["B","C","D","E"].includes(trial);
+  const short=t>=106 && t<121 && ["B","C","D","E","F"].includes(trial);
   if(short){
     state.title=title??endingTitles.findLast(([at])=>at<=t)[1];
     state.hint=null;

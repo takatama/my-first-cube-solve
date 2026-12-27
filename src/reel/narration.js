@@ -9,10 +9,10 @@ const windows=[
   [116,116], [118.5,120]
 ];
 
-export function narrationTiming(lines){
+export function narrationTiming(lines,schedule=windows){
   let delay=0;
-  const cues=windows.map(([start,at],i)=>{
-    const [from,to,title]=lines[i];
+  const cues=schedule.map(([start,at,line],i)=>{
+    const [from,to,title]=lines[line??i];
     const time=start+delay,hold=at+delay;
     const extra=Math.max(0,Math.ceil((time+to-from+.5-hold)*2)/2);
     delay+=extra;
@@ -31,8 +31,19 @@ export function narrationTiming(lines){
         return {t:time-elapsed};
       }
       const t=cue.at+Math.min(0,time-cue.hold);
-      return {t,title:cue.title,holding:time>=cue.hold,progress:(time-cue.time)/(cue.hold+cue.extra-cue.time)};
+      const title=cue.extra===0 && time>=cue.time+cue.to-cue.from?undefined:cue.title;
+      return {t,title,holding:time>=cue.hold,progress:(time-cue.time)/(cue.hold+cue.extra-cue.time)};
     }
   };
 }
 export const spokenEnding=narrationTiming(endingVoice);
+
+// Give reassurance after the third turn has disturbed the top, then confirm
+// the landing. Reuse both recordings without adding a pause during the moves.
+const overlap=windows.slice();
+overlap[3]=[111.25,114.5,4];
+overlap[4]=[114.5,114.5,3];
+const overlappingEnding=narrationTiming(endingVoice,overlap);
+export function endingTiming(trial){
+  return trial==="F"?overlappingEnding:trial==="E"?spokenEnding:null;
+}

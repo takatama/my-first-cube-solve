@@ -1,12 +1,12 @@
 import {drawStory as draw} from "./render.js";
-import {spokenEnding} from "./narration.js";
+import {endingTiming} from "./narration.js";
 import {storyDuration} from "./story.js";
 import {storyMusic,rate,mixEnding} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
 const params=new URLSearchParams(location.search);
 const trial=params.get("trial");
-const timing=trial==="E"?spokenEnding:null;
+const timing=endingTiming(trial);
 const duration=timing?.duration??storyDuration;
 let narration;
 canvas.setAttribute("aria-label","デイジーから６面完成までの"+duration+"秒の動画");

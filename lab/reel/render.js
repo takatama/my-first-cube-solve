@@ -50,7 +50,7 @@ function drawFramedCube(c,state,focus,polished=false){
     c.globalAlpha=1-ease(state.transition.mix*4);
     outlineSlot(c,state.camera,false);
   }
-  else if(state.attention && state.hand && !state.attention.pairRings && !state.ringPiece && !state.attention.cornerOnly){
+  else if(state.attention && state.hand && !state.attention.pairRings && !state.attention.cornerOnly){
     c.globalAlpha=state.emphasis??1;
     outlineSlot(c,state.camera,true);
   }
@@ -90,7 +90,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ringPiece,trackedRings,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus,polished){
+function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus,polished){
   const finish=polished?stickerFinish(c):null;
   const half=polished?.455:.463,radius=polished?.123:.098;
   const a=yaw*rad,b=pitch*rad;
@@ -113,16 +113,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
     return {...piece,transform,center,order:dot(center,eye)+10*center[move.axis]*Math.sign(eye[move.axis])};
   }).sort((a,b)=>a.order-b.order);
   for(const {position,faces,center,transform} of sorted){
-    // Prefer the teaching sticker. When it turns away, mark the most
-    // visible sticker on this cubie, using the same rotation as the mesh.
-    let ringFace;
-    const color=trackedRings?.[cube.piece(position)];
-    if(color){
-      const facing=f=>dot(transform(faceNormals[f]),eye);
-      const preferred=faces.find(f=>cube.sticker(position,f)===color);
-      ringFace=facing(preferred)>.18 ? preferred :
-        faces.reduce((best,f)=>facing(f)>facing(best)?f:best);
-    }
+    const tracked=ring && cube.piece(position)===ring.piece;
     for(const [face,normal] of Object.entries(faceNormals)){
       const n=transform(normal);
       if(dot(n,eye)<.0001)continue;
@@ -135,6 +126,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
         box(c,-half,-half,2*half,2*half,radius,palette[cube.sticker(position,face)]);
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
+        const ringHere=tracked && cube.sticker(position,face)===ring.color;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
         if(attention){
           const lit=attention.bright.includes(position+":"+face);
@@ -159,7 +151,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
             yellowShade(from.cube,position,face,false,1);
           shade=old+(shade-old)*mix;
         }
-        if(cue && face!==ringFace && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
+        if(cue && !ringHere && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
         if(finish){
           c.fillStyle=finish.gloss;c.fill();
@@ -168,9 +160,8 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
           c.strokeStyle="#ffffff46";c.lineWidth=.012;
         }
         c.stroke();
-        const fixedRing=ringPiece && cube.piece(position)===ringPiece && cube.sticker(position,face)==="W";
-        if(marked || fixedRing || face===ringFace || (!trackedRings && attention?.pairRings?.includes(position+":"+face))){
-          if(attention && !ringFace)c.globalAlpha=emphasis;
+        if(marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face))){
+          if(attention && !ringHere)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
           c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();

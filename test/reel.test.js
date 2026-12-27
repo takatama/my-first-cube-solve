@@ -1123,17 +1123,24 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
   }
 });
 
-test("main hand demonstrations keep rings through the turns and pair insertion",()=>{
+test("main hand demonstrations mark only the chosen corner sticker when visible",()=>{
   for(let frame=31*30;frame<56*30;frame++){
     const t=frame/30;
-    assert.deepEqual(story(t).trackedRings,t<42?{GOW:"W"}:t<55.75?{GOW:"O",GO:"O"}:undefined);
-    let rings=0;
+    assert.deepEqual(story(t).ring,t<55.75?{piece:"GOW",color:t<42?"W":"O"}:undefined);
+    const rings=[];
+    let sticker;
     const ctx=new Proxy({
       createLinearGradient(){return this},createRadialGradient(){return this},
-      arc(x,y,r){if(r===.34)rings++}
+      roundRect(x,y,w){if(w===.91 && this.fillStyle.startsWith("#"))sticker=this.fillStyle},
+      arc(x,y,r){if(r===.34)rings.push(sticker)}
     },{get:(o,k)=>o[k]??(()=>{})});
     drawStory({width:540,height:960,getContext:()=>ctx},t);
-    assert.equal(rings,t<42?1:t<55.75?2:0,"ring count at "+t);
+    assert.ok(rings.length<=1,"extra ring at "+t);
+    const expected=t<42?"#fffdf7":"#ff8318";
+    if(rings.length)assert.equal(rings[0],expected,"wrong sticker at "+t);
+    // The first U turn hides the white sticker on the left until U' returns it.
+    if(t>=35.25 && t<36.5 || t>=55.75)assert.deepEqual(rings,[],"hidden at "+t);
+    if([33,34,38,40,43,45,48,50,52,55].includes(t))assert.deepEqual(rings,[expected],"visible at "+t);
   }
 });
 
@@ -1180,13 +1187,13 @@ test("let viewers find the marked corner before naming the move and shorten the 
   for(let i=0;i<8;i++){
     const frame=story(31.25+i/4);
     assert.equal(frame.title,"緑とオレンジの角を下へ");
-    assert.deepEqual(frame.trackedRings,{GOW:"W"});
+    assert.deepEqual(frame.ring,{piece:"GOW",color:"W"});
     assert.equal(frame.emphasis,1);
     assert.equal(frame.cube.sticker("UFR","F"),"W");
     assert.equal(frame.fraction,0);
   }
   assert.equal(story(33.25).title,"右の４手");
-  assert.deepEqual(story(33.25).trackedRings,{GOW:"W"});
+  assert.deepEqual(story(33.25).ring,{piece:"GOW",color:"W"});
   assert.equal(story(71).transition,undefined);
   assert.equal(story(71.5).hand.beat,0);
   assert.ok(story(71.75).fraction>0);

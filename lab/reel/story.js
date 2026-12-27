@@ -61,7 +61,7 @@ function introduction(t){
       progress:ease((t-start)/(i===5 ? .5 : .32)),
       opacity:ease((landings[i]-turnLength(next.token)-t)/.1)
     };
-  }else if(t>=7.5 && t<11)state.ringPiece="OW";
+  }else if(t>=7.5 && t<11)state.ring={piece:"OW",color:"W"};
   if(t>=14 && t<25){
     const {end,face}=crossTurns.find(turn=>t<turn.end);
     if(state.cube.sticker("U"+face,face)===state.cube.sticker(face,face)){
@@ -115,9 +115,8 @@ function solve(t){
       state.emphasis=ease(Math.min(t<34?t-31:t-39,t<34?34-t:41-t)/.2);
     }
   }
-  // Keep tracking the same cubies across turns, holds and the regrip.
-  if(t>=31 && t<42)state.trackedRings={GOW:"W"};
-  if(t>=42 && t<55.75)state.trackedRings={GOW:"O",GO:"O"};
+  // Each demonstration follows one sticker, even while it faces away.
+  if(t>=31 && t<55.75)state.ring={piece:"GOW",color:t<42?"W":"O"};
   state.countIn=t>=33.25 && t<34 || t>=44.25 && t<45;
   if(t>=34 && t<39 || t>=45 && t<50){
     state.teaching=true;

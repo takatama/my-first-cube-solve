@@ -26,7 +26,9 @@ npm run preview
 
 `/lab/` でハーネス駆動の教材を開きます。右上のメニューから自由操作、パーツ探し、移動ガイド、白い辺1個、デイジー、白十字の自力課題、工程別のお手本を選べます。ゲームの進捗は変わりません。詳しくは [実験室の仕様と検証](docs/lab.md) を参照してください。
 
-開発を再開する場合は [引き継ぎプロンプト](docs/next-session.md)、[開発状況と設計判断](docs/handoff.md)、[次のデイジー章の設計案](docs/daisy-chapter.md) を参照してください。`harness-first` のプレビューは [Cloudflare Workers](https://harness-first-my-first-cube-solve.takatama.workers.dev/lab/?mode=daisy) で確認できます。
+縦型リールは `/lab/reel/` で再生できます。[リールの時刻表と実装](lab/reel/README.md) ・ [教材の設計判断](docs/handoff.md) ・ [デイジーの設計案](docs/daisy-chapter.md)
+
+開発中のプレビューは [AGENTS.md](AGENTS.md) の Cloudflare Workers 手順を参照してください。
 
 ### Cloudflare Pages
 

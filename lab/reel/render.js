@@ -1,3 +1,4 @@
+import {chapters} from "../../src/trainer/lessons.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../../src/engine/cube.js";
 import {pieceTrace} from "../../src/lab/guidance.js";
 import {lessonConeHeight,rotatePoint} from "../../src/trainer/diagram.js";
@@ -49,9 +50,14 @@ function drawFramedCube(c,state,focus,polished=false){
     c.globalAlpha=1-ease(state.transition.mix*4);
     outlineSlot(c,state.camera,false);
   }
-  else if(state.attention && state.hand && !state.attention.pairRings && !state.ringPiece){
+  else if(state.attention && state.hand && !state.attention.pairRings && !state.attention.cornerOnly){
     c.globalAlpha=state.emphasis??1;
     outlineSlot(c,state.camera,true);
+  }
+  else if(state.slot?.preview!=null){
+    c.globalAlpha=state.slot.preview;
+    // The outline is projected in the local quadrant of the visible slot.
+    outlineSlot(c,[state.camera[0]%90,state.camera[1]],true);
   }
   else if(state.slot || state.inSlot)outlineSlot(c,state.camera,state.inSlot || state.slot.index===0);
   c.restore();
@@ -89,7 +95,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus,polished){
+function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus,polished){
   const finish=polished?stickerFinish(c):null;
   const half=polished?.455:.463,radius=polished?.123:.098;
   const a=yaw*rad,b=pitch*rad;
@@ -112,6 +118,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
     return {...piece,transform,center,order:dot(center,eye)+10*center[move.axis]*Math.sign(eye[move.axis])};
   }).sort((a,b)=>a.order-b.order);
   for(const {position,faces,center,transform} of sorted){
+    const tracked=ring?.pieces.includes(cube.piece(position));
     for(const [face,normal] of Object.entries(faceNormals)){
       const n=transform(normal);
       if(dot(n,eye)<.0001)continue;
@@ -124,6 +131,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
         box(c,-half,-half,2*half,2*half,radius,palette[cube.sticker(position,face)]);
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
+        const ringHere=tracked && cube.sticker(position,face)===ring.color;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
         if(attention){
           const lit=attention.bright.includes(position+":"+face);
@@ -134,20 +142,21 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
           const matched=showMatchingStickers && cube.sticker(position,face)===cube.sticker(face,face);
           const lift=solvedFaces.has(face) ? 1 : matched ? matchStrength : 0;
           shade=position===corner ? 0 : .68*(1-lift)+.36*lift;
+          if(whiteFaceFocus && face==="U")shade*=1-whiteFaceFocus;
         }
         if(compareSides){
           const column="FRBL".includes(face) && (position===face || position==="U"+face || position==="D"+face);
           shade=column ? 0 : face==="U" && position.length<=2 ? .24 : .68;
         }
         if(yellow)shade=yellowShade(cube,position,face,marked,focus);
-        if(slot)shade=slotShade(cube,slot,position,face);
+        if(slot)shade+=(slotShade(cube,slot,position,face)-shade)*(slot.preview??1);
         if(transition){
           const {from,mix}=transition;
           const old=from.slot ? slotShade(from.cube,from.slot,position,face) :
             yellowShade(from.cube,position,face,false,1);
           shade=old+(shade-old)*mix;
         }
-        if(cue && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
+        if(cue && !ringHere && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
         box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
         if(finish){
           c.fillStyle=finish.gloss;c.fill();
@@ -156,8 +165,8 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
           c.strokeStyle="#ffffff46";c.lineWidth=.012;
         }
         c.stroke();
-        if(marked || (ringPiece && cube.piece(position)===ringPiece && cube.sticker(position,face)==="W") || attention?.pairRings?.includes(position+":"+face)){
-          if(attention)c.globalAlpha=emphasis;
+        if(marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face))){
+          if(attention && !ringHere)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
           c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
@@ -212,17 +221,17 @@ function drawLift(c,{blocked,progress,opacity},X,Y){
   c.restore();
 }
 
-function drawBeats(c,{hand,countIn,beatProgress}){
+function drawBeats(c,{hand,countIn,fraction}){
   const beat=countIn?-1:hand.beat,accent=hand.left?"#1755d9":"#ff912e";
-  const jump=Math.sin(Math.PI*Math.min(1,beatProgress/.4));
+  const jump=countIn?0:Math.sin(Math.PI*fraction);
   for(let i=0;i<4;i++){
-    const active=i===beat,r=active?42+4*jump:31;
-    c.save();c.translate(120+i*100,active?771-12*jump:778);
+    const active=i===beat,pulse=active?jump:0,r=31+15*pulse;
+    c.save();c.translate(120+i*100,778-19*pulse);
     c.beginPath();c.arc(0,0,r,0,Math.PI*2);
     c.fillStyle=active?accent:i<beat?ink:"#dcfff5";c.fill();
     c.lineWidth=active?6:3;c.strokeStyle=ink;c.stroke();
     c.textAlign="center";c.textBaseline="middle";
-    c.font="900 "+(active?64:40)+"px sans-serif";
+    c.font="900 "+(40+24*pulse)+"px sans-serif";
     c.fillStyle=i<beat || active && hand.left?cream:ink;
     c.fillText(String(i+1),0,3);
     if(active){
@@ -268,18 +277,30 @@ function drawMainBackground(c){
 
 const handName=left=>left?"左の４手":"右の４手";
 
-export function drawStory(canvas,t){
-  const state=story(t),c=canvas.getContext("2d");
+function drawProgress(c,step,count,named=false){
+  if(named)storyLabel(c,"STEP "+step+"　"+chapters[step-1].short,203,130,23,cream,246);
+  else label(c,"STEP  0"+step+" / 07",166,129,25,cream,180);
+  const gap=named?17:26;
+  for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-(named?4:6),7,4,i<count?lemon:"#67c9ca");
+}
+
+function startFrame(canvas,demo=false){
+  const c=canvas.getContext("2d");
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  drawMainBackground(c);
+  if(demo)drawNotebook(c);
+  else drawMainBackground(c);
   box(c,67,107,406,48,24,ink);
+  return c;
+}
+
+export function drawStory(canvas,t){
+  const state=story(t),c=startFrame(canvas);
   if(t<3)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
-  else{
-    storyLabel(c,"STEP  0"+state.step+" / 07",166,129,25,cream,180);
-    for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
+  else drawProgress(c,state.step,state.count,true);
+  if(state.title){
+    const size=Math.min(68,458/state.title.length);
+    for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
-  const size=Math.min(68,458/state.title.length);
-  for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   drawFramedCube(c,state,state.focus??0,true);
   if(state.countIn || state.teaching){
     drawBeats(c,state);
@@ -288,7 +309,7 @@ export function drawStory(canvas,t){
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
     drawClear(c,state.clearAge,storyLabel);
     c.restore();
-  }else if(t>=54 && state.hand && !state.corner){
+  }else if(t>=50 && state.hand && !state.corner){
     drawHand(c,state,state.hand.remaining,storyLabel);
   }
 }
@@ -300,22 +321,16 @@ export function draw(canvas,t){
 
 export function drawScore(canvas,t,preview,state=scene(t)){
   if(t>=cornersStart)return drawCornerStill(canvas,state);
-  const c=canvas.getContext("2d");
-  if(preview?.bright){
-    state.attention=preview;
-  }
-  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  if(state.demo)drawNotebook(c);
-  else drawMainBackground(c);
+  const c=startFrame(canvas,state.demo);
+  if(preview?.bright)state.attention=preview;
   const extended=t>=14;
   const changeAt=6.5;
   const intro=t<1.65,second=t>=changeAt;
   const age=t-(state.yellow?yellowEnd:goals[Number(second)]);
   const clear=(!extended || state.yellow) && age>=0;
-  box(c,67,107,406,48,24,ink);
   if(state.demo)label(c,"基本の動き",270,129,25,cream);
-  else label(c,state.sides?"STEP  05 / 07":state.yellow?"STEP  04 / 07":extended?"STEP  03 / 07":intro?"MirIS   /   7 STEPS":second?"STEP  02 / 07":"STEP  01 / 07",intro?270:166,129,25,cream,180);
-  if(!intro && !state.demo)for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
+  else if(intro)label(c,"MirIS   /   7 STEPS",270,129,25,cream,180);
+  else drawProgress(c,state.sides?5:state.yellow?4:extended?3:second?2:1,state.count);
   const pairCue=state.attention?.pairRings;
   const title=pairCue?state.attention.caption:state.sides?"黄色十字の位置":state.yellow?"黄色十字":state.demo?handName(state.left):extended?"３つのスロット":intro?"6面そろえる？":second?"白十字":"デイジー";
   const slide=38*(1-ease((t-(intro?0:second?changeAt:1.65))/.22));
@@ -420,12 +435,8 @@ function drawSlotCaption(c,index){
 }
 
 export function drawCornerStill(canvas,state){
-  const c=canvas.getContext("2d");
-  c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  drawMainBackground(c);
-  box(c,67,107,406,48,24,ink);
-  label(c,state.final?"STEP  07 / 07":"STEP  06 / 07",166,129,25,cream,180);
-  for(let j=0;j<7;j++)box(c,273+j*26,128,20,7,4,j<state.count?lemon:"#67c9ca");
+  const c=startFrame(canvas);
+  drawProgress(c,state.final?7:6,state.count);
   const title=state.count===7?"６面そろった！":state.final?"最後の２コーナー":"さらに３コーナー";
   for(const dy of [6,0])label(c,title,270,209+dy,58,dy?cream:ink,450);
   drawFramedCube(c,state,0);

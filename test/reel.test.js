@@ -1156,3 +1156,29 @@ test("the final corners have separate prompts and the recap invites a first solv
   assert.equal(story(137).title,"お花を作ってみよう");
   assert.equal(petals(story(137).cube.snapshot()).length,4);
 });
+
+test("main finish uses upright titles, rounded stickers and a shadow without restyling the original",()=>{
+  function finish(paint,t){
+    const data={rounded:0,gloss:0,shadow:0,skew:0};
+    const ctx=new Proxy({
+      createLinearGradient(a,b,c,d){
+        if(a===-.3 && b===-.46 && c===.22 && d===.46)data.gloss++;
+        return this;
+      },
+      createRadialGradient(x,y,r,u,v,end){if(end===135)data.shadow++;return this},
+      transform(a,b,c,d){if(a===1 && b===0 && c===-.11 && d===1)data.skew++},
+      roundRect(x,y,w,h,r){if(w===.91 && h===.91 && r===.123)data.rounded++}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    paint({width:540,height:960,getContext:()=>ctx},t);
+    return data;
+  }
+  for(const t of [8.85,33.65,66.3,103.66,130,139]){
+    const result=finish(drawStory,t);
+    assert.ok(result.rounded>=18 && result.gloss>0,"sticker finish at "+t);
+    assert.equal(result.shadow,1);
+    assert.equal(result.skew,0);
+  }
+  const old=finish(paintReel,28);
+  assert.ok(old.skew>0);
+  assert.equal(old.rounded+old.gloss+old.shadow,0);
+});

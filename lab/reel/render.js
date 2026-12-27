@@ -35,9 +35,15 @@ function markTurn(c,token){
 
 // One projected cubie, in the 540 × 960 design grid.
 const unit=89*.935;
-function drawFramedCube(c,state,focus){
+function drawFramedCube(c,state,focus,polished=false){
+  if(polished){
+    c.save();c.translate(270,690);c.scale(1,.135);
+    const shadow=c.createRadialGradient(0,0,0,0,0,135);
+    shadow.addColorStop(0,"#071d423f");shadow.addColorStop(1,"#071d4200");
+    c.fillStyle=shadow;c.fillRect(-135,-135,270,270);c.restore();
+  }
   c.save();c.translate(270,474);
-  drawCube(c,state,focus);
+  drawCube(c,state,focus,polished);
   if(state.transition?.from.slot && state.transition.mix<.25){
     // Fade the old outline before its side goes behind the front face.
     c.globalAlpha=1-ease(state.transition.mix*4);
@@ -71,7 +77,21 @@ function yellowShade(cube,position,face,marked,focus){
   return marked || top ? 0 : .39+.25*focus;
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+// Work in local sticker coordinates so reflections follow each turning face.
+// Keep the highlights under the rings and direction markers.
+function stickerFinish(c){
+  const gloss=c.createLinearGradient(-.3,-.46,.22,.46);
+  gloss.addColorStop(0,"#ffffff26");gloss.addColorStop(.36,"#ffffff0d");
+  gloss.addColorStop(.79,"#06163409");gloss.addColorStop(1,"#02183028");
+  const edge=c.createLinearGradient(0,-.46,0,.46);
+  edge.addColorStop(0,"#ffffff88");edge.addColorStop(.2,"#ffffff25");
+  edge.addColorStop(.8,"#1e284022");edge.addColorStop(1,"#08163055");
+  return {gloss,edge};
+}
+
+function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot,yellow,target,ringPiece,compareSides,corner,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus,polished){
+  const finish=polished?stickerFinish(c):null;
+  const half=polished?.455:.463,radius=polished?.123:.098;
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
   const right=[Math.cos(a),0,-Math.sin(a)];
@@ -99,9 +119,9 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
       const v=transform(normal[1]?faceNormals.F:faceNormals.U);
       c.save();
       c.transform(X(u),Y(u),X(v),Y(v),X(center)+X(n)/2,Y(center)+Y(n)/2);
-      box(c,-.503,-.503,1.006,1.006,.048,"#101729");
+      box(c,-.503,-.503,1.006,1.006,polished?.068:.048,"#101729");
       if(faces.includes(face)){
-        box(c,-.463,-.463,.926,.926,.098,palette[cube.sticker(position,face)]);
+        box(c,-half,-half,2*half,2*half,radius,palette[cube.sticker(position,face)]);
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         const marked=target && cube.piece(position)===target && cube.sticker(position,face)==="Y";
@@ -128,8 +148,14 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
           shade=old+(shade-old)*mix;
         }
         if(cue && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
-        box(c,-.463,-.463,.926,.926,.098,"rgba(0,13,44,"+shade+")");
-        c.strokeStyle="#ffffff46";c.lineWidth=.012;c.stroke();
+        box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
+        if(finish){
+          c.fillStyle=finish.gloss;c.fill();
+          c.strokeStyle=finish.edge;c.lineWidth=.027;
+        }else{
+          c.strokeStyle="#ffffff46";c.lineWidth=.012;
+        }
+        c.stroke();
         if(marked || (ringPiece && cube.piece(position)===ringPiece && cube.sticker(position,face)==="W") || attention?.pairRings?.includes(position+":"+face)){
           if(attention)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
@@ -208,11 +234,14 @@ function drawBeats(c,{hand,countIn,beatProgress}){
   }
 }
 
-function label(c,words,x,y,size,color,max=462,weight=900){
-  c.save();c.translate(x,y);c.transform(1,0,-.11,1,0,0);
+function storyLabel(c,words,x,y,size,color,max){
+  label(c,words,x,y,size,color,max,900,true);
+}
+function label(c,words,x,y,size,color,max=462,weight=900,upright=false){
+  c.save();c.translate(x,y);if(!upright)c.transform(1,0,-.11,1,0,0);
   c.font=weight+" "+size+'px "Noto Sans CJK JP","Hiragino Sans",sans-serif';
   c.textAlign="center";c.textBaseline="middle";c.fillStyle=c.strokeStyle=color;
-  c.lineWidth=size*.032;c.lineJoin="round";c.strokeText(words,0,0,max);c.fillText(words,0,0,max);c.restore();
+  c.lineWidth=size*(upright?.014:.032);c.lineJoin="round";c.strokeText(words,0,0,max);c.fillText(words,0,0,max);c.restore();
 }
 function drawNotebook(c){
   const paper=c.createLinearGradient(0,0,0,960);
@@ -244,23 +273,23 @@ export function drawStory(canvas,t){
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
   drawMainBackground(c);
   box(c,67,107,406,48,24,ink);
-  if(t<3)label(c,"MirIS   /   7 STEPS",270,129,25,cream);
+  if(t<3)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
   else{
-    label(c,"STEP  0"+state.step+" / 07",166,129,25,cream,180);
+    storyLabel(c,"STEP  0"+state.step+" / 07",166,129,25,cream,180);
     for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
   }
-  const size=state.title.length<=5?74:60;
-  for(const dy of [6,0])label(c,state.title,270,208+dy,size,dy?cream:ink,465);
-  drawFramedCube(c,state,state.focus??0);
+  const size=Math.min(68,458/state.title.length);
+  for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
+  drawFramedCube(c,state,state.focus??0,true);
   if(state.countIn || state.teaching){
     drawBeats(c,state);
   }else if(state.clearAge!=null && state.clearAge<1.6){
     c.save();
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
-    drawClear(c,state.clearAge);
+    drawClear(c,state.clearAge,storyLabel);
     c.restore();
   }else if(t>=54 && state.hand && !state.corner){
-    drawHand(c,state,state.hand.remaining);
+    drawHand(c,state,state.hand.remaining,storyLabel);
   }
 }
 
@@ -318,7 +347,7 @@ export function drawScore(canvas,t,preview,state=scene(t)){
   }
 }
 
-function drawClear(c,age){
+function drawClear(c,age,write=label){
   for(let i=0;i<28;i++){
     const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);
     c.save();c.translate(270+r*Math.cos(a),485+r*Math.sin(a)+age*age*72);
@@ -328,10 +357,10 @@ function drawClear(c,age){
   const s=.65+.35*ease(age/.15)+.13*Math.sin(Math.PI*ease(age/.32));
   c.save();c.translate(270,763);c.rotate(-.064);c.scale(s,s);c.transform(1,0,-.2,1,0,0);
   box(c,-161,-35,330,85,4,cream);box(c,-165,-42,330,85,4,lemon);
-  label(c,"CLEAR!",0,-5,68,ink,300);c.restore();
+  write(c,"CLEAR!",0,-5,68,ink,300);c.restore();
 }
 
-function drawHand(c,{demo,hand,token,beatProgress},count=hand?.repeats){
+function drawHand(c,{demo,hand,token,beatProgress},count=hand?.repeats,write=label){
   if(!hand){
     const text=token?.startsWith("y")?"持ち替えよう":token?"上の段を合わせよう":"４手を組み合わせよう";
     label(c,text,270,756,30,ink,455);
@@ -347,10 +376,10 @@ function drawHand(c,{demo,hand,token,beatProgress},count=hand?.repeats){
     box(c,-width/2,-39,width,78,12,cream);
     box(c,6-width/2,-33,218,66,8,accent);
     c.restore();
-    label(c,handName(left),multiple?207:270,746,39,fg,191);
+    write(c,handName(left),multiple?207:270,746,39,fg,191);
     if(multiple){
       const pulse=beat===3?Math.sin(Math.PI*beatProgress):0;
-      label(c,"×"+count,380,744,46+5*pulse,ink,104);
+      write(c,"×"+count,380,744,46+5*pulse,ink,104);
     }
     return;
   }

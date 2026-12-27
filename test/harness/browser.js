@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as poll } from "node:timers/promises";
 import { createServer } from "vite";
-import { scenarioSave } from "../../vite.config.js";
 import { installClock, clock } from "./clock.js";
 
 function connect(url) {
@@ -57,10 +56,9 @@ export async function until(fn, label) {
 
 export async function withBrowser(run, { virtual = true } = {}) {
   const profile = await mkdtemp(join(tmpdir(), "miris-mobile-"));
-  const savedPath = join(profile,"campaign.json");
   const server = await createServer({
-    configFile:false, plugins:[scenarioSave(savedPath)],
-    optimizeDeps:{entries:["index.html","ja/index.html","en/index.html","lab/index.html"]},
+    configFile:false,
+    optimizeDeps:{entries:["index.html","ja/index.html","en/index.html"]},
     server:{host:"127.0.0.1",hmr:false}, logLevel:"warn",
   });
   await server.listen();
@@ -114,19 +112,19 @@ export async function withBrowser(run, { virtual = true } = {}) {
         const detail = await evaluate(`(() => {
           const node=document.querySelector(${JSON.stringify(selector)});
           const box=node?.getBoundingClientRect();
-          return {quest:document.querySelector('[data-game]')?.dataset.quest, box:box?.toJSON(),
+          return {box:box?.toJSON(),
             hit:box && document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.outerHTML.slice(0,200)};
         })()`);
         assert.fail(`Unreachable touch target: ${selector} ${JSON.stringify(detail)}`);
       }
       await touchPoint(point,times);
     };
-    const navigate = async (path, ready = "[data-game]") => {
+    const navigate = async (path, ready = "canvas") => {
       const before = await evaluate("performance.timeOrigin");
       await cdp.send("Page.navigate", {url:new URL(path, site).href});
       await until(() => evaluate(`performance.timeOrigin !== ${before} && Boolean(document.querySelector(${JSON.stringify(ready)}))`).catch(() => false), ready);
     };
-    await run({cdp, site, savedPath, evaluate, navigate, tap, touchPoint, advance: clock(evaluate)});
+    await run({cdp, site, evaluate, navigate, tap, touchPoint, advance: clock(evaluate)});
     assert.deepEqual(cdp.issues, [], "browser warnings or unhandled errors");
   } finally {
     cdp?.close();

@@ -9,20 +9,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
-    "check": "node scripts/check-syntax.js",
-    "miris": "node scripts/miris.js",
-    "test": "node test/miris.test.js && node test/trainer.test.js",
-    "verify:miris": "node scripts/verify-miris.js",
     "build": "vite build",
-    "test:browser": "node test/trainer-browser.js",
-    "test:watch-ux": "node test/trainer-browser.js --audit",
-    "harness": "npm run harness:legacy && npm run harness:lab",
-    "harness:legacy": "node scripts/verify-scenarios.js && node --experimental-websocket test/mobile-game-harness.js",
-    "test:rules": "node --test test/harness/rules.test.js",
-    "test:lessons": "node --test test/harness/lesson.test.js",
-    "test:lab": "node --experimental-websocket test/lab-browser.js",
-    "harness:lab": "npm run test:rules && npm run test:lessons && npm run test:reel && npm run test:lab",
+    "test": "node --test test/*.test.js",
     "test:reel": "node --test test/reel.test.js",
+    "harness": "npm test && npm run build",
     "export:reel": "node scripts/export-reel.js"
   },
   "devDependencies": {

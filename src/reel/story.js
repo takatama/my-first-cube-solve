@@ -1,4 +1,4 @@
-import {captions} from "../locales/ja.js";
+import {captions,hints} from "../locales/ja.js";
 import {solutionTurns,shots,cross,playback,ease} from "./score.js";
 export const storyDuration=129;
 const steps=[0,12.6,28.5,71.25,79.5,93,107];
@@ -79,10 +79,10 @@ const timeline=[
   [66.25,47.75],[67,48.75],[68,49.5],[68.5,49.75],[69.25,50.75],[70.25,51.5],
   [71.25,54],[72.25,54.8],[72.75,55.5],[73.75,57.5],[74.5,58.5],
   [75.5,59.5],[76.5,60.5],[77.5,62.5],[79.5,65],[84,70],[90,76],[91.1,78],[91.95,78.85],
-  [93,81],[94.5,82.5],[95.5,85],[102.5,92],
+  [93,81],[94.5,82.5],[95.5,85],[101,90.5],[101.5,90.5],[103,92],
   // Trim the holds between the three corner views, keeping the camera sweeps.
   [104.75,94.25],[105.5,95.55],[106.2,96.25],[107,98.5],
-  [108.75,100.5],[110,102.5],[114.5,107],[117,109.5],[120,111],[121,112],[122.2,113.4],[123.6,115.1],[126,117.5]
+  [108.75,100.5],[110,102.5],[114.5,107],[115.5,107],[118,109.5],[120,111],[121,112],[122.2,113.4],[123.6,115.1],[126,117.5]
 ];
 
 // Invert the player timeline at each landing. The first matching endpoint
@@ -100,7 +100,7 @@ export const storyTurns=[
 export function layerCue({token,hand},time){
   return time>=62.25 && !hand && /^[UD]'?$/.test(token);
 }
-export const storyGoals=[11,26.5,52.5,59.5,70.25,77.5,90,102.5,121];
+export const storyGoals=[11,26.5,52.5,59.5,70.25,77.5,90,103,121];
 
 function solve(t){
   const i=timeline.findLastIndex(([at])=>at<=t);
@@ -129,7 +129,7 @@ function solve(t){
     state.fraction=ease((state.beatProgress-.25)/.75);
     state.cue=ease(state.beatProgress/.16)*ease((1-state.beatProgress)/.2);
   }
-  if(from===to && t>=54){
+  if(from===to && t>=54 && t<71){
     // Both destinations are on the front right after the camera has settled.
     const age=t-a;
     const reveal=ease(Math.min(age,b-t)/.35);
@@ -164,7 +164,24 @@ function solve(t){
     state.cue=ease(progress/.12)*ease((1-progress)/.2);
   }
   if(t>=77.5 && t<79.5)state.focus=ease((t-77.5)/.2);
-  if(t>=102.5 && t<104.4)state.whiteFaceFocus=ease((104.4-t)/.4);
+  if(t>=103 && t<104.4)state.whiteFaceFocus=ease((104.4-t)/.4);
+  // Keep the target in sight at the end of each complete set. The extra
+  // second comes from the yellow reveal, so the last half turn stays on beat.
+  if(t>=62.25 && t<65.75)state.ring={pieces:["BRW"],color:"W"};
+  if(t>=96 && t<101.5){
+    state.attention={cornerOnly:true,bright:["DF:F","DR:R","DFR:D","DFR:F","DFR:R","UFR:U","UFR:F","UFR:R"]};
+    state.emphasis=.6*ease((t-96)/.2)*ease((101.5-t)/.2);
+  }
+  if(t>=94.5 && t<101.5)state.ring={pieces:["GOY"],color:"Y"};
+  if(t>=101.5 && t<103)state.ring={pieces:["GRW"],color:"W"};
+  if(t>=107 && t<118){
+    const piece=t<108.75 || t>=115.5?"BOY":"BRY";
+    state.ring={pieces:[piece],color:"Y"};
+  }
+  if(t>=93 && from===to){
+    state.token=null;
+    state.fraction=0;
+  }
   if(t>=121)state.clearAge=t-121;
   return state;
 }
@@ -176,6 +193,7 @@ export function story(seconds){
   const state=recap?introduction(13):t<31.5?introduction(t):solve(t);
   if(recap)delete state.clearAge;
   state.step=recap?1:steps.findLastIndex(at=>at<=t)+1;
+  state.hint=hints.find(([start,end])=>t>=start && t<end)?.[2];
   state.title=captions.findLast(([at])=>at<=t)[1];
   return state;
 }

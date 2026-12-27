@@ -166,14 +166,15 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,cou
         c.fillStyle=finish.gloss;c.fill();
         c.strokeStyle=finish.edge;c.lineWidth=.027;
         c.stroke();
+        const triangle=cue && transform===rotate && normal[move.axis]===0;
         if(marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face))){
           if(attention && !ringHere)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
-          c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
+          c.beginPath();c.arc(0,0,triangle && ring?.color==="Y" ? .39 : .34,0,Math.PI*2);
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
           c.strokeStyle=ink;c.lineWidth=.068;c.stroke();
         }
-        if(cue && transform===rotate && normal[move.axis]===0){
+        if(triangle){
           c.globalAlpha=cue;
           markTurn(c,move,n,u,v);
         }
@@ -279,14 +280,26 @@ function startFrame(canvas){
 
 export function drawStory(canvas,t){
   const state=story(t),c=startFrame(canvas);
-  if(t<3)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
+  if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
   else drawProgress(c,state.step,state.count);
   if(state.title){
-    const size=Math.min(68,458/state.title.length);
+    const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
   drawFramedCube(c,state,state.focus??0);
-  if(state.countIn || state.teaching){
+  if(t<1.5){
+    // Foreshadow the first goal without cutting away from the scramble.
+    c.save();c.translate(270,758);
+    for(let i=0;i<4;i++){
+      c.rotate(Math.PI/2);
+      const distance=42+24*(1-ease((t-i*.12)/.32));
+      box(c,-20,distance-20,40,40,9,ink);
+      box(c,-17,distance-17,34,34,6,cream);
+    }
+    box(c,-20,-20,40,40,9,ink);
+    box(c,-17,-17,34,34,6,palette.Y);
+    c.restore();
+  }else if(state.countIn || state.teaching){
     drawBeats(c,state);
   }else if(state.clearAge!=null && state.clearAge<1.6){
     c.save();
@@ -295,6 +308,10 @@ export function drawStory(canvas,t){
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
     drawHand(c,state);
+  }else if(state.hint){
+    const width=Math.min(480,state.hint.length*30+40);
+    box(c,270-width/2,715,width,65,20,ink);
+    storyLabel(c,state.hint,270,745,30,cream,width-28);
   }
 }
 
@@ -324,7 +341,8 @@ function drawHand(c,{hand,beatProgress}){
   storyLabel(c,handName(left),multiple?207:270,746,39,fg,191);
   if(multiple){
     const pulse=beat===3?Math.sin(Math.PI*beatProgress):0;
-    storyLabel(c,"×"+remaining,380,744,46+5*pulse,ink,104);
+    storyLabel(c,"見本",380,726,20,ink);
+    storyLabel(c,"×"+remaining,380,756,36+4*pulse,ink,104);
   }
 }
 

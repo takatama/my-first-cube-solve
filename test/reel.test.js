@@ -692,7 +692,7 @@ for(const [start,from,to,shade] of [[54,[-20,24],[48,35],.39],[65,[-45,57],[45,2
 
 for(const [cut,length,frame,paint,gripStart] of [
   ["original",duration,t=>playback(t).state,paintReel,58.5],
-  ["main",storyDuration,story,drawStory,78.5]
+  ["main",storyDuration,story,drawStory,76.5]
 ]){
 test(cut+" camera and grip never combine to swing the cube back during a vertical-axis regrip",()=>{
   // Measure the apparent angle, including both the camera and the turning
@@ -872,21 +872,24 @@ test("the first pair cue circles only the orange edge and corner before the left
   assert.ok(inspect(29).words.includes("左の４手"));
 });
 
-test("the main cut keeps every move, with one reversible mistake and one closing recap",async()=>{
-  assert.equal(storyDuration,143);
+test("the main cut keeps every solution move and skips the blocked lift",async()=>{
+  assert.equal(storyDuration,141);
   const board=t=>story(t).cube.snapshot();
   assert.equal(petals(board(8)).length,3);
-  assert.deepEqual(board(10),turn(board(8),"B"));
+  assert.deepEqual(board(10),turn(board(8),"U'"));
   assert.equal(petals(board(10)).length,3);
-  assert.deepEqual(board(11),board(8));
-  assert.equal(petals(board(13)).length,4);
-  assert.deepEqual(board(139),board(13));
-  for(let t=16;t<29;t+=.025)assert.ok(story(t).camera[1]>0);
-  assert.deepEqual(board(29),scene(11).cube.snapshot());
-  assert.ok(story(31).camera[1]<-35);
+  assert.deepEqual(board(11),turn(board(10),"B"));
+  assert.equal(petals(board(11)).length,4);
+  assert.equal(story(8.85).title,"このまま上げる？");
+  assert.equal(story(9.5).title,"空けてから上へ");
+  assert.equal(story(11).title,"デイジー完成！");
+  assert.deepEqual(board(137),board(11));
+  for(let t=14;t<27;t+=.025)assert.ok(story(t).camera[1]>0);
+  assert.deepEqual(board(27),scene(11).cube.snapshot());
+  assert.ok(story(29).camera[1]<-35);
   const moves=[];
   let prev=story(0);
-  for(let i=1;i<139*120;i++){
+  for(let i=1;i<137*120;i++){
     const t=i/120,s=story(t);
     assert.ok(!s.demo && s.title && s.title.length<=13,"caption at "+t);
     if(s.cube!==prev.cube){
@@ -901,15 +904,14 @@ test("the main cut keeps every move, with one reversible mistake and one closing
     prev=s;
   }
   const {observation}=await import("../src/trainer/fixtures.js");
-  const expected=observation(4).moves.slice();
-  expected.splice(5,0,"B","B'");
+  const expected=observation(4).moves;
   assert.deepEqual(moves,expected);
-  for(const [t,count] of [[13,1],[31,2],[71.5,3],[83,4],[96,5],[110,6],[131,7],[138,7]])
+  for(const [t,count] of [[11,1],[29,2],[69.5,3],[81,4],[94,5],[108,6],[129,7],[136,7]])
     assert.equal(story(t).count,count,"progress at "+t);
 });
 
 test("name each hand before teaching its four moves on the real cross",()=>{
-  for(const [start,tokens,name] of [[36,["U","R","U'","R'"],"右の４手"],[47,["U'","L'","U","L"],"左の４手"]]){
+  for(const [start,tokens,name] of [[34,["U","R","U'","R'"],"右の４手"],[45,["U'","L'","U","L"],"左の４手"]]){
     assert.equal(story(start-.5).title,name);
     for(const [beat,token] of tokens.entries()){
       const frame=story(start+beat*1.25+.4);
@@ -919,25 +921,25 @@ test("name each hand before teaching its four moves on the real cross",()=>{
       assert.equal(frame.title,name);
     }
     const result=story(start+5);
-    assert.equal(result.title,start===36?"白十字も元どおり！":"ペアになった！");
+    assert.equal(result.title,start===34?"白十字も元どおり！":"ペアになった！");
     for(const face of "FRBL"){
       assert.equal(result.cube.sticker("D"+face,"D"),"W");
       assert.equal(result.cube.sticker("D"+face,face),result.cube.sticker(face,face));
     }
   }
-  for(const [t,corner,edge] of [[35.5,"UFR","FR"],[42,"DFR","UB"],[45,"DLF","UF"],
-    [52.5,"ULF","UF"],[54.5,"UFR","UR"],[57,"DFR","FR"]]){
+  for(const [t,corner,edge] of [[33.5,"UFR","FR"],[40,"DFR","UB"],[43,"DLF","UF"],
+    [50.5,"ULF","UF"],[52.5,"UFR","UR"],[55,"DFR","FR"]]){
     assert.equal(story(t).cube.locate("GOW"),corner);
     assert.equal(story(t).cube.locate("GO"),edge);
   }
-  assert.deepEqual(story(45).attention.pairRings,["UF:F","DLF:F"]);
-  assert.equal(story(74).spare,1);
-  for(const [t,n] of [[120,2],[124.5,1],[127,0]]){
+  assert.deepEqual(story(43).attention.pairRings,["UF:F","DLF:F"]);
+  assert.equal(story(72).spare,1);
+  for(const [t,n] of [[118,2],[122.5,1],[125,0]]){
     const {cube}=story(t);
     assert.equal(["DFR","DLF","DRB","DBL"].filter(p=>cube.sticker(p,"D")!=="Y").length,n);
   }
   const pcm=storyMusic();
-  assert.equal(pcm.length,143*rate);
+  assert.equal(pcm.length,141*rate);
   assert.ok(pcm.every(x=>Number.isFinite(x) && Math.abs(x)<1));
   assert.ok(pcm.slice(-rate).some(x=>x>.1));
 });
@@ -948,32 +950,32 @@ test("main cut plays, seeks, finishes and restarts on each phone size",async()=>
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
       await navigate("lab/reel/?t=8&width="+width,"canvas");
       await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
-      assert.equal(await evaluate('document.querySelector("output").textContent'),"8.0 / 143秒");
+      assert.equal(await evaluate('document.querySelector("output").textContent'),"8.0 / 141秒");
       assert.ok(await evaluate(`(()=>{
         const slider=document.querySelector("input"),canvas=document.querySelector("canvas");
         const seek=t=>{
           slider.value=t;slider.dispatchEvent(new Event("input"));
           return canvas.toDataURL();
         };
-        const pair=seek(45),left=seek(52.5),solved=seek(134),end=seek(140);
-        return slider.max==="143" && new Set([pair,left,solved,end]).size===4 &&
-          pair===seek(45) && end===seek(140) && document.body.scrollWidth<=innerWidth &&
+        const pair=seek(43),left=seek(50.5),solved=seek(132),end=seek(138);
+        return slider.max==="141" && new Set([pair,left,solved,end]).size===4 &&
+          pair===seek(43) && end===seek(138) && document.body.scrollWidth<=innerWidth &&
           document.body.scrollHeight<=innerHeight;
       })()`));
       await tap("#mute");
       await tap("#play");
       await advance(4,1000);
-      assert.equal(await evaluate('document.querySelector("output").textContent'),"143.0 / 143秒");
+      assert.equal(await evaluate('document.querySelector("output").textContent'),"141.0 / 141秒");
       await tap("#play");
       await advance(1,500);
-      assert.equal(await evaluate('document.querySelector("output").textContent'),"0.5 / 143秒");
+      assert.equal(await evaluate('document.querySelector("output").textContent'),"0.5 / 141秒");
       await tap("#reset");
     }
   });
 });
 
 test("the daisy guide points from RB to UB and crosses only the occupied landing",()=>{
-  for(const [t,blocked] of [[8.85,true],[12.25,false]]){
+  for(const [t,blocked] of [[8.85,true],[10.25,false]]){
     const {cube,camera,fraction}=story(t);
     assert.equal(fraction,0);
     assert.equal(cube.sticker("RB","R"),"W");
@@ -995,7 +997,7 @@ test("the daisy guide points from RB to UB and crosses only the occupied landing
     for(const [i,[x,y]] of tips.entries())assert.ok(Math.hypot(x-ends[i][0],y-ends[i][1])<.01);
     assert.deepEqual(crosses,blocked?[tips[1]]:[]);
   }
-  for(const t of [9.5,10.8,11.45,12.8,13])assert.ok(!story(t).guide);
+  for(const t of [9.5,10.8,11,11.45,13])assert.ok(!story(t).guide);
 });
 
 test("the numbered beat bounces once per turn and clears on both results",()=>{
@@ -1010,7 +1012,7 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
     drawStory({width:540,height:960,getContext:()=>ctx},t);
     return digits;
   }
-  for(const start of [36,47]){
+  for(const start of [34,45]){
     assert.deepEqual(numbers(start-.5).map(([n])=>n),[1,2,3,4]);
     for(let i=0;i<4;i++){
       const at=start+i*1.25,peak=numbers(at+.24);

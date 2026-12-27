@@ -2,11 +2,11 @@
 
 [再開用プロンプト](next-session.md) ・ [本編](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/) ・ [PR #16](https://github.com/takatama/my-first-cube-solve/pull/16) ・ [実装メモ](../lab/reel/README.md)
 
-## 143秒版の確認
+## 141秒版の確認
 
-シナリオと１画面１メッセージの方針は合意済み。まず[白十字の種明かしから１組目の完成まで](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/?t=29)を再生し、白十字を守りながら角を入れる意味が伝わるか確認する。独立した実演は比較用の旧版に残す。新しい装飾を検討するときは静止画、動きの確認はCloudflare。音ズレの修正、フォントと質感の調整は構成とテンポの確認後。
+シナリオと１画面１メッセージの方針は合意済み。まず[白十字の種明かしから１組目の完成まで](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/?t=27)を再生し、白十字を守りながら角を入れる意味が伝わるか確認する。独立した実演は比較用の旧版に残す。新しい装飾を検討するときは静止画、動きの確認はCloudflare。音ズレの修正、フォントと質感の調整は構成とテンポの確認後。
 
-本編の時刻表は[実装メモ](../lab/reel/README.md)を参照。プレイヤー上の秒数は `story.js` の時刻。旧版で54秒と65秒だった場面転換は72秒と85秒、58.5秒の持ち替えは78.5秒、92秒の角の確認は109.5秒。独立コラムを経ずに観戦の5番目の例（seed 3）を解く。失敗と取り消し以外は同じ手順。139秒からのデイジーは回想。
+本編の時刻表は[実装メモ](../lab/reel/README.md)を参照。プレイヤー上の秒数は `story.js` の時刻。旧版で54秒と65秒だった場面転換は70秒と83秒、58.5秒の持ち替えは76.5秒、92秒の角の確認は107.5秒。独立コラムを経ずに観戦の5番目の例（seed 3）を解く。デイジーは×印で重なりを示し、失敗と取り消しを挟まず上段を回す。137秒からのデイジーは回想。
 
 ## 比較用の旧版（117.5秒）
 
@@ -21,7 +21,7 @@
 | [54](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/?version=original&t=54)〜65 | 黄色十字 | 黄色と青の辺を円で追い、空けたスロットを使う。62.5秒で完成 |
 | [65](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/?version=original&t=65)〜81 | 黄色十字の位置 | 縦3枚で赤とオレンジの入れ違いを見つけ、76秒で揃い、反対側も確認 |
 | [81](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/?version=original&t=81)〜98.5 | さらに3コーナー | 92秒から同一盤面で上、真下、隣の角を順に見る |
-| [98.5](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/?version=original&t=98.5)〜117.5 | 最後の2コーナー | 109.5秒で黄色が揃う。横に注目し、112秒で下段を半回転し終えて6面完成。裏側も見せる |
+| [98.5](https://lab-miris-reel-my-first-cube-solve.takatama.workers.dev/lab/reel/?version=original&t=98.5)〜117.5 | 最後の2コーナー | 107.5秒で黄色が揃う。横に注目し、112秒で下段を半回転し終えて6面完成。裏側も見せる |
 
 ## 旧版で人が確認した表現とその理由
 

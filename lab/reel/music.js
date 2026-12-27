@@ -86,7 +86,7 @@ export function music(){
 export function storyMusic(){
   const source=music(),track=new Float32Array(rate*storyDuration);
   const clips=[
-    [0,5],[0,5],[2,5],[5,8], // daisy
+    [0,5],[0,5],[4,5],[5,8], // daisy
     [8,11],[0,5],[0,5],[11,15], // cross
     [20,24],[14,18],[24,27],[27,30],[17,20],[29,33],[33,37],
     [38,45],[45,52], // remaining slots

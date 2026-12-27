@@ -24,16 +24,10 @@ export function goalShade(step,position,face){
   return .64;
 }
 
-function markTurn(c,move,center,n,u,v){
-  // A quarter turn of the radial vector gives the tangent. Express it in
-  // the sticker's own axes so the cue follows the sticker as it turns.
-  const point=center.map((x,i)=>x+.5*n[i]);
-  point[move.axis]=0;
-  const tangent=rotatePoint(point,move.axis,Math.sign(move.turns)*Math.PI/2);
-  const x=dot(tangent,u),y=dot(tangent,v);
-  if(Math.hypot(x,y)<1e-6)return; // The face center stays on the axis.
+function markTurn(c,token){
+  // Local sticker axes on the front face point right and up.
   c.save();
-  c.rotate(Math.atan2(-x,y));
+  c.rotate(({U:Math.PI/2,"U'":-Math.PI/2,D:-Math.PI/2,"D'":Math.PI/2,R:0,"L'":0,"R'":Math.PI,L:Math.PI})[token]);
   c.beginPath();c.moveTo(0,.24);c.lineTo(-.21,-.16);c.lineTo(.21,-.16);c.closePath();
   c.lineWidth=.057;c.lineJoin="round";c.strokeStyle=ink;c.stroke();c.fillStyle="white";c.fill();
   c.restore();
@@ -100,7 +94,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,cueFace="F",slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const finish=stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
@@ -177,9 +171,12 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,cou
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
           c.strokeStyle=ink;c.lineWidth=.068;c.stroke();
         }
-        if(cue && transform===rotate){
+        if(cue && position.includes(token[0]) && face===cueFace){
+          // At the last regrip the right face turns towards us. Its local
+          // horizontal axis points left on screen.
+          if(face==="R")c.scale(-1,1);
           c.globalAlpha=cue;
-          markTurn(c,move,center,n,u,v);
+          markTurn(c,token);
         }
       }
       c.restore();

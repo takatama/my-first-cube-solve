@@ -609,6 +609,7 @@ function checkTriangles(t){
   let basis,angle;
   drawStory(recordingCanvas({
     transform(...matrix){basis=matrix},
+    scale(x,y){if(basis){basis[0]*=x;basis[1]*=x;basis[2]*=y;basis[3]*=y}},
     rotate(a){angle=a},
     moveTo(x,y){
       if(x!==0 || y!==.24)return;
@@ -625,28 +626,27 @@ function checkTriangles(t){
       (depth*Math.sin(pitch)-y*Math.cos(pitch))*83.215,
       depth*Math.cos(pitch)+y*Math.sin(pitch)];
   }
+  assert.equal(triangles.length,3,"a single row or column at "+t);
+  const front=t>=110 && t<110.5?"R":"F";
   for(const {position,point,face,normal} of stickerGeometry){
-    if(!position.includes(token[0]) || position.length===1 || project(normal)[2]<=.0001)continue;
+    if(!position.includes(token[0]) || face!==front || project(normal)[2]<=.0001)continue;
     const [x,y]=project(point.map((v,i)=>v+normal[i]/2));
     const i=triangles.findIndex(({sx,sy})=>Math.hypot(x-sx,y-sy)<.001);
     const label=token+" "+position+":"+face+" at "+t;
     assert.notEqual(i,-1,label);
     const [{dx,dy}]=triangles.splice(i,1);
-    // On the outer face the tangent follows the rotated radius. On a side
-    // sticker it follows the next face in the cycle.
-    const cycle=moved(position,token);
-    const radial=face===token[0]?[...position].filter(f=>f!==face):[face];
-    const [tx,ty]=project([0,1,2].map(k=>radial.reduce((sum,f)=>sum+faceNormals[cycle(f)][k],0)));
+    const nextFace=moved(position,token)(face);
+    const [tx,ty]=project(faceNormals[nextFace]);
     assert.ok(tx*dx+ty*dy>0 && Math.abs(tx*dy-ty*dx)<.001,label);
   }
-  assert.deepEqual(triangles,[],"no marks on stationary or hidden stickers");
+  assert.deepEqual(triangles,[],"no marks outside the front strip");
 }
 
-test("both teaching sets mark all moving faces",()=>{
+test("both teaching sets mark only one front strip",()=>{
   for(const start of [34.5,44])for(let i=0;i<4;i++)checkTriangles(start+i+.2);
 });
 
-test("single layer directions match all visible sticker motion between four-move groups",()=>{
+test("single layer directions match the front strip motion between four-move groups",()=>{
   const seen=[];
   for(const {end,token,hand} of storyTurns){
     const s=story(end-.01);

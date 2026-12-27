@@ -145,6 +145,8 @@ function solve(t){
     const progress=state.beatProgress;
     state.fraction=ease((progress-.3)/.7);
     state.cue=ease(progress/.12)*(1-ease(state.fraction/.8));
+    // The first lower turn of the finale starts with the front face hidden.
+    if(t>=110 && t<110.5)state.cueFace="R";
   }
   if(t>=77.5 && t<79.5)state.focus=ease((t-77.5)/.2);
   if(t>=102.5 && t<104.4)state.whiteFaceFocus=ease((104.4-t)/.4);

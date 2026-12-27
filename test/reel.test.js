@@ -906,12 +906,12 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   const {observation}=await import("../src/trainer/fixtures.js");
   const expected=observation(4).moves;
   assert.deepEqual(moves,expected);
-  for(const [t,count] of [[11,1],[29,2],[69.5,3],[81,4],[94,5],[108,6],[129,7],[136,7]])
+  for(const [t,count] of [[11,1],[29,2],[71.5,3],[81,4],[94,5],[108,6],[129,7],[136,7]])
     assert.equal(story(t).count,count,"progress at "+t);
 });
 
 test("name each hand before teaching its four moves on the real cross",()=>{
-  for(const [start,tokens,name] of [[34,["U","R","U'","R'"],"右の４手"],[45,["U'","L'","U","L"],"左の４手"]]){
+  for(const [start,tokens,name] of [[36,["U","R","U'","R'"],"右の４手"],[47,["U'","L'","U","L"],"左の４手"]]){
     assert.equal(story(start-.5).title,name);
     for(const [beat,token] of tokens.entries()){
       const frame=story(start+beat*1.25+.4);
@@ -921,18 +921,18 @@ test("name each hand before teaching its four moves on the real cross",()=>{
       assert.equal(frame.title,name);
     }
     const result=story(start+5);
-    assert.equal(result.title,start===34?"白十字も元どおり！":"ペアになった！");
+    assert.equal(result.title,start===36?"白十字も元どおり！":"ペアになった！");
     for(const face of "FRBL"){
       assert.equal(result.cube.sticker("D"+face,"D"),"W");
       assert.equal(result.cube.sticker("D"+face,face),result.cube.sticker(face,face));
     }
   }
-  for(const [t,corner,edge] of [[33.5,"UFR","FR"],[40,"DFR","UB"],[43,"DLF","UF"],
-    [50.5,"ULF","UF"],[52.5,"UFR","UR"],[55,"DFR","FR"]]){
+  for(const [t,corner,edge] of [[35.5,"UFR","FR"],[42,"DFR","UB"],[45,"DLF","UF"],
+    [52.5,"ULF","UF"],[54.5,"UFR","UR"],[57,"DFR","FR"]]){
     assert.equal(story(t).cube.locate("GOW"),corner);
     assert.equal(story(t).cube.locate("GO"),edge);
   }
-  assert.deepEqual(story(43).attention.pairRings,["UF:F","DLF:F"]);
+  assert.deepEqual(story(45).attention.pairRings,["UF:F","DLF:F"]);
   for(const [t,n] of [[118,2],[122.5,1],[125,0]]){
     const {cube}=story(t);
     assert.equal(["DFR","DLF","DRB","DBL"].filter(p=>cube.sticker(p,"D")!=="Y").length,n);
@@ -956,9 +956,9 @@ test("main cut plays, seeks, finishes and restarts on each phone size",async()=>
           slider.value=t;slider.dispatchEvent(new Event("input"));
           return canvas.toDataURL();
         };
-        const pair=seek(43),left=seek(50.5),solved=seek(132),end=seek(138);
+        const pair=seek(45),left=seek(52.5),solved=seek(132),end=seek(138);
         return slider.max==="141" && new Set([pair,left,solved,end]).size===4 &&
-          pair===seek(43) && end===seek(138) && document.body.scrollWidth<=innerWidth &&
+          pair===seek(45) && end===seek(138) && document.body.scrollWidth<=innerWidth &&
           document.body.scrollHeight<=innerHeight;
       })()`));
       await tap("#mute");
@@ -1011,7 +1011,7 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
     drawStory({width:540,height:960,getContext:()=>ctx},t);
     return digits;
   }
-  for(const start of [34,45]){
+  for(const start of [36,47]){
     assert.deepEqual(numbers(start-.5).map(([n])=>n),[1,2,3,4]);
     for(let i=0;i<4;i++){
       const at=start+i*1.25,peak=numbers(at+.24);
@@ -1025,8 +1025,8 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
 
 test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
   for(const [t,title,badge] of [
-    [52.5,"一緒に入れよう","右の４手"],[54,"一緒に入れよう","右の４手"],
-    [70,"次は黄色十字"],[72,"次は黄色十字"],[74,"次は黄色十字","右の４手"],
+    [54.5,"一緒に入れよう","右の４手"],[56,"一緒に入れよう","右の４手"],
+    [72,"次は黄色十字"],[73,"次は黄色十字"],[74,"次は黄色十字","右の４手"],
     [76,"空きを合わせて"],[77.25,"空きを合わせて"],[78.25,"空きを合わせて"],
     [78.5,"ここから上へ","左の４手"],[80,"ここから上へ","左の４手"],
     [80.5,"黄色十字、完成！"]
@@ -1039,9 +1039,26 @@ test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
     drawStory({width:540,height:960,getContext:()=>ctx},t);
     assert.ok(labels.has(title),"heading at "+t);
     assert.deepEqual([...labels].filter(x=>/^[左右]の４手$/.test(x)),badge?[badge]:[],"badge at "+t);
-    if(t>=70 && t<80.5)assert.equal(story(t).target,"BY");
+    if(t>=72 && t<80.5)assert.equal(story(t).target,"BY");
   }
   assert.equal(story(76).inSlot,true);
   assert.equal(story(77.25).token,"U2");
   assert.equal(story(80.5).cube.locate("BY"),"UB");
+});
+
+test("let viewers find the marked corner before naming the move and shorten the yellow pause",()=>{
+  assert.notEqual(story(32.9).title,"この角を下へ");
+  for(let i=0;i<8;i++){
+    const frame=story(33.25+i/4);
+    assert.equal(frame.title,"この角を下へ");
+    assert.equal(frame.ringPiece,"GOW");
+    assert.equal(frame.emphasis,1);
+    assert.equal(frame.cube.sticker("UFR","F"),"W");
+    assert.equal(frame.fraction,0);
+  }
+  assert.equal(story(35.25).title,"右の４手");
+  assert.equal(story(35.25).ringPiece,"GOW");
+  assert.equal(story(73).transition,undefined);
+  assert.equal(story(73.5).hand.beat,0);
+  assert.ok(story(73.75).fraction>0);
 });

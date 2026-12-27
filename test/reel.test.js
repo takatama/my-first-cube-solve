@@ -888,10 +888,12 @@ test("the main cut keeps every solution move and skips the blocked lift",async()
   assert.deepEqual(board(27),scene(11).cube.snapshot());
   assert.ok(story(29).camera[1]<-35);
   const moves=[];
+  const pauses=[[19,27],[52,54],[60,64],[66,71],[107.5,114],[118,125]];
   let prev=story(0);
   for(let i=1;i<137*120;i++){
     const t=i/120,s=story(t);
-    assert.ok(!s.demo && s.title && s.title.length<=13,"caption at "+t);
+    assert.equal(s.title==="",pauses.some(([start,end])=>t>=start && t<end),"caption pause at "+t);
+    assert.ok(!s.demo && s.title.length<=13,"caption at "+t);
     if(s.cube!==prev.cube){
       const before=prev.cube.snapshot();
       if(prev.token && prev.fraction>.97){
@@ -921,7 +923,7 @@ test("name each hand before teaching its four moves on the real cross",()=>{
       assert.equal(frame.title,name);
     }
     const result=story(start+5);
-    assert.equal(result.title,start===36?"白十字も元どおり！":"ペアになった！");
+    assert.equal(result.title,start===36?"白十字も元どおり！":"");
     for(const face of "FRBL"){
       assert.equal(result.cube.sticker("D"+face,"D"),"W");
       assert.equal(result.cube.sticker("D"+face,face),result.cube.sticker(face,face));
@@ -1150,9 +1152,8 @@ test("main playback follows audible time across pauses, resume and seeking",asyn
   });
 });
 
-test("the final corners have separate prompts and the recap invites a first solve",()=>{
-  assert.equal(story(119).title,"１つ目の角");
-  assert.equal(story(124).title,"最後の角");
+test("the side reveal keeps one caption and the recap invites a first solve",()=>{
+  assert.equal(story(96.4).title,"横もそろった！");
   assert.equal(story(137).title,"お花を作ってみよう");
   assert.equal(petals(story(137).cube.snapshot()).length,4);
 });

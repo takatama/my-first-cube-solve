@@ -278,8 +278,10 @@ export function drawStory(canvas,t){
     storyLabel(c,"STEP  0"+state.step+" / 07",166,129,25,cream,180);
     for(let i=0;i<7;i++)box(c,273+i*26,128,20,7,4,i<state.count?lemon:"#67c9ca");
   }
-  const size=Math.min(68,458/state.title.length);
-  for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
+  if(state.title){
+    const size=Math.min(68,458/state.title.length);
+    for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
+  }
   drawFramedCube(c,state,state.focus??0,true);
   if(state.countIn || state.teaching){
     drawBeats(c,state);

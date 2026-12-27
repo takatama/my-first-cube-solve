@@ -3,8 +3,22 @@ import assert from "node:assert/strict";
 import {turn,petals} from "./harness/rules.js";
 import {shots,goals,scene,duration,playback,beats,handGroups} from "../lab/reel/score.js";
 import {story,storyDuration,storyGoals,storyTurns} from "../lab/reel/story.js";
-import {drawStory} from "../lab/reel/render.js";
+import {withBrowser,until} from "./harness/browser.js";
+import {draw as paintReel,drawScore as draw,goalShade,drawCornerStill,drawStory} from "../lab/reel/render.js";
 import {storyMusic,music,rate} from "../lab/reel/music.js";
+
+const phones=[[320,568],[375,620],[390,844]];
+
+// Record only the drawing operations relevant to each assertion.
+function recordingCanvas(methods){
+  const noop=()=>{};
+  const context=new Proxy({
+    createLinearGradient(){return this},
+    createRadialGradient(){return this},
+    ...methods
+  },{get:(obj,key)=>obj[key]??noop});
+  return {width:540,height:960,getContext:()=>context};
+}
 
 test("reel follows a continuous solve through both goals",()=>{
   let board=scene(0).cube.snapshot(),last=0;
@@ -29,14 +43,13 @@ test("reel follows a continuous solve through both goals",()=>{
   }
   const pcm=music();
   assert.equal(pcm.length,duration*rate);
-  assert.ok(pcm.slice(-rate).some(x=>x>.1));
-  assert.ok(pcm.every(x=>Math.abs(x)<1) && pcm.some(x=>x>.1));
+  assert.ok(pcm.subarray(-rate).some(x=>x>.1));
+  assert.ok(pcm.every(x=>Math.abs(x)<1));
 });
 
-import {withBrowser,until} from "./harness/browser.js";
 test("reel controls, playback and deterministic seeking at each phone size",async()=>{
   await withBrowser(async({cdp,navigate,tap,evaluate})=>{
-    for(const [width,height] of [[320,568],[375,620],[390,844]]){
+    for(const [width,height] of phones){
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
       await navigate("lab/reel/?version=original&width="+width,"canvas");
       await until(()=>evaluate('!!document.querySelector("#play").onclick'),"player ready");
@@ -88,21 +101,17 @@ test("reel controls, playback and deterministic seeking at each phone size",asyn
   },{virtual:false});
 });
 
-import {draw as paintReel,drawScore as draw,goalShade,drawCornerStill} from "../lab/reel/render.js";
-
 // Record the overlay actually painted on each of the 27 visible stickers.
 function shades(t){
   const values=[];
-  const context=new Proxy({
-    createLinearGradient(){return this},
-    createRadialGradient(){return this},
+  const canvas=recordingCanvas({
     fill(){
       const match=/^rgba\(0,13,44,(.+)\)$/.exec(this.fillStyle);
       if(match)values.push(Number(match[1]));
     }
-  },{get:(object,key)=>object[key]??(()=>{})});
-  if(typeof t==="number")draw({width:540,height:960,getContext:()=>context},t);
-  else drawCornerStill({width:540,height:960,getContext:()=>context},t);
+  });
+  const paint=typeof t==="number"?draw:drawCornerStill;
+  paint(canvas,t);
   assert.equal(values.length,27);
   return values;
 }
@@ -148,9 +157,9 @@ test("four-beat demonstrations cue the layer only on first viewing",()=>{
       assert.equal(state.count,2);
       assert.equal(shades(t).filter(x=>x>.3).length,start<20?12:0);
       const angles=[];
-      const ctx=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
-        rotate(a){angles.push(a)}},{get:(o,k)=>o[k]??(()=>{})});
-      draw({width:540,height:960,getContext:()=>ctx},t);
+      const canvas=recordingCanvas({
+        rotate(a){angles.push(a)}});
+      draw(canvas,t);
       // The notebook has only the three triangle rotations. The main reel has two stripes.
       const direction=(left?[-90,0,90,180]:[90,0,-90,180])[beat];
       assert.deepEqual(angles,start<20?Array(3).fill(direction*Math.PI/180):[-Math.PI/4,-Math.PI/4]);
@@ -188,10 +197,9 @@ test("the preview and each milestone frame the right two pieces and preserve the
     assert.equal(levels.filter(x=>x===.10).length,connected);
     assert.equal(levels.filter(x=>x===.6).length,27-4-connected);
     const lines=[],words=[];
-    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
-      setLineDash(pattern){lines.push(pattern)},fillText(text){words.push(text)}},
-      {get:(o,k)=>o[k]??(()=>{})});
-    draw({width:540,height:960,getContext:()=>c},t);
+    const canvas=recordingCanvas({
+      setLineDash(pattern){lines.push(pattern)},fillText(text){words.push(text)}});
+    draw(canvas,t);
     assert.deepEqual(lines,n?[]:[[11,6]]);
     assert.ok(words.includes(["ここがスロット","１組 完成！","２組 完成！","３組 完成！"][n]));
   }
@@ -217,11 +225,11 @@ test("the reel keeps Japanese hand names across demos and repetitions, reserving
   function caption(t,paint=draw){
     const words=[];
     let bars=0;
-    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       fillText(text,x,y){if(y===0)words.push(text)},
       roundRect(x,y,w,h){if(y===811 && w===48 && h===9)bars++}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    paint({width:540,height:960,getContext:()=>c},t);
+    });
+    paint(canvas,t);
     return {bars,words:words.filter(w=>/IS|右の４手|左の４手|^×/.test(w))};
   }
   assert.match(caption(.5).words[0],/^MirIS\s+\//);
@@ -280,9 +288,9 @@ test("step four takes the same yellow-blue edge through the spare slot",()=>{
   assert.equal(shades(54).filter(a=>a===0).length,5);
   for(const t of [44.8,48,50,54]){
     let rings=0,dashes=0;
-    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
-      arc(x,y,r){if(r<1)rings++},setLineDash(){dashes++}},{get:(o,k)=>o[k]??(()=>{})});
-    draw({width:540,height:960,getContext:()=>c},t);
+    const canvas=recordingCanvas({
+      arc(x,y,r){if(r<1)rings++},setLineDash(){dashes++}});
+    draw(canvas,t);
     assert.equal(rings,t<52.5?1:0);
     assert.equal(dashes,t===48?1:0);
   }
@@ -324,7 +332,6 @@ test("step five compares both sides of the same cross and finishes only after al
     assert.equal(values.filter(a=>a===.24).length,5);
     assert.equal(values.filter(a=>a===.68).length,16);
   }
-  assert.ok(music().slice(55*rate).some(v=>v>.1));
 });
 
 test("corner stills show the same white piece and exactly three newly solved corners",async()=>{
@@ -435,8 +442,7 @@ test(cut+" reel frames keep the cube centered, at one scale and clear of text",(
   // An orthographic projection preserves the longest axis of a unit disk.
   const stack=[];
   let x,y,faces,time;
-  const ctx=new Proxy({
-    createRadialGradient(){return this},createLinearGradient(){return this},
+  const canvas=recordingCanvas({
     save(){stack.push([x,y])},restore(){[x,y]=stack.pop()},
     translate(dx,dy){x+=dx;y+=dy},
     transform(a,b,c,d,tx,ty){
@@ -451,13 +457,13 @@ test(cut+" reel frames keep the cube centered, at one scale and clear of text",(
       assert.ok(y+ty-halfHeight>=255,"title collision at "+time);
       assert.ok(y+ty+halfHeight<=(sceneSlot?676:695),"caption collision at "+time);
     }
-  },{get:(o,k)=>o[k]??(()=>{})});
+  });
   let sceneSlot;
   for(let i=0;i<=length*30;i++){
     time=i/30;
     x=y=faces=0;
     sceneSlot=cut==="original" && playback(time).state.slot;
-    paint({width:540,height:960,getContext:()=>ctx},time);
+    paint(canvas,time);
     assert.ok(faces>=9,"missing cube at "+time);
   }
 });
@@ -466,7 +472,7 @@ test(cut+" reel frames keep the cube centered, at one scale and clear of text",(
 
 test("completion previews share one daisy frame, with three distinct endings on phones and desktop",async()=>{
   await withBrowser(async({cdp,navigate,evaluate,tap})=>{
-    for(const [width,height] of [[320,568],[375,620],[390,844],[1280,800]]){
+    for(const [width,height] of [...phones,[1280,800]]){
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<800});
       await navigate("lab/reel/?stills=finish&width="+width+"#B","main.finish");
       assert.ok(await evaluate(`document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight &&
@@ -515,12 +521,12 @@ test("first slot cues follow the green-orange pair and the same destination acro
     }
     const shades=[],labels=[],lines=[];
     let dashed=false;
-    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       fill(){if(this.fillStyle==="rgba(0,13,44,0)")shades.push(1)},
       fillText(s){labels.push(s)},setLineDash(pattern){dashed=pattern.length>0},
       moveTo(x){lines.push(x)},lineTo(x){lines.push(x)}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    draw({width:540,height:960,getContext:()=>c},view.time,view);
+    });
+    draw(canvas,view.time,view);
     assert.equal(shades.length,view.bright.length);
     assert.deepEqual(labels.filter(s=>s.endsWith("の４手")),i===3?["右の４手"]:[]);
     assert.equal(dashed,i===3);
@@ -535,7 +541,7 @@ test("first slot cues follow the green-orange pair and the same destination acro
 
 test("all four slot views are reachable on a phone and visible together on desktop",async()=>{
   await withBrowser(async({cdp,navigate,evaluate,tap})=>{
-    for(const [width,height] of [[320,568],[375,620],[390,844],[1240,720]]){
+    for(const [width,height] of [...phones,[1240,720]]){
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<800});
       await navigate("lab/reel/?stills=slots&width="+width,"main.slots");
       assert.ok(await evaluate('document.querySelectorAll("figure canvas").length===4 && !document.querySelector("input")'));
@@ -576,10 +582,10 @@ test("playback pauses on aligned stickers and keeps every original turn in order
     }
     const labels=[],outline=[];
     let dashed=false;
-    const c=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       moveTo(x){outline.push(x)},lineTo(x){outline.push(x)},
-      fillText(s){labels.push(s)},setLineDash(){dashed=true}},{get:(o,k)=>o[k]??(()=>{})});
-    paintReel({width:540,height:960,getContext:()=>c},mid);
+      fillText(s){labels.push(s)},setLineDash(){dashed=true}});
+    paintReel(canvas,mid);
     assert.equal(dashed,!!side && time!==25.5);
     if(time===25.5)assert.ok(labels.includes("この２つをペアに！"));
     else if(side){
@@ -654,15 +660,14 @@ function frontShade(t){
   const [yaw,pitch]=playback(t).state.camera.map(a=>a*Math.PI/180);
   const x=-1.5*83.215*Math.sin(yaw),y=1.5*83.215*Math.cos(yaw)*Math.sin(pitch);
   let center=false,value;
-  const c=new Proxy({
-    createLinearGradient(){return this},createRadialGradient(){return this},
+  const canvas=recordingCanvas({
     transform(a,b,c,d,tx,ty){center=Math.hypot(tx-x,ty-y)<.01},
     fill(){
       const m=/^rgba\(0,13,44,(.+)\)$/.exec(this.fillStyle);
       if(center && m)value=Number(m[1]);
     }
-  },{get:(o,k)=>o[k]??(()=>{})});
-  paintReel({width:540,height:960,getContext:()=>c},t);
+  });
+  paintReel(canvas,t);
   assert.ok(Number.isFinite(value),"front center at "+t);
   return value;
 }
@@ -722,12 +727,11 @@ test(cut+" yellow sticker ring stays horizontally anchored through the spare-slo
   for(let i=0;i<=60;i++){
     const t=gripStart+i/120,ring=[];
     let center;
-    const c=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       transform(a,b,c,d,x){center=x},
       arc(x,y,r){if(r<1)ring.push(center)}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    paint({width:540,height:960,getContext:()=>c},t);
+    });
+    paint(canvas,t);
     assert.equal(ring.length,1);
     anchor??=ring[0];
     assert.ok(Math.abs(ring[0]-anchor)<.01,"ring drift at "+t+"s: "+(ring[0]-anchor));
@@ -746,15 +750,14 @@ test("slot highlights connect centers to the cross and keep earlier completed co
     const side=yaw<0?"L":"R",sign=Math.sign(yaw);
     const overlays=[];
     let x,y;
-    const ctx=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       transform(a,b,c,d,tx,ty){x=tx;y=ty},
       fill(){
         const m=/^rgba\(0,13,44,(.+)\)$/.exec(this.fillStyle);
         if(m)overlays.push([x,y,Number(m[1])]);
       }
-    },{get:(o,k)=>o[k]??(()=>{})});
-    paintReel({width:540,height:960,getContext:()=>ctx},t);
+    });
+    paintReel(canvas,t);
     function shade(a,b,z){
       const px=83.215*(a*Math.cos(yaw)-z*Math.sin(yaw));
       const py=83.215*((a*Math.sin(yaw)+z*Math.cos(yaw))*Math.sin(pitch)-b*Math.cos(pitch));
@@ -842,14 +845,13 @@ test("the first pair cue circles only the orange edge and corner before the left
   function inspect(t){
     const rings=[],words=[];
     let center,dashed=false;
-    const ctx=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       transform(a,b,c,d,x,y){center=[x,y]},
       arc(x,y,r){if(r<1)rings.push(center)},
       setLineDash(){dashed=true},
       fillText(s){words.push(s)}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    paintReel({width:540,height:960,getContext:()=>ctx},t);
+    });
+    paintReel(canvas,t);
     return {rings,words:[...new Set(words)],dashed};
   }
   // Front face centers, projected at -20 degrees yaw and 24 degrees pitch.
@@ -959,9 +961,9 @@ test("the slot tour shows the three destinations in solve order on the intact cr
     assert.equal(s.camera[0]%360,45+90*i);
     assert.equal(s.slot.preview,1);
     let outlines=0;
-    const ctx=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
-      setLineDash(pattern){if(pattern.length)outlines++}},{get:(o,k)=>o[k]??(()=>{})});
-    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    const canvas=recordingCanvas({
+      setLineDash(pattern){if(pattern.length)outlines++}});
+    drawStory(canvas,t);
     assert.equal(outlines,1);
   }
   assert.deepEqual(story(31.5).camera,[36,30]);
@@ -972,9 +974,9 @@ test("main headings use the practice chapters and introduce the slot at the mark
   const names=["デイジー","白十字","3つのスロット","黄色十字","黄色十字の位置","さらに3コーナー","最後の2コーナー"];
   for(const [index,t] of [3,12.6,28.5,68,79,93,107].entries()){
     const words=[];
-    const ctx=new Proxy({createLinearGradient(){return this},createRadialGradient(){return this},
-      fillText(text){words.push(text)}},{get:(o,k)=>o[k]??(()=>{})});
-    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    const canvas=recordingCanvas({
+      fillText(text){words.push(text)}});
+    drawStory(canvas,t);
     assert.equal(words[0],"STEP "+(index+1)+"　"+names[index]);
     if(index)assert.equal(story(t-.01).step,index);
   }
@@ -1059,7 +1061,7 @@ test("main PCM has a click at every landing and stays free of old turn cues",()=
   for(const at of [5,7,30,31,34,110,124.5])assert.ok(click(at)<.07,"stray click at "+at);
   assert.equal(pcm.length,129*rate);
   assert.ok(pcm.every(x=>Number.isFinite(x) && Math.abs(x)<1));
-  assert.ok(pcm.slice(-rate).some(x=>x>.1));
+  assert.ok(pcm.subarray(-rate).some(x=>x>.1));
 });
 
 test("main cut plays, seeks, finishes and restarts on each phone size",async()=>{
@@ -1071,7 +1073,7 @@ test("main cut plays, seeks, finishes and restarts on each phone size",async()=>
         contextTime:performance.now()/1000,performanceTime:performance.now()
       });
     `});
-    for(const [width,height] of [[320,568],[375,620],[390,844]]){
+    for(const [width,height] of phones){
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
       await navigate("lab/reel/?t=8&width="+width,"canvas");
       await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
@@ -1110,13 +1112,12 @@ test("the daisy guide points from RB to UB and crosses only the occupied landing
       83.215*((x*Math.sin(a)+z*Math.cos(a))*Math.sin(b)-y*Math.cos(b))];
     const tips=[],crosses=[];
     let origin;
-    const ctx=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       translate(x,y){origin=[x,y]},
       ellipse(){tips.push(origin)},
       stroke(){if(this.strokeStyle==="#ce2133")crosses.push(origin)}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    });
+    drawStory(canvas,t);
     assert.equal(tips.length,2);
     const ends=[project(1.49,0,-1),project(0,1.49,-1)];
     for(const [i,[x,y]] of tips.entries())assert.ok(Math.hypot(x-ends[i][0],y-ends[i][1])<.01);
@@ -1129,12 +1130,11 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
   function numbers(t){
     const digits=[];
     let height;
-    const ctx=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       translate(x,y){height=y},
       fillText(text){if(/^[1-4]$/.test(text))digits.push([Number(text),height,this.fillStyle,this.font])}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    });
+    drawStory(canvas,t);
     return digits;
   }
   for(const start of [34.5,44]){
@@ -1156,22 +1156,26 @@ test("the numbered beat bounces once per turn and clears on both results",()=>{
   }
 });
 
-test("main hand demonstrations mark only the chosen corner sticker when visible",()=>{
+test("the right hand marks one white sticker and the left follows both orange stickers",()=>{
   for(let frame=32*30;frame<54*30;frame++){
     const t=frame/30;
-    const pair=t>=41 && t<43.25;
-    assert.deepEqual(story(t).ring,!pair && t<53.75?{piece:"GOW",color:t<41?"W":"O"}:undefined);
+    const pair=t>=41 && t<50;
+    const pieces=pair?["GOW","GO"]:["GOW"];
+    assert.deepEqual(story(t).ring,t<53.75?{pieces,color:t<41?"W":"O"}:undefined);
     const rings=[];
     let sticker;
-    const ctx=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       roundRect(x,y,w){if(w===.91 && this.fillStyle.startsWith("#"))sticker=this.fillStyle},
       arc(x,y,r){if(r===.34)rings.push(sticker)}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    });
+    drawStory(canvas,t);
     if(pair){
-      assert.equal(story(t).title,"この２つをペアに！");
-      assert.deepEqual(rings,["#ff8318","#ff8318"],"pair at "+t);
+      if(t<43.25)assert.equal(story(t).title,"この２つをペアに！");
+      // U' takes the edge behind the right face. U brings it back.
+      assert.ok(rings.length>=1 && rings.length<=2,"visible pair at "+t);
+      assert.ok(rings.every(color=>color==="#ff8318"),"orange only at "+t);
+      if(t<=44.25 || t>=47)assert.equal(rings.length,2,"both stickers at "+t);
+      if(t>=45 && t<=46.25)assert.equal(rings.length,1,"hidden edge at "+t);
       continue;
     }
     assert.ok(rings.length<=1,"extra ring at "+t);
@@ -1179,7 +1183,7 @@ test("main hand demonstrations mark only the chosen corner sticker when visible"
     if(rings.length)assert.equal(rings[0],expected,"wrong sticker at "+t);
     // The first U turn hides the white sticker on the left until U' returns it.
     if(t>=35.5 && t<36.5 || t>=53.75)assert.deepEqual(rings,[],"hidden at "+t);
-    if([33,34,37.5,39.5,43.25,44,46,48,50,53].includes(t))assert.deepEqual(rings,[expected],"visible at "+t);
+    if([33,34,37.5,39.5,50,53].includes(t))assert.deepEqual(rings,[expected],"visible at "+t);
   }
 });
 
@@ -1207,11 +1211,10 @@ test("preview the yellow cross, align the gap, then lift the marked edge",()=>{
     [76.5,"十字の形ができた！"]
   ]){
     const labels=new Set();
-    const ctx=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       fillText(text){labels.add(text)}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    });
+    drawStory(canvas,t);
     assert.ok(labels.has(title),"heading at "+t);
     assert.deepEqual([...labels].filter(x=>/^[左右]の４手$/.test(x)),badge?[badge]:[],"badge at "+t);
     if(t>=68 && t<76.5)assert.equal(story(t).target,"BY");
@@ -1230,13 +1233,13 @@ test("let viewers find the marked corner before naming the move and shorten the 
   for(let i=0;i<6;i++){
     const frame=story(32.25+i/4);
     assert.equal(frame.title,"緑とオレンジの角を下へ");
-    assert.deepEqual(frame.ring,{piece:"GOW",color:"W"});
+    assert.deepEqual(frame.ring,{pieces:["GOW"],color:"W"});
     assert.equal(frame.emphasis,1);
     assert.equal(frame.cube.sticker("UFR","F"),"W");
     assert.equal(frame.fraction,0);
   }
   assert.equal(story(33.75).title,"右の４手");
-  assert.deepEqual(story(33.75).ring,{piece:"GOW",color:"W"});
+  assert.deepEqual(story(33.75).ring,{pieces:["GOW"],color:"W"});
   assert.equal(story(69).transition,undefined);
   assert.equal(story(69.5).hand.beat,0);
   assert.ok(story(69.75).fraction>0);
@@ -1245,11 +1248,10 @@ test("let viewers find the marked corner before naming the move and shorten the 
 test("main badges count remaining complete sets, even after a backward seek",()=>{
   const badge=t=>{
     const labels=[];
-    const ctx=new Proxy({
-      createLinearGradient(){return this},createRadialGradient(){return this},
+    const canvas=recordingCanvas({
       fillText(text){if(text.startsWith("×"))labels.push(text)}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    drawStory({width:540,height:960,getContext:()=>ctx},t);
+    });
+    drawStory(canvas,t);
     return labels;
   };
   for(const [start,end,total] of [[54.35,57.15,2],[62.25,64.5,3],[86,88,2],
@@ -1315,7 +1317,7 @@ test("the side reveal keeps one caption and the recap invites a first solve",()=
 test("main finish uses upright titles, rounded stickers and a shadow without restyling the original",()=>{
   function finish(paint,t){
     const data={rounded:0,gloss:0,shadow:0,skew:0};
-    const ctx=new Proxy({
+    const canvas=recordingCanvas({
       createLinearGradient(a,b,c,d){
         if(a===-.3 && b===-.46 && c===.22 && d===.46)data.gloss++;
         return this;
@@ -1323,8 +1325,8 @@ test("main finish uses upright titles, rounded stickers and a shadow without res
       createRadialGradient(x,y,r,u,v,end){if(end===135)data.shadow++;return this},
       transform(a,b,c,d){if(a===1 && b===0 && c===-.11 && d===1)data.skew++},
       roundRect(x,y,w,h,r){if(w===.91 && h===.91 && r===.123)data.rounded++}
-    },{get:(o,k)=>o[k]??(()=>{})});
-    paint({width:540,height:960,getContext:()=>ctx},t);
+    });
+    paint(canvas,t);
     return data;
   }
   for(const t of [8.85,31.65,62.3,98.66,122,128]){

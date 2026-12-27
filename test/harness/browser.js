@@ -11,17 +11,21 @@ import { installClock, clock } from "./clock.js";
 function connect(url) {
   const socket = new WebSocket(url);
   const pending = new Map();
-  const events = [];
+  const issues = [];
   let id = 0;
   socket.addEventListener("message", ({data}) => {
     const response = JSON.parse(data);
     if (response.id) pending.get(response.id)?.(response);
-    else events.push(response);
+    else if (response.method === "Runtime.exceptionThrown" ||
+      (response.method === "Runtime.consoleAPICalled" && ["error","warning"].includes(response.params.type)) ||
+      (response.method === "Log.entryAdded" && ["error","warning"].includes(response.params.entry.level))) {
+      issues.push(response);
+    }
   });
   return new Promise((resolve, reject) => {
     socket.addEventListener("error", reject, {once:true});
     socket.addEventListener("open", () => resolve({
-      events, close: () => socket.close(),
+      issues, close: () => socket.close(),
       send(method, params = {}) {
         return new Promise((resolve, reject) => {
           const index = ++id;
@@ -123,10 +127,7 @@ export async function withBrowser(run, { virtual = true } = {}) {
       await until(() => evaluate(`performance.timeOrigin !== ${before} && Boolean(document.querySelector(${JSON.stringify(ready)}))`).catch(() => false), ready);
     };
     await run({cdp, site, savedPath, evaluate, navigate, tap, touchPoint, advance: clock(evaluate)});
-    const issues = cdp.events.filter(event => event.method === "Runtime.exceptionThrown" ||
-      (event.method === "Runtime.consoleAPICalled" && ["error","warning"].includes(event.params.type)) ||
-      (event.method === "Log.entryAdded" && ["error","warning"].includes(event.params.entry.level)));
-    assert.deepEqual(issues, [], "browser warnings or unhandled errors");
+    assert.deepEqual(cdp.issues, [], "browser warnings or unhandled errors");
   } finally {
     cdp?.close();
     browser.kill();

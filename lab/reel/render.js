@@ -118,7 +118,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,cube,token,fraction,count,cue,slot
     return {...piece,transform,center,order:dot(center,eye)+10*center[move.axis]*Math.sign(eye[move.axis])};
   }).sort((a,b)=>a.order-b.order);
   for(const {position,faces,center,transform} of sorted){
-    const tracked=ring && cube.piece(position)===ring.piece;
+    const tracked=ring?.pieces.includes(cube.piece(position));
     for(const [face,normal] of Object.entries(faceNormals)){
       const n=transform(normal);
       if(dot(n,eye)<.0001)continue;

@@ -69,7 +69,7 @@ function introduction(t){
       progress:ease((t-start)/(i===5 ? .5 : .32)),
       opacity:ease((landings[i]-turnLength(next.token)-t)/.1)
     };
-  }else if(t>=7.5 && t<11)state.ring={piece:"OW",color:"W"};
+  }else if(t>=7.5 && t<11)state.ring={pieces:["OW"],color:"W"};
   if(t>=14 && t<25){
     const {end,face}=crossTurns.find(turn=>t<turn.end);
     if(state.cube.sticker("U"+face,face)===state.cube.sticker(face,face)){
@@ -123,11 +123,11 @@ function solve(t){
       state.emphasis=ease(Math.min(t<34.5?t-32:t-38.5,t<34.5?34.5-t:40-t)/.2);
     }
   }
-  // Each demonstration follows one sticker, even while it faces away.
-  if(t>=32 && t<41)state.ring={piece:"GOW",color:"W"};
-  // During the pair prompt use both front stickers from the score.
+  // Follow the same stickers across turns. A hidden sticker stays hidden.
+  if(t>=32 && t<41)state.ring={pieces:["GOW"],color:"W"};
+  if(t>=41 && t<50)state.ring={pieces:["GOW","GO"],color:"O"};
+  if(t>=50 && t<53.75)state.ring={pieces:["GOW"],color:"O"};
   if(t>=41 && t<43.25)state.emphasis=1;
-  if(t>=43.25 && t<53.75)state.ring={piece:"GOW",color:"O"};
   state.countIn=t>=33.75 && t<34.5 || t>=43.25 && t<44;
   if(t>=34.5 && t<38.5 || t>=44 && t<48){
     // Preview the direction for a quarter beat. The number follows the turn.

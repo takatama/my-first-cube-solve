@@ -770,7 +770,8 @@ function drawDestinations(c,night){
   // With yaw zero the back edge is screen-up and the left edge screen-left.
   for(const [x,y,label] of [[270,264,"奥"],[54,474,"左"],[270,684,"手前"]]){
     if(night){
-      storyLabel(c,label,x,y-2,31,label==="手前"?midnight.muted:midnight.text);
+      if(label==="手前")storyLabel(c,label,x,y-2,26,midnight.muted);
+      else midnightCue(c,label,x,true,midnight.accent,{width:54,y:y-2});
       continue;
     }
     box(c,x-40,y-26,80,52,12,ink);
@@ -801,21 +802,16 @@ function drawExchange(c,time,align,night){
   }
 }
 
-function midnightCue(c,label,x,active,accent,{width=198,locked=false,y=749}={}){
+function midnightCue(c,label,x,active,accent,{width=198,y=749}={}){
   const color=active==null?midnight.text:active?accent:midnight.muted;
-  if(locked){
-    c.beginPath();c.arc(x-78,746,7,Math.PI,2*Math.PI);
-    c.strokeStyle=color;c.lineWidth=3;c.stroke();
-    box(c,x-88,745,20,16,4,color);
-  }
-  storyLabel(c,label,x+(locked?14:0),y,35,color,width-4);
+  storyLabel(c,label,x,y,35,color,width-4);
   box(c,x-width/2,y+36,width,5,2,active?accent:midnight.track);
 }
 
 function midnightLimit(c,mode,preview){
   for(const [key,x,label,color] of [["bottom",150,"下段だけ",midnight.text],["right",390,"右の４手",midnight.right]]){
     const active=preview?preview===key:mode==="both" || mode===key;
-    midnightCue(c,label,x,active,color,{locked:!active && !preview && mode!=="idle"});
+    midnightCue(c,label,x,active,color);
   }
 }
 

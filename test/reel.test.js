@@ -1904,6 +1904,28 @@ test("Midnight keeps chapter, comparison and final cues consistent when seeking"
   assert.equal(frame(243).labels.get("右の４手"),"#ffad66");
 });
 
+test("Midnight distinguishes destinations and keeps both move labels fixed without locks",()=>{
+  function frame(t){
+    let x;
+    const labels=new Map();
+    drawStory(recordingCanvas({
+      translate(at){x=at},
+      fillText(label){labels.set(label,[x,this.fillStyle])},
+      roundRect(x,y,w,h){assert.ok(w!==20 || h!==16 || y!==745)}
+    }),t,"Midnight");
+    return labels;
+  }
+  const overhead=frame(208);
+  assert.deepEqual(overhead.get("左"),[54,"#52edff"]);
+  assert.deepEqual(overhead.get("奥"),[270,"#52edff"]);
+  assert.deepEqual(overhead.get("手前"),[270,"#a7b2c3"]);
+  for(const t of [243,270,279]){
+    const labels=frame(t);
+    assert.deepEqual(labels.get("下段だけ"),[150,t===270?"#fafafa":"#a7b2c3"]);
+    assert.deepEqual(labels.get("右の４手"),[390,t===270?"#a7b2c3":"#ffad66"]);
+  }
+});
+
 test("Midnight keeps the pair colors on the main board and runs the last sets without pauses",async()=>{
   const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
   const cut=endingTiming("Midnight");

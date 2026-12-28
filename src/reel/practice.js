@@ -9,13 +9,13 @@ const pauses=[
   [171.5,2.5],[172.5,2.5],[173,2],[183,.5],[211.25,5],
   ...checks.map(at=>[at,.5])
 ].sort(([a],[b])=>a-b);
-const hook=6;
-export function practiceCut(ad,short){
+export function practiceCut(ad,version){
+  const short=version==="AF",hook=version==="main"?0:6;
   const at=t=>pauses.reduce((sum,[start,len])=>sum+(start<t?len:0),hook+t);
   const duration=at(short?26.5:272.5);
   function source(time){
-    if(time<2)return {time:53,hook:true};
-    if(time<3)return {time:53+(time-2)*4,hook:true};
+    if(hook && time<2)return {time:53,hook:true};
+    if(hook && time<3)return {time:53+(time-2)*4,hook:true};
     if(time<hook)return {time:269+time-3,hook:true};
     let t=time-hook;
     for(const [start,len] of pauses){
@@ -28,14 +28,14 @@ export function practiceCut(ad,short){
   const landing=t=>at(ad.landing(t));
   const turns=ad.turns.filter(turn=>landing(turn.end)<duration);
   const addedTurns=[
-    ...ad.turns.filter(turn=>turn.end>34.5 && turn.end<=38.5)
-      .map((turn,i)=>({...turn,end:2.25+i/4})),
+    ...hook?ad.turns.filter(turn=>turn.end>34.5 && turn.end<=38.5)
+      .map((turn,i)=>({...turn,end:2.25+i/4})):[],
     ...short?[]:ad.addedTurns.map(turn=>({...turn,end:at(turn.end)}))
   ];
-  return {short,source,at,duration,landing,turns,addedTurns,
+  return {short,hook,source,at,duration,landing,turns,addedTurns,
     frame:time=>ad.frame(source(time).time),
-    goals:[3,...storyGoals.map(landing).filter(t=>t<duration)],
-    breaks:[2,2.5,at(22.5)+2.5,at(40)],
+    goals:[...hook?[3]:[],...storyGoals.map(landing).filter(t=>t<duration)],
+    breaks:[...hook?[2,2.5]:[],at(22.5)+2.5,at(40)],
     accents:short?[]:[at(173),at(183.5)]};
 }
 
@@ -44,7 +44,7 @@ export function practiceCut(ad,short){
 export function practiceTracks(cut,tracks){
   const {at,duration}=cut;
   const lines=[
-    [.05,0,1.96],[3.32,2.26,4.6],
+    ...cut.hook?[[.05,0,1.96],[3.32,2.26,4.6]]:[],
     [at(18),5.38,8.12],[at(21.6),8.86,12.9],
     [at(26.7),13.55,17.28],[at(30.5),17.8,21.06],
     [at(32.5)+.1,21.63,25.99],[at(33.9)+.75,26.68,29.05],

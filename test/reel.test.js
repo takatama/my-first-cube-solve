@@ -291,7 +291,7 @@ test("main cut plays, seeks, finishes and restarts on each phone size",async()=>
     `});
     for(const [width,height] of phones){
       await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
-      await navigate("ja/?t=8&width="+width,"canvas");
+      await navigate("ja/?trial=classic&t=8&width="+width,"canvas");
       await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
       assert.equal(await evaluate('document.querySelector("output").textContent'),"8.0 / 129秒");
       assert.ok(await evaluate(`(()=>{
@@ -502,6 +502,7 @@ test("main playback follows audible time across pauses, resume and seeking",asyn
       AudioContext.prototype.getOutputTimestamp=()=>({contextTime:audible,performanceTime:performance.now()});
     `});
     await navigate("ja/?t=101.5","canvas");
+    assert.equal(await evaluate('document.querySelector("input").max'),"311.5");
     await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
     const position=()=>evaluate('Number(document.querySelector("input").value)');
     await tap("#play");
@@ -1678,5 +1679,21 @@ test("the web lesson offers help for the current chapter and the short cut ends 
     await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"short cut ready");
     assert.equal(await evaluate('document.querySelector("input").max'),"36");
     assert.equal(await evaluate('!!document.querySelector("dialog")'),false);
+  });
+});
+
+test("the default lesson removes only the six-second preview and its audio",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const main=endingTiming("main"),ae=endingTiming("AE");
+  assert.equal(main.duration,311.5);
+  for(let t=0;t<=main.duration;t+=.25)assert.deepEqual(main.source(t),ae.source(t+6));
+  assert.deepEqual(main.goals,ae.goals.slice(1).map(t=>t-6));
+  assert.equal(main.addedTurns.length,ae.addedTurns.length-4);
+  const cues=cut=>voiceTracks(cut).flatMap(([,track])=>track.cues);
+  const expected=cues(ae).filter(c=>c.time>=6);
+  assert.equal(cues(main).length,expected.length);
+  cues(main).forEach(({time,from,to},i)=>{
+    assert.ok(Math.abs(time+6-expected[i].time)<1e-6);
+    assert.deepEqual([from,to],[expected[i].from,expected[i].to]);
   });
 });

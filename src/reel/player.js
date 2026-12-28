@@ -6,7 +6,7 @@ import {storyMusic,rate,mixEnding} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
 const params=new URLSearchParams(location.search);
-const trial=params.get("trial");
+const trial=params.get("trial") || "main";
 const timing=endingTiming(trial);
 const duration=timing?.duration??storyDuration;
 let recordings=[];

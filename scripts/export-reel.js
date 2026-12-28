@@ -11,7 +11,7 @@ import {storyDuration} from "../src/reel/story.js";
 import {storyMusic as music,rate,mixEnding} from "../src/reel/music.js";
 
 const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
-const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":null);
+const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":process.argv.includes("--classic")?null:"main");
 if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|AA|AB|AC|AD|AE|AF]");
 const spokenEnding=endingTiming(trial);
 const duration=spokenEnding?.duration??storyDuration;
@@ -30,7 +30,7 @@ try{
     const ff=spawn("ffmpeg",["-loglevel","error","-f","image2pipe","-framerate",String(fps),"-i","-",
       "-f","f32le","-ar",String(rate),"-ac","1","-i",track,"-c:v","libx264","-threads","4","-crf","16",
       "-preset","fast","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",
-      "-n",process.argv.slice(2).find(arg=>!arg.startsWith("--spoken-ending"))??join(tmpdir(),"miris.mp4")],{stdio:["pipe","inherit","inherit"]});
+      "-n",process.argv.slice(2).find(arg=>!arg.startsWith("--"))??join(tmpdir(),"miris.mp4")],{stdio:["pipe","inherit","inherit"]});
     const done=once(ff,"close");
     try{
       for(let i=0;i<duration*fps;i++){

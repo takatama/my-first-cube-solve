@@ -124,7 +124,7 @@ const yellowCross={...firstSlot,cross:{cues:[
 function withSpare(spareSeconds,bridge,exampleSeconds=0){
   const cross=yellowCross.cross.cues.filter(c=>(exampleSeconds || c.time!==116) && (!bridge || c.time>=106.25));
   return {...finishRecording(spareSeconds,exampleSeconds),slot:firstSlot.slot,spareSeconds,bridge,
-    cross:{cues:cross.map(c=>c.time<106.25?c:{...c,time:c.time+spareSeconds+(c.time>=116?exampleSeconds:0)})},
+    cross:{kind:"cross",cues:cross.map(c=>c.time<106.25?c:{...c,time:c.time+spareSeconds+(c.time>=116?exampleSeconds:0)})},
     spare:{cues:[
       ...bridge?[]:[{time:106.55,from:0,to:2.5},{time:109.25,from:2.9,to:5.56}],
       {time:103.1+spareSeconds,from:7.04,to:9.97},

@@ -1,12 +1,12 @@
 import {chapters,alternatives} from "../locales/ja.js";
 import {story,storyDuration} from "./story.js";
 import {drawStory as draw} from "./render.js";
-import {endingTiming,voiceTracks} from "./narration.js";
+import {defaultTrial,endingTiming,voiceTracks} from "./narration.js";
 import {storyMusic,rate,mixEnding} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
 const params=new URLSearchParams(location.search);
-const trial=params.get("trial") || "main";
+const trial=params.get("trial") || defaultTrial;
 const timing=endingTiming(trial);
 const duration=timing?.duration??storyDuration;
 let recordings=[];

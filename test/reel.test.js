@@ -502,7 +502,7 @@ test("main playback follows audible time across pauses, resume and seeking",asyn
       AudioContext.prototype.getOutputTimestamp=()=>({contextTime:audible,performanceTime:performance.now()});
     `});
     await navigate("ja/?t=101.5","canvas");
-    assert.equal(await evaluate('document.querySelector("input").max'),"314");
+    assert.equal(await evaluate('document.querySelector("input").max'),"301");
     await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
     const position=()=>evaluate('Number(document.querySelector("input").value)');
     await tap("#play");

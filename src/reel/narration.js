@@ -153,6 +153,7 @@ const daisy={...noYellow,cues:noYellow.cues.map(later),lead,duration:noYellow.du
   intro:{cues:[{time:.15,from:0,to:16.21}]}
 };
 
+export const defaultTrial="Midnight";
 const practice=new Map(["main","AE","AF","Midnight"].map(version=>[version,practiceCut(daisy,version)]));
 
 // Keep browser playback and MP4 export on the same list of local recordings.

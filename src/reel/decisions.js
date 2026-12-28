@@ -35,13 +35,14 @@ const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H",ruleSeconds=2.5){
-  const fixed=trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
+  const sides=trial==="S",fixed=sides || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
   const cuts=trial==="H"?original:guided([slotAt,review?6:8],fixed);
   if(trial==="K" || trial==="L"){
     cuts.push(...setupCuts,...(twice?twoLiftCuts:trial==="L"?directCuts:[[72.25,3]]));
     if(focus)cuts.push(...focusCuts);
+    if(sides)cuts.push([83,2]);
     if(fixed){
       // Move the four-second comparison into the first lift's landing.
       for(const [i,[at,length]] of cuts.entries()){
@@ -207,7 +208,7 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const paced=trial==="P",fixed=paced || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
+  const sides=trial==="S",paced=sides || trial==="P",fixed=paced || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const extended=trial==="K" || trial==="L";
   const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
@@ -227,6 +228,7 @@ export function guideDecision(s,t,age,trial="H"){
     }
     guideFixed(s,t,age);
     if(paced)guidePace(s,t,age);
+    if(sides)guideMatches(s,t,age);
   }
 }
 
@@ -605,4 +607,36 @@ function guidePace(s,t,age){
     }else if(t>=101 && t<102)s.limit="bottom";
     else if(s.limit==="both")s.limit="idle";
   }
+}
+
+// Carry the first match on top while looking around the back. Both
+// comparisons finish overhead before the next instruction appears.
+function guideMatches(s,t,age){
+  if(t===87 && age!=null){
+    if(age>=3 && age<4.5)s.title="隣り合う２枚！";
+    return;
+  }
+  if(t<79.5 || t>=84.5)return;
+  const elapsed=age??(t<83?t-83:2+t-83);
+  const overhead=ease(elapsed/.85);
+  if(elapsed>=0){
+    // Continue the pan by 90 degrees, including the y' regrip.
+    const leave=ease((elapsed-2)/1.5);
+    s.camera=[225+45*(overhead+leave)+(t>=84?90*s.fraction:0),28+62*(overhead-leave)];
+  }
+  if(t>=84){
+    s.ring={pieces:["UF","UB"].map(edge=>s.cube.piece(edge)),color:"Y"};
+    return;
+  }
+  s.title=elapsed<0?"横の色、何枚合う？":"向かい合う２枚！";
+  s.hint=elapsed<0?"上段を回して２枚以上探す":elapsed>=1?"残した１か所を右手前に":null;
+  const rings=[];
+  for(const face of ["F","B"]){
+    const edge="U"+face;
+    if(s.cube.sticker(edge,face)!==s.cube.center(face))continue;
+    if(face==="F"?t<80.2:t<81.95)continue;
+    if(face==="F"?t<81.2:elapsed<0)rings.push(edge+":"+face,face+":"+face);
+    else rings.push(edge+":U");
+  }
+  s.attention.pairRings=rings;
 }

@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:["Q","R"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5"})[trial]??"129");
+      assert.equal(info.clips,trial==="B"?0:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1310,4 +1310,47 @@ test("R previews the same gap on both sides of U and reuses the hand badges",asy
   assert.deepEqual(frame(160).labels.get("右の４手"),frame(123).labels.get("右の４手"));
   assert.equal(frame(164).labels.get("下段だけ")[0],.55);
   assert.equal(frame(164).labels.get("右の４手")[0],1);
+});
+
+test("S carries matching side colors onto the same yellow edges before each exchange",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("S"),base=endingTiming("R");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson,"S");
+    return s;
+  }
+  const matched=(time,face)=>{
+    const {cube,attention}=frame(time),edge="U"+face;
+    assert.equal(cube.sticker(edge,face),cube.center(face));
+    assert.ok(attention.pairRings.includes(edge+":"+face));
+    assert.ok(attention.pairRings.includes(face+":"+face));
+    return cube.piece(edge);
+  };
+  const opposite=[matched(128,"F"),matched(130,"B")];
+  assert.ok(frame(130).attention.pairRings.includes("UF:U"));
+  const top=frame(131.5);
+  assert.deepEqual(top.camera,[270,90]);
+  assert.deepEqual(top.attention.pairRings,["UF:U","UB:U"]);
+  assert.deepEqual(frame(133.75).ring.pieces,opposite);
+  const adjacent=[matched(138.5,"R"),matched(138.5,"B")];
+  for(const time of [139.5,141,142,143]){
+    const s=frame(time);
+    assert.deepEqual(s.ring.pieces,adjacent);
+    assert.equal(s.ring.color,"Y");
+  }
+  assert.deepEqual(adjacent.map(p=>frame(143).cube.locate(p)).sort(),["UB","UL"]);
+  let previous=225;
+  for(let i=0;i<=420;i++){
+    const s=frame(130.5+i/120);
+    const grip=i===420?1:s.token==="y'"?s.fraction:0;
+    const yaw=s.camera[0]-90*grip;
+    const step=(yaw-previous+540)%360-180;
+    assert.ok(step>=-1e-6 && step<1,"unexpected camera reversal or jump");
+    previous=yaw;
+  }
+  for(const {end} of cut.turns)assert.equal(cut.landing(end),base.landing(end)+(end>83?2:0));
+  assert.equal(cut.rule.cues[0].time,base.rule.cues[0].time+2);
+  assert.deepEqual(cut.cues.map(c=>c.time),base.cues.map(c=>c.time+2));
 });

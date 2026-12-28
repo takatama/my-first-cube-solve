@@ -55,12 +55,17 @@ const goals=withDecisions(overlappingEnding,"N");
 const fixed=withDecisions(overlappingEnding,"O");
 // Q lets the Japanese rule finish at natural speed before finding the corner.
 const ruleSeconds=6.5;
-const spokenRule=withDecisions(overlappingEnding,"O",ruleSeconds);
-spokenRule.rule={
-  cues:[{time:spokenRule.landing(94.5)+.1,from:0,to:6.32}],
-  extra:ruleSeconds-2.5
-};
+function withRule(trial){
+  const timing=withDecisions(overlappingEnding,trial,ruleSeconds);
+  timing.rule={
+    cues:[{time:timing.landing(94.5)+.1,from:0,to:6.32}],
+    extra:ruleSeconds-2.5
+  };
+  return timing;
+}
+const spokenRule=withRule("O"),matches=withRule("S");
 export function endingTiming(trial){
+  if(trial==="S")return matches;
   if(trial==="Q" || trial==="R")return spokenRule;
   if(trial==="O" || trial==="P")return fixed;
   if(trial==="N")return goals;

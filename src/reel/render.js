@@ -308,7 +308,7 @@ function startFrame(canvas,compact){
 }
 
 export function drawStory(canvas,time,trial){
-  const simple=trial==="R";
+  const matches=trial==="S",simple=trial==="R" || matches;
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";
@@ -316,7 +316,7 @@ export function drawStory(canvas,time,trial){
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
-  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,trial);
+  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,matches?"S":trial);
   if(simple && t>=75 && t<=75.75)previewGap(state,t,lesson);
   if(rule && state.limit==="both"){
     state.title=lesson<2.25?"持ち替えない":"使うのはこの２つ";

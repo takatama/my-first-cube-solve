@@ -11,15 +11,18 @@ const pauses=[
   ...checks.map(at=>[at,.5])
 ].sort(([a],[b])=>a-b);
 export function practiceCut(ad,version){
-  const short=version==="AF",hook=version==="main"?0:6;
-  const at=t=>pauses.reduce((sum,[start,len])=>sum+(start<t?len:0),hook+t);
+  const midnight=version==="Midnight",short=version==="AF",hook=version==="main" || midnight?0:6;
+  // Trim only stationary parts of the cross introduction and the alternate
+  // result. Keep the first corner checks, then let Step 7 run continuously.
+  const edits=midnight?[...pauses.filter(([t])=>t<246),[125.75,-2.5],[149.5,-2.5]].sort(([a],[b])=>a-b):pauses;
+  const at=t=>edits.reduce((sum,[start,len])=>sum+(start<t?Math.max(start-t,len):0),hook+t);
   const duration=at(short?26.5:272.5);
   function source(time){
     if(hook && time<2)return {time:53,hook:true};
     if(hook && time<3)return {time:53+(time-2)*4,hook:true};
     if(time<hook)return {time:269+time-3,hook:true};
     let t=time-hook;
-    for(const [start,len] of pauses){
+    for(const [start,len] of edits){
       if(t<start)break;
       if(t<start+len)return {time:start,paused:true};
       t-=len;
@@ -33,7 +36,7 @@ export function practiceCut(ad,version){
       .map((turn,i)=>({...turn,end:2.25+i/4})):[],
     ...short?[]:ad.addedTurns.map(turn=>({...turn,end:at(turn.end)}))
   ];
-  return {short,hook,source,at,duration,landing,turns,addedTurns,
+  return {midnight,short,hook,source,at,duration,landing,turns,addedTurns,
     frame:time=>ad.frame(source(time).time),
     goals:[...hook?[3]:[],...storyGoals.map(landing).filter(t=>t<duration)],
     breaks:[...hook?[2,2.5]:[],at(22.5)+2.5,at(40)],
@@ -58,7 +61,14 @@ export function practiceTracks(cut,tracks){
   const cues=lines.filter(([time])=>time<duration).map(([time,from,to])=>({time,from,to}));
   const result=[[new URL("./practice-ja.wav",import.meta.url),{cues}]];
   for(const [url,track] of tracks){
-    const shifted=track.cues.map(c=>({...c,time:at(c.time)})).filter(c=>c.time<duration);
+    let lines=track.cues;
+    if(cut.midnight && url.pathname.endsWith("/bridge-ja.wav")){
+      // Join two complete phrases at the original breaths.
+      const [intro]=lines;
+      lines=[{...intro,to:4.1},{...intro,time:intro.time+4.65,from:7.15}];
+    }
+    if(cut.midnight && url.pathname.endsWith("/no-yellow-ja.wav"))lines=lines.slice(0,2);
+    const shifted=lines.map(c=>({...c,time:at(c.time)})).filter(c=>c.time<duration);
     if(shifted.length)result.push([url,{cues:shifted}]);
   }
   if(!cut.short){

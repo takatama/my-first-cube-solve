@@ -153,7 +153,7 @@ const daisy={...noYellow,cues:noYellow.cues.map(later),lead,duration:noYellow.du
   intro:{cues:[{time:.15,from:0,to:16.21}]}
 };
 
-const practice=new Map(["main","AE","AF"].map(version=>[version,practiceCut(daisy,version)]));
+const practice=new Map(["main","AE","AF","Midnight"].map(version=>[version,practiceCut(daisy,version)]));
 
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
@@ -175,7 +175,7 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
-  if(["D1a","D1b","D1c","D1d","Teal","Midnight"].includes(trial))return practice.get("main");
+  if(["D1a","D1b","D1c","D1d","Teal"].includes(trial))return practice.get("main");
   if(practice.has(trial))return practice.get(trial);
   if(trial==="AD")return daisy;
   if(["AA","AB","AC"].includes(trial))return noYellow;

@@ -1801,8 +1801,10 @@ test("Midnight preserves overlays and slot cues across all chapters, D1d and Tea
     }),time,trial);
     return values;
   }
-  for(let t=0;t<314;t+=.25){
-    const main=overlays(t,"main");
+  const night=endingTiming("Midnight");
+  for(let t=0;t<night.duration;t+=.25){
+    const offset=(t>=149.25?2.5:0)+(t>=174?2.5:0)+[280.5,281.5,282.5,294.5].filter(at=>t>=at).length*.5;
+    const main=overlays(t+offset,"main");
     assert.ok(main.length>0);
     if(t>=53.5 && t<148){
       assert.deepEqual(overlays(t,"D1d"),main,"at "+t);
@@ -1872,8 +1874,8 @@ test("Midnight accents one beat at each landing and counts inserted pairs",()=>{
 
 test("Midnight keeps chapter, comparison and final cues consistent when seeking",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
-  assert.equal(endingTiming("Midnight"),endingTiming("main"));
-  function frame(t){
+  assert.equal(endingTiming("Midnight").duration,307);
+  function frame(t,aside=false){
     let background,shape,done=0;
     const labels=new Map(),colors=[];
     drawStory(recordingCanvas({
@@ -1886,18 +1888,49 @@ test("Midnight keeps chapter, comparison and final cues consistent when seeking"
       },
       fillText(label){labels.set(label,this.fillStyle)}
     }),t,"Midnight");
-    assert.equal(background,"#101829");
+    assert.equal(background,aside?"#442c3d":"#101829");
     return {done,labels,colors};
   }
   for(const [i,t] of [0,35,75,154,192,240,300].entries()){
     assert.ok([...frame(t).labels.keys()][0].startsWith("STEP "+(i+1)+"　"));
     assert.equal(frame(t).done,i);
   }
-  assert.equal(new Set(frame(311.2).colors).size,6);
-  assert.equal(frame(310.4).colors.length,0);
-  assert.equal(frame(310.5).done,7);
-  assert.ok(frame(169).labels.has("別の配置"));
-  assert.equal(frame(161).labels.get("左の４手"),"#52edff");
-  assert.equal(frame(202).labels.get("上を左へ"),"#52edff");
-  assert.equal(frame(248).labels.get("右の４手"),"#ffad66");
+  assert.equal(new Set(frame(304.2).colors).size,6);
+  assert.equal(frame(303.4).colors.length,0);
+  assert.equal(frame(303.5).done,7);
+  assert.ok(frame(169,true).labels.has("別の配置"));
+  assert.equal(frame(159,true).labels.get("左の４手"),"#52edff");
+  assert.equal(frame(197).labels.get("上を左へ"),"#52edff");
+  assert.equal(frame(243).labels.get("右の４手"),"#ffad66");
+});
+
+test("Midnight keeps the pair colors on the main board and runs the last sets without pauses",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const cut=endingTiming("Midnight");
+  function frame(t){
+    const pair=[],titles=[];
+    let chip;
+    drawStory(recordingCanvas({
+      beginPath(){chip=false},
+      roundRect(x,y,w,h){chip=y===116 && w===24 && h===24},
+      fill(){if(chip)pair.push(this.fillStyle)},
+      fillText(label){titles.push(label)}
+    }),t,"Midnight");
+    return {pair,titles};
+  }
+  assert.deepEqual(frame(65).pair,["#00d59a","#ff801b"]);
+  assert.deepEqual(frame(84).pair,[]);
+  assert.deepEqual(frame(101).pair,["#ff801b","#146eff"]);
+  assert.deepEqual(frame(132).pair,["#146eff","#ff3449"]);
+  assert.deepEqual(frame(145).pair,[]);
+  assert.ok(frame(173.5).titles.includes("中段へ！"));
+  assert.ok(frame(245).titles.includes("黄色は下？"));
+  for(const [start,end] of [[279.5,283.5],[293.5,295.5]]){
+    for(let t=start;t<end;t+=.125){
+      assert.ok(!cut.source(t).paused);
+      assert.ok(frame(t).titles.includes("黄色が下を向くまで"));
+    }
+  }
+  const cues=voiceTracks(cut).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
+  for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??cut.duration)+.001,"at "+c.time);
 });

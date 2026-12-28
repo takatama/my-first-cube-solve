@@ -389,10 +389,14 @@ const lightTheme={background:paper,text:black,accent:blue,track:"#c3c2c1",muted:
 function matteHeader(c,state,aside,goals,elapsed){
   const {background,text,accent,track}=state.theme;
   const night=state.theme===midnight;
-  c.fillStyle=aside && !night?"#fff1dc":background;c.fillRect(0,0,540,960);
+  c.fillStyle=aside?(night?"#442c3d":"#fff1dc"):background;c.fillRect(0,0,540,960);
   if(aside)storyLabel(c,state.task??"黄色を上げる",270,128,30,text);
   else{
-    storyLabel(c,"STEP "+state.step+"　"+chapters[state.step-1],178,128,25,text,248);
+    const pairs=night && state.step===3;
+    const pair=pairs && elapsed>=56.5 && elapsed<143.75
+      ? elapsed<98.5?"GO":elapsed<116?"OB":"BR" : null;
+    storyLabel(c,"STEP "+state.step+"　"+chapters[state.step-1],pairs?144:178,128,25,text,pairs?205:248);
+    if(pair)for(let i=0;i<2;i++)box(c,258+26*i,116,24,24,5,matteColors[pair[i]]);
     for(let i=0;i<7;i++){
       // The first two pair chimes are milestones inside Step 3.
       const age=night?elapsed-goals[i<2?i:i+2]:Infinity;
@@ -459,9 +463,10 @@ function guideDaisy(state,time){
 export function drawStory(canvas,time,trial){
   const contrast=trial==="D1b";
   const night=trial==="Midnight",dark=night || trial==="Teal";
+  const cut=endingTiming(trial);
   if(dark)trial="D1d";
   const preview=["D1a","D1b","D1c","D1d"].includes(trial) ? trial : null;
-  const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
+  const source=cut?.source?.(time),elapsed=time;
   if(source){trial="AD";time=source.time;}
   const timing=source?endingTiming("AD"):cut;
   const intro=timing?.intro && time<1.5+timing.lead;
@@ -532,6 +537,8 @@ export function drawStory(canvas,time,trial){
     if(t<2)state.ring={pieces:["BW"],color:"W"};
   }
   if(source)guidePractice(state,source,elapsed);
+  if(night && pickup!=null && state.title==="黄色が中段に来た！")state.title="中段へ！";
+  if(night && state.step===7 && state.limit==="right" && source.time>=241 && t<118)state.title="黄色が下を向くまで";
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const compactHeader=compact && !source;
 

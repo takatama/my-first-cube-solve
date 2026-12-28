@@ -1912,7 +1912,7 @@ test("Midnight keeps the pair colors on the main board and runs the last sets wi
     let chip;
     drawStory(recordingCanvas({
       beginPath(){chip=false},
-      roundRect(x,y,w,h){chip=y===116 && w===24 && h===24},
+      roundRect(x,y,w,h){chip=y===693 && w===36 && h===36},
       fill(){if(chip)pair.push(this.fillStyle)},
       fillText(label){titles.push(label)}
     }),t,"Midnight");
@@ -1938,6 +1938,28 @@ test("Midnight keeps the pair colors on the main board and runs the last sets wi
   }
   const cues=voiceTracks(cut).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
   for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??cut.duration)+.001,"at "+c.time);
+});
+
+test("Midnight joins each pair on beat four and lands it in the matching check",()=>{
+  function chips(time){
+    const shapes=[];
+    drawStory(recordingCanvas({
+      roundRect(x,y,w,h){
+        if(y>680 && y<757 && w===h && w<=41)shapes.push({x:x+w/2,y:y+h/2,w});
+      }
+    }),time,"Midnight");
+    return shapes;
+  }
+  for(const [i,[join,insert]] of [[82,91.5],[109.75,115],[136.5,141.75]].entries()){
+    const before=chips(join-.2),after=chips(join);
+    assert.deepEqual(before.map(s=>s.x),[238,302]);
+    assert.deepEqual(after.map(s=>s.x),[250,290]);
+    assert.ok(chips(join+.08)[0].w>after[0].w);
+    const last=chips(insert-.001);
+    assert.ok(last.every(s=>Math.abs(s.x-(196+74*i))<1 && s.y>756 && s.w<1));
+    assert.equal(last.length,2);
+    assert.deepEqual(chips(insert),[]);
+  }
 });
 
 test("Midnight trims both yellow cross lines even when the build renames the WAVs",async()=>{

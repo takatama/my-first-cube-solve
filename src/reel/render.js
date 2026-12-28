@@ -347,7 +347,7 @@ function drawRhythm(c,age,left){
     const settle=ease(hit/.20);
     const scale=1+.12*ease(phase/.18)-.20*load+.49*pop-.45*settle+.04*ease((hit-.2)/.10);
     c.save();
-    c.translate(120+100*i,770-8*(pop-settle));
+    c.translate(120+100*i,802-8*(pop-settle));
     if(hit>=0 && hit<.26){
       c.save();c.globalAlpha*=.65*(1-ease(hit/.26));
       c.beginPath();c.arc(0,0,45+15*ease(hit/.26),0,2*Math.PI);
@@ -360,6 +360,36 @@ function drawRhythm(c,age,left){
     c.restore();
   }
   c.restore();
+}
+
+// Keep the two shared colors below the cube. The white sticker is tracked
+// on the board. Use the same landings as the taps, even on a direct seek.
+const pairCues=[
+  {from:56.5,colors:"GO",join:48},
+  {from:98.5,colors:"OB",join:57.25},
+  {from:116,colors:"BR",join:68}
+];
+function drawPairCue(c,cut,elapsed){
+  const i=pairCues.findLastIndex(pair=>elapsed>=pair.from);
+  if(i<0)return;
+  const {colors,join}=pairCues[i];
+  const age=elapsed-cut.goals[2+i];
+  if(age>=0){
+    if(age>=.98)return;
+    drawChecks(c,i+1,age);
+    return true;
+  }
+  const hit=elapsed-cut.landing(join);
+  const gap=32-12*ease((hit+.16)/.16);
+  const pulse=ease(hit/.08)-ease((hit-.08)/.16);
+  // Shrink into the position of the new check on the last turn.
+  const insert=ease((age+.18)/.18);
+  const size=36*(1+.12*pulse)*(1-insert);
+  const x=270+74*(i-1)*insert,y=711+46*insert;
+  for(const side of [-1,1]){
+    const dx=side*gap*(1-insert);
+    box(c,x+dx-size/2,y-size/2,size,size,size/6,matteColors[colors[side<0?0:1]]);
+  }
 }
 
 // One check for a chapter, three for the individual pairs.
@@ -392,11 +422,7 @@ function matteHeader(c,state,aside,goals,elapsed){
   c.fillStyle=aside?(night?"#442c3d":"#fff1dc"):background;c.fillRect(0,0,540,960);
   if(aside)storyLabel(c,state.task??"黄色を上げる",270,128,30,text);
   else{
-    const pairs=night && state.step===3;
-    const pair=pairs && elapsed>=56.5 && elapsed<143.75
-      ? elapsed<98.5?"GO":elapsed<116?"OB":"BR" : null;
-    storyLabel(c,"STEP "+state.step+"　"+chapters[state.step-1],pairs?144:178,128,25,text,pairs?205:248);
-    if(pair)for(let i=0;i<2;i++)box(c,258+26*i,116,24,24,5,matteColors[pair[i]]);
+    storyLabel(c,"STEP "+state.step+"　"+chapters[state.step-1],178,128,25,text,248);
     for(let i=0;i<7;i++){
       // The first two pair chimes are milestones inside Step 3.
       const age=night?elapsed-goals[i<2?i:i+2]:Infinity;
@@ -570,21 +596,20 @@ export function drawStory(canvas,time,trial){
   if(night && state.limit)return midnightLimit(c,state.limit,state.previewMove);
   if(simple && state.limit)return drawChoice(c,null,state.previewMove??state.limit);
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
-  if(night && state.step===3){
+  const pairScene=night && state.step===3;
+  if(pairScene){
+    if(drawPairCue(c,cut,elapsed))return;
     for(const start of [34.5,44]){
       const age=t-start;
       if(age>=-.75 && age<4.46)return drawRhythm(c,age,start===44);
     }
-    const pairs=cut.goals.slice(2,5);
-    const count=pairs.filter(at=>at<=elapsed).length;
-    const age=count?elapsed-pairs[count-1]:Infinity;
-    if(age<.98)return drawChecks(c,count,age);
   }
+  const handY=pairScene?777:749;
   // This cutaway fixes the empty slot at front right. There is no side to choose.
   if(night && pickup!=null && state.choice)return matteHand(c,false,270,749,1,state.theme);
   if(state.matte && state.choice){
     const {left,progress}=state.choice;
-    for(const side of [true,false])matteHand(c,side,side?150:390,749,progress<.5?null:Number(side===left),state.theme);
+    for(const side of [true,false])matteHand(c,side,side?150:390,handY,progress<.5?null:Number(side===left),state.theme);
     return;
   }
   if(state.choice)return drawChoice(c,state.choice);
@@ -611,7 +636,7 @@ export function drawStory(canvas,time,trial){
     else drawClear(c,state.clearAge,compact);
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
-    if(state.matte)return matteHand(c,state.hand.left,270,749,1,state.theme);
+    if(state.matte)return matteHand(c,state.hand.left,270,handY,1,state.theme);
     drawHand(c,state,short);
     if(short && trial==="D"){
       for(let i=0;i<4;i++){
@@ -622,7 +647,7 @@ export function drawStory(canvas,time,trial){
       }
     }
   }else if(state.hint){
-    if(state.matte)return storyLabel(c,state.hint,270,745,30,state.theme.text);
+    if(state.matte)return storyLabel(c,state.hint,270,handY-4,30,state.theme.text);
     const width=Math.min(480,state.hint.length*30+40);
     box(c,270-width/2,715,width,65,20,ink);
     storyLabel(c,state.hint,270,745,30,cream,width-28);

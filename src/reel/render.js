@@ -330,27 +330,86 @@ function drawProgress(c,step,count,compact,task){
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
 
+const midnight={background:"#101829",text:"#fafafa",accent:"#52edff",right:"#ffad66",track:"#3b465c",muted:"#a7b2c3"};
+const handColor=(theme,left)=>left ? theme.accent : theme.right??theme.accent;
+
+// The four notes sound at the ends of turns, one second apart. Use story
+// time even after a seek so the previous digit can settle over the next cue.
+function drawRhythm(c,age,left){
+  const accent=handColor(midnight,left);
+  c.save();
+  c.globalAlpha=ease((age+.75)/.18)*ease((4.46-age)/.18);
+  for(let i=0;i<4;i++){
+    const phase=age-i,hit=phase-1;
+    const active=age>=(i===0?0:i+.14) && age<i+1.14;
+    const load=ease((phase-.68)/.16);
+    const pop=ease((hit+.16)/.16);
+    const settle=ease(hit/.20);
+    const scale=1+.12*ease(phase/.18)-.20*load+.49*pop-.45*settle+.04*ease((hit-.2)/.10);
+    c.save();
+    c.translate(120+100*i,770-8*(pop-settle));
+    if(hit>=0 && hit<.26){
+      c.save();c.globalAlpha*=.65*(1-ease(hit/.26));
+      c.beginPath();c.arc(0,0,45+15*ease(hit/.26),0,2*Math.PI);
+      c.strokeStyle=accent;c.lineWidth=2;c.stroke();c.restore();
+    }
+    c.scale(scale,scale);
+    c.beginPath();c.arc(0,0,31,0,2*Math.PI);
+    c.fillStyle=active?accent:hit>=0?midnight.track:paper;c.fill();
+    storyLabel(c,String(i+1),0,0,39,hit>=.14?paper:midnight.background);
+    c.restore();
+  }
+  c.restore();
+}
+
+// Three checks correspond to the three inserted pairs, not the seven chapters.
+function drawPairResult(c,count,age){
+  c.save();
+  c.globalAlpha=ease((.98-age)/.18);
+  for(let i=0;i<3;i++){
+    const done=i<count,latest=i===count-1;
+    c.save();c.translate(196+74*i,757);
+    const pulse=latest?ease(age/.089)-ease((age-.089)/.178):0;
+    c.scale(1+.18*pulse,1+.18*pulse);
+    c.beginPath();c.arc(0,0,23,0,2*Math.PI);
+    c.lineWidth=3;c.strokeStyle=midnight.track;
+    if(done){
+      c.fillStyle=paper;c.fill();
+      c.beginPath();c.moveTo(-10,0);c.lineTo(-3,7);c.lineTo(11,-7);
+      c.lineWidth=4;c.lineCap=c.lineJoin="round";c.strokeStyle=midnight.background;
+    }
+    c.stroke();c.restore();
+  }
+  c.restore();
+}
+
 const teal={background:"#09535b",text:"#fafafa",accent:"#52edff",track:"#497e83",muted:"#b0cbcf"};
 const lightTheme={background:paper,text:black,accent:blue,track:"#c3c2c1",muted:"#77777e"};
 
 function matteHeader(c,state,aside){
   const {background,text,accent,track}=state.theme;
-  c.fillStyle=aside?"#fff1dc":background;c.fillRect(0,0,540,960);
+  const night=state.theme===midnight;
+  c.fillStyle=aside && !night?"#fff1dc":background;c.fillRect(0,0,540,960);
   if(aside)storyLabel(c,state.task,270,128,30,text);
   else{
     storyLabel(c,"STEP 3　"+chapters[2],178,128,25,text,248);
-    for(let i=0;i<7;i++)box(c,327+23*i,124,19,7,4,i<state.count?accent:track);
+    for(let i=0;i<7;i++)box(c,327+23*i,124,19,7,4,i<state.count?(night?text:accent):track);
   }
   const title=state.title;
   if(!title)return;
   const size=Math.min(59,448/title.length);
+  if(night && /^[左右]/.test(title)){
+    storyLabel(c,title[0],270-size*(title.length-1)/2,205,size,handColor(midnight,title[0]==="左"));
+    return storyLabel(c,title.slice(1),270+size/2,205,size,text);
+  }
   const side=title.match(/[左右]$/)?.[0];
   if(!side)return storyLabel(c,title,270,205,size,text);
   storyLabel(c,title.slice(0,-1),270-size/2,205,size,text);
-  storyLabel(c,side,270+size*(title.length-1)/2,205,size,accent);
+  storyLabel(c,side,270+size*(title.length-1)/2,205,size,handColor(state.theme,side==="左"));
 }
 
-function matteHand(c,left,x,y,strength,{text,accent,track,muted}=lightTheme){
+function matteHand(c,left,x,y,strength,theme=lightTheme){
+  const {text,track,muted}=theme,accent=handColor(theme,left);
   const color=strength===1?accent:strength===0?muted:text;
   storyLabel(c,handName(left),x,y,35,color,194);
   box(c,x-99,y+36,198,5,2,strength===1?accent:track);
@@ -387,7 +446,7 @@ function guideDaisy(state,time){
 
 export function drawStory(canvas,time,trial){
   const contrast=trial==="D1b";
-  const dark=trial==="Teal";
+  const night=trial==="Midnight",dark=night || trial==="Teal";
   if(dark)trial="D1d";
   const preview=["D1a","D1b","D1c","D1d"].includes(trial) ? trial : null;
   const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
@@ -465,7 +524,7 @@ export function drawStory(canvas,time,trial){
   const compactHeader=compact && !source;
 
   state.matte=state.step===3 ? preview : null;
-  if(state.matte)state.theme=dark && !aside ? teal : lightTheme;
+  if(state.matte)state.theme=night ? midnight : dark && !aside ? teal : lightTheme;
   if(state.matte && contrast){
     // Fade around each pair on the story clock, independent of narration holds.
     const [start,end]=t<54 ? [31.5,53.25] : t<60 ? [54.5,58.5] : [62.25,69.25];
@@ -490,6 +549,16 @@ export function drawStory(canvas,time,trial){
   if(aside)c.restore();
   if(simple && state.limit)return drawChoice(c,null,state.previewMove??state.limit);
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
+  if(state.theme===midnight){
+    for(const start of [34.5,44]){
+      const age=t-start;
+      if(age>=-.75 && age<4.46)return drawRhythm(c,age,start===44);
+    }
+    const pairs=cut.goals.slice(2,5);
+    const count=pairs.filter(at=>at<=elapsed).length;
+    const age=count?elapsed-pairs[count-1]:Infinity;
+    if(age<.98)return drawPairResult(c,count,age);
+  }
   if(state.matte && state.choice){
     const {left,progress}=state.choice;
     for(const side of [true,false])matteHand(c,side,side?150:390,749,progress<.5?null:Number(side===left),state.theme);
@@ -604,11 +673,12 @@ function drawChoice(c,choice,mode){
   }
 }
 
-function drawExamples(c,{examples:age,slots,pairs,matte,dimOthers},trial){
+function drawExamples(c,{examples:age,slots,pairs,matte,dimOthers,theme},trial){
   const review=trial!=="I";
   const source=trial==="O" || trial==="P"?"N":trial;
   for(const left of [true,false]){
-    const x=left?142:398;
+    const offset=theme===midnight?8*(1-ease((age-(slots?3:0))/.24)):0;
+    const x=left?142-offset:398+offset;
     c.save();c.translate(x,472);c.scale(.63,.63);
     if(pairs)drawCube(c,{...pairExample(left,age,source),matte,dimOthers},0);
     else if(slots){
@@ -618,7 +688,7 @@ function drawExamples(c,{examples:age,slots,pairs,matte,dimOthers},trial){
     }else drawCube(c,liftExample(left,age,trial),ease((age-3)/.3));
     c.restore();
     if(pairs && age<1.5 || slots && age<(review?4.5:5))continue;
-    if(matte){matteHand(c,left,x,674,1);continue;}
+    if(matte){matteHand(c,left,x,674,1,theme);continue;}
     box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");
     storyLabel(c,handName(left),x,674,34,left?cream:ink);
   }

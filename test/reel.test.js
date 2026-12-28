@@ -1788,7 +1788,7 @@ test("D1c keeps the cross and solved slots bright at each landing",async()=>{
   }
 });
 
-test("D1d and Teal preserve the main sticker overlays and slot cues through Step 3",async()=>{
+test("D1d, Teal and Midnight preserve the main sticker overlays and slot cues through Step 3",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
   assert.equal(endingTiming("D1d"),endingTiming("main"));
   function overlays(time,trial){
@@ -1806,6 +1806,7 @@ test("D1d and Teal preserve the main sticker overlays and slot cues through Step
     assert.ok(main.length>0);
     assert.deepEqual(overlays(t,"D1d"),main,"at "+t);
     assert.deepEqual(overlays(t,"Teal"),main,"at "+t);
+    assert.deepEqual(overlays(t,"Midnight"),main,"at "+t);
   }
 });
 
@@ -1821,4 +1822,48 @@ test("Teal keeps the comparison warm and changes only Step 3 main scenes",async(
   assert.equal(background(84),"#fff1dc");
   assert.equal(background(115.5),"#09535b");
   for(const time of [30,180])assert.notEqual(background(time),"#09535b");
+});
+
+test("Midnight accents one beat at each landing and counts inserted pairs",()=>{
+  function frame(time){
+    const beats=[],labels=new Map();
+    let size,radius,checks=0;
+    drawStory(recordingCanvas({
+      scale(x){size=x},
+      beginPath(){radius=null},
+      arc(x,y,r){radius=r},
+      fill(){
+        if(radius===31)beats.push({size,color:this.fillStyle});
+        if(radius===23)checks++;
+      },
+      fillText(text){labels.set(text,this.fillStyle)}
+    }),time,"Midnight");
+    return {beats,checks,labels};
+  }
+  for(const [start,color] of [[64,"#ffad66"],[78,"#52edff"]]){
+    for(let i=0;i<4;i++){
+      const t=start+i+1;
+      const {beats}=frame(t);
+      assert.equal(beats.length,4);
+      assert.equal(beats[i].color,color);
+      assert.ok(beats[i].size>1.35);
+      assert.ok(frame(t-.1).beats[i].size<beats[i].size);
+      assert.ok(frame(t+.1).beats[i].size<beats[i].size);
+      if(i<3)for(const dt of [.1,.2]){
+        const after=frame(t+dt).beats;
+        assert.equal(after.filter(b=>b.color===color).length,1);
+        assert.equal(after[dt<.14?i:i+1].color,color);
+      }
+    }
+    assert.equal(frame(start+4.5).beats.length,0);
+  }
+  for(const t of [85,96]){
+    const {labels}=frame(t);
+    assert.equal(labels.get("左の４手"),"#52edff");
+    assert.equal(labels.get("右の４手"),"#ffad66");
+  }
+  for(const [i,t] of [91.5,115,141.75].entries()){
+    assert.equal(frame(t-.05).checks,0);
+    assert.equal(frame(t+.05).checks,i+1);
+  }
 });

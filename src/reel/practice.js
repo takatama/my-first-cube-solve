@@ -2,23 +2,28 @@ import {storyGoals} from "./story.js";
 
 // Source seconds in AD. Insert only on a settled board. A turn lands
 // before its pause, while the next move starts after it.
-const checks=[108.25,109.25,212.5,213.5,214.5,215.5,246,247,248,260];
-const pauses=[
-  [18.75,1],[22.5,2.5],[30.5,3],[32.5,2.5],[33.9,3],
-  [91.5,2],[107.25,3.5],[147.65,4],
-  [171.5,2.5],[172.5,2.5],[173,2],[183,.5],[211.25,5],
-  ...checks.map(at=>[at,.5])
-].sort(([a],[b])=>a-b);
+const checks=[212.5,213.5,214.5,215.5,246,247,248,260];
+function pauses(midnight){
+  const exchange=midnight?2:2.5;
+  return [
+    [18.75,1],[22.5,2.5],[30.5,2.5],[32.5,2.5],[33.9,2.5],
+    [88.5,1],[89.45,1],[91.5,midnight?1:1.5],[107.25,midnight?3:3.5],
+    [111.5,1.5],[112.95,2],[116.45,2],[147.65,3.5],
+    [171.5,exchange],[172.5,exchange],[173,2],[183,.5],[211.49,3],
+    ...(midnight?[[125.75,-2.5],[132,-2],[149.5,-2.5]]:checks.map(at=>[at,.5]))
+  ].sort(([a],[b])=>a-b);
+}
 export function practiceCut(ad,version){
-  const short=version==="AF",hook=version==="main"?0:6;
-  const at=t=>pauses.reduce((sum,[start,len])=>sum+(start<t?len:0),hook+t);
+  const midnight=version==="Midnight",short=version==="AF",hook=version==="main" || midnight?0:6;
+  const edits=pauses(midnight);
+  const at=t=>edits.reduce((sum,[start,len])=>sum+(start<t?Math.max(start-t,len):0),hook+t);
   const duration=at(short?26.5:272.5);
   function source(time){
     if(hook && time<2)return {time:53,hook:true};
     if(hook && time<3)return {time:53+(time-2)*4,hook:true};
     if(time<hook)return {time:269+time-3,hook:true};
     let t=time-hook;
-    for(const [start,len] of pauses){
+    for(const [start,len] of edits){
       if(t<start)break;
       if(t<start+len)return {time:start,paused:true};
       t-=len;
@@ -32,7 +37,7 @@ export function practiceCut(ad,version){
       .map((turn,i)=>({...turn,end:2.25+i/4})):[],
     ...short?[]:ad.addedTurns.map(turn=>({...turn,end:at(turn.end)}))
   ];
-  return {short,hook,source,at,duration,landing,turns,addedTurns,
+  return {midnight,short,hook,source,at,duration,landing,turns,addedTurns,
     frame:time=>ad.frame(source(time).time),
     goals:[...hook?[3]:[],...storyGoals.map(landing).filter(t=>t<duration)],
     breaks:[...hook?[2,2.5]:[],at(22.5)+2.5,at(40)],
@@ -48,17 +53,40 @@ export function practiceTracks(cut,tracks){
     [at(18),5.38,8.12],[at(21.6),8.86,12.9],
     [at(26.7),13.55,17.28],[at(30.5),17.8,21.06],
     [at(32.5)+.1,21.63,25.99],[at(33.9)+.75,26.68,29.05],
-    [at(91.25),29.7,33.05],[at(95.8),33.62,36.08],
+    [at(91.5),30.87,33.05],[at(95.8),33.62,36.08],
     [at(101.65),36.65,39.28],[at(106.55),39.88,43.5],
     [at(147.65),44,47.56],
     [at(171.5),48.1,50.13],[at(172.5)+.1,50.4,52.55],[at(173)+.1,52.8,54.64],
-    [at(211.25),55.15,60.09],[at(269)+.67,60.62,62.47]
+    [at(209.25),55.15,60.09],[at(269)+.67,60.62,62.47]
   ];
   const cues=lines.filter(([time])=>time<duration).map(([time,from,to])=>({time,from,to}));
   const result=[[new URL("./practice-ja.wav",import.meta.url),{cues}]];
   for(const [url,track] of tracks){
-    const shifted=track.cues.map(c=>({...c,time:at(c.time)})).filter(c=>c.time<duration);
+    let lines=track.cues;
+    if(cut.midnight && track.kind==="bridge"){
+      // Join two complete phrases at the original breaths.
+      const [intro]=lines;
+      lines=[{...intro,to:4.1},{...intro,time:intro.time+4.65,from:7.15}];
+    }
+    if(cut.midnight && track.kind==="cross"){
+      // The title gives the condition. Keep “右の４手” after the breath.
+      const [lift,...rest]=lines;
+      lines=[{...lift,from:4.68},...rest];
+    }
+    if(cut.midnight && track.kind==="pickup")lines=lines.slice(0,2);
+    const shifted=lines.map(c=>({...c,time:at(c.time)})).filter(c=>c.time<duration);
     if(shifted.length)result.push([url,{cues:shifted}]);
+  }
+  if(!cut.short){
+    const guidance=[
+      [87.55,0,2.22],[89,2.61,4.49],
+      [110.9,5.03,7.9],[112.3,8.43,12.1],
+      [115.55,12.62,16.2],
+      [188.25,16.58,18.8]
+    ];
+    result.push([new URL("./pairs-ja.wav",import.meta.url),{
+      cues:guidance.map(([time,from,to])=>({time:at(time),from,to}))
+    }]);
   }
   return result;
 }
@@ -69,7 +97,7 @@ function mark(s,face,match){
   s.emphasis=match?1:.8;
 }
 
-export function guidePractice(s,{time:t,paused,hook},elapsed){
+export function guidePractice(s,{time:t,paused,hook},elapsed,midnight){
   if(hook){
     s.task="MirIS";
     s.title=elapsed<3?"この４手、覚えられる？":"６面そろえよう";
@@ -87,27 +115,36 @@ export function guidePractice(s,{time:t,paused,hook},elapsed){
     s.hint=t<33.9?"下の２段を一緒に回す":"緑の面を半回転";
     if(paused)mark(s,"R",t===33.9);
   }
-  if(t>=35.25 && t<39)s.title=t<37.35?"オレンジも半回転":t<38.15?"赤を合わせる":"赤も半回転";
+  if(t>=35.25 && t<37.35)s.title="オレンジも半回転";
+  if(t>=37.35 && t<39)s.title=midnight?"赤を合わせて半回転":t<38.15?"赤を合わせる":"赤も半回転";
+  if(t>=87.5 && t<91.25)s.title=t<89?"２組目はオレンジと青":"角の白を下へ";
   if(t>=91.25 && t<92.5)s.title="下の角はどっち？";
   if(t>=101.5 && t<103.25)s.title="青と赤を探そう";
+  if(t>=110.9 && t<112.25)s.title="青をセンターに";
+  if(t>=112.25 && t<115)s.title="下の角は右";
+  if(t>=115.5 && t<118.25)s.title="手前の白は左";
   if(t>=147.65 && t<147.75){
     s.title="真上も黄色ならよける";
     s.attention={bright:["UR:U"],pairRings:["UR:U"],columnsOnly:true};
     s.target=null;
   }
   if(t>=163 && t<166.5)s.hint="４枚合えば次へ";
-  if(t>=171.5 && t<174 || t>=182 && t<184.5){
+  if(t>=171.5 && t<174 || !midnight && t>=182 && t<184.5){
     const middle=s.exchange>=1 && s.exchange<1.5;
     s.title=middle?"上段だけ左へ90°":s.exchange<1?"右の４手":"もう一度、右の４手";
   }
-  if(t>=207.5 && t<230)s.task="持ち替えない";
+  if(t>=188.25 && t<191){
+    s.step=6;
+    s.title="白のセンターを上に";
+    s.hint=null;
+  }
   if(t>=269)s.title="６面そろった！";
   if(!paused)return;
   s.token=s.hand=null;
   s.cue=0;
-  if(t===107.25 || t===211.25)s.title="４手ごとに確認";
+  if(t===211.49)s.title="４手ごとに確認";
   if(checks.includes(t)){
-    s.title=t<110?"白は下？":"黄色は下？";
+    s.title="黄色は下？";
     s.choice=null;
   }
 }

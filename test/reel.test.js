@@ -502,7 +502,7 @@ test("main playback follows audible time across pauses, resume and seeking",asyn
       AudioContext.prototype.getOutputTimestamp=()=>({contextTime:audible,performanceTime:performance.now()});
     `});
     await navigate("ja/?t=101.5","canvas");
-    assert.equal(await evaluate('document.querySelector("input").max'),"311.5");
+    assert.equal(await evaluate('document.querySelector("input").max'),"301");
     await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
     const position=()=>evaluate('Number(document.querySelector("input").value)');
     await tap("#play");
@@ -1685,7 +1685,7 @@ test("the web lesson offers help for the current chapter and the short cut ends 
 test("the default lesson removes only the six-second preview and its audio",async()=>{
   const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
   const main=endingTiming("main"),ae=endingTiming("AE");
-  assert.equal(main.duration,311.5);
+  assert.equal(main.duration,314);
   for(let t=0;t<=main.duration;t+=.25)assert.deepEqual(main.source(t),ae.source(t+6));
   assert.deepEqual(main.goals,ae.goals.slice(1).map(t=>t-6));
   assert.equal(main.addedTurns.length,ae.addedTurns.length-4);
@@ -1696,4 +1696,336 @@ test("the default lesson removes only the six-second preview and its audio",asyn
     assert.ok(Math.abs(time+6-expected[i].time)<1e-6);
     assert.deepEqual([from,to],[expected[i].from,expected[i].to]);
   });
+});
+
+test("the corner check starts during the tilt and finishes before the first set",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const cut=endingTiming("main");
+  const check=voiceTracks(cut)[0][1].cues.find(c=>c.from===55.15);
+  const first=cut.landing(96.25)-.25;
+  assert.ok(check.time>cut.landing(96));
+  assert.ok(check.time+check.to-check.from<first);
+  assert.equal(cut.frame(check.time).t,96);
+  assert.ok(cut.frame(check.time).lesson<1.75);
+  for(let n=1;n<=4;n++){
+    const end=cut.landing(96+n);
+    assert.ok(cut.source(end+.49).paused);
+    assert.ok(!cut.source(end+.51).paused);
+  }
+});
+
+test("practice keeps the chapter visible across pair decisions and the final corners",()=>{
+  const labels=time=>{
+    const words=[];
+    drawStory(recordingCanvas({fillText(text){words.push(text)}}),time,"main");
+    return words;
+  };
+  for(const time of [99,130,133,138])assert.ok(labels(time).includes("STEP 3　３つのペア"));
+  for(const time of [223,224.5])assert.ok(labels(time).includes("白のセンターを上に"));
+  assert.ok(labels(226).includes("持ち替えない"));
+  assert.ok(labels(289).includes("STEP 7　角の向き"));
+});
+
+test("the third pair keeps one white-down cue across twelve uninterrupted moves",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const cut=endingTiming("main");
+  const start=cut.at(107.25)+3.5;
+  const beats=cut.turns.map(turn=>cut.landing(turn.end)).filter(t=>t>start).slice(0,12);
+  assert.deepEqual(beats,Array.from({length:12},(_,i)=>start+(i+1)/4));
+  for(let t=cut.at(106.5);t<start+3;t+=.125){
+    const words=[];
+    drawStory(recordingCanvas({fillText(text){words.push(text)}}),t,"main");
+    assert.ok(words.includes("白が下を向くまで"));
+  }
+});
+
+test("D1a keeps the main timeline and removes sticker gloss only in STEP 3",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("D1a"),endingTiming("main"));
+  function gradients(time,trial){
+    let count=0;
+    drawStory(recordingCanvas({createLinearGradient(){count++;return this}}),time,trial);
+    return count;
+  }
+  for(const time of [64.5,94,139,141]){
+    assert.ok(gradients(time,"main")>0);
+    assert.equal(gradients(time,"D1a"),0);
+  }
+  for(const time of [25,175])assert.equal(gradients(time,"D1a"),gradients(time,"main"));
+});
+
+function shades(time,trial){
+  const values=[];
+  drawStory(recordingCanvas({fill(){
+    const match=/^rgba\(24,18,30,([^)]+)\)$/.exec(this.fillStyle);
+    if(match)values.push(Number(match[1]));
+  }}),time,trial);
+  return values;
+}
+
+test("D1b preserves circled stickers and fades surrounding colors back before insertion",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("D1b"),endingTiming("D1a"));
+  for(const time of [77,84,94,139]){
+    const base=shades(time,"D1a"),focused=shades(time,"D1b");
+    assert.ok(focused.some((a,i)=>a===base[i]));
+    assert.ok(focused.some((a,i)=>a>base[i]+.25));
+  }
+  const peak=t=>Math.max(...shades(t,"D1b"));
+  assert.ok(peak(140.5)>peak(140.625) && peak(140.625)>peak(140.75));
+  assert.deepEqual(shades(141,"D1b"),shades(141,"D1a"));
+});
+
+test("D1c keeps the cross and solved slots bright at each landing",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("D1c"),endingTiming("D1a"));
+  // Two visible center/cross columns plus the visible faces of completed pairs.
+  for(const [time,bright] of [[92,8],[115.5,10],[142,10]]){
+    const base=shades(time,"D1a"),progress=shades(time,"D1c");
+    assert.equal(progress.length,27);
+    assert.equal(progress.filter((v,i)=>v===base[i]).length,bright);
+    assert.ok(progress.every((v,i)=>v>=base[i] && v-base[i]<=.22));
+  }
+});
+
+test("Midnight preserves overlays and slot cues across all chapters, D1d and Teal through Step 3",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("D1d"),endingTiming("main"));
+  function overlays(time,trial){
+    const values=[];
+    drawStory(recordingCanvas({
+      fill(){
+        if(String(this.fillStyle).startsWith("rgba(0,13,44,"))values.push(this.fillStyle);
+      },
+      setLineDash(dash){if(dash[0]===11)values.push("slot")}
+    }),time,trial);
+    return values;
+  }
+  const night=endingTiming("Midnight"),reference=endingTiming("main");
+  for(let t=0;t<night.duration;t+=.25){
+    const {time}=night.source(t);
+    const mainTime=t+(reference.at(time)-night.at(time));
+    const main=overlays(mainTime,"main");
+    assert.ok(main.length>0);
+    if(mainTime>=53.5 && mainTime<148){
+      assert.deepEqual(overlays(mainTime,"D1d"),main,"at "+t);
+      assert.deepEqual(overlays(mainTime,"Teal"),main,"at "+t);
+    }
+    assert.deepEqual(overlays(t,"Midnight"),main,"at "+t);
+  }
+});
+
+test("Teal keeps the comparison warm and changes only Step 3 main scenes",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("Teal"),endingTiming("main"));
+  function background(time){
+    const colors=[];
+    drawStory(recordingCanvas({fillRect(){colors.push(this.fillStyle)}}),time,"Teal");
+    return colors[0];
+  }
+  assert.equal(background(77),"#09535b");
+  assert.equal(background(84),"#fff1dc");
+  assert.equal(background(115.5),"#09535b");
+  for(const time of [30,180])assert.notEqual(background(time),"#09535b");
+});
+
+test("Midnight accents one beat at each landing and counts inserted pairs",()=>{
+  function frame(time){
+    const beats=[],labels=new Map();
+    let size,radius,checks=0;
+    drawStory(recordingCanvas({
+      scale(x){size=x},
+      beginPath(){radius=null},
+      arc(x,y,r){radius=r},
+      fill(){
+        if(radius===31)beats.push({size,color:this.fillStyle});
+        if(radius===23)checks++;
+      },
+      fillText(text){labels.set(text,this.fillStyle)}
+    }),time,"Midnight");
+    return {beats,checks,labels};
+  }
+  for(const [start,color] of [[64,"#ffad66"],[78,"#52edff"]]){
+    for(let i=0;i<4;i++){
+      const t=start+i+1;
+      const {beats}=frame(t);
+      assert.equal(beats.length,4);
+      assert.equal(beats[i].color,color);
+      assert.ok(beats[i].size>1.35);
+      assert.ok(frame(t-.1).beats[i].size<beats[i].size);
+      assert.ok(frame(t+.1).beats[i].size<beats[i].size);
+      if(i<3)for(const dt of [.1,.2]){
+        const after=frame(t+dt).beats;
+        assert.equal(after.filter(b=>b.color===color).length,1);
+        assert.equal(after[dt<.14?i:i+1].color,color);
+      }
+    }
+    assert.equal(frame(start+4.5).beats.length,0);
+  }
+  for(const t of [85,96]){
+    const {labels}=frame(t);
+    assert.equal(labels.get("左の４手"),"#52edff");
+    assert.equal(labels.get("右の４手"),"#ffad66");
+  }
+  for(const [i,t] of [91.5,114.5,140.75].entries()){
+    assert.equal(frame(t-.05).checks,0);
+    assert.equal(frame(t+.05).checks,i+1);
+  }
+});
+
+test("Midnight keeps chapter, comparison and final cues consistent when seeking",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("Midnight").duration,301);
+  function frame(t,aside=false){
+    let background,shape,done=0;
+    const labels=new Map(),colors=[];
+    drawStory(recordingCanvas({
+      fillRect(){background??=this.fillStyle},
+      beginPath(){shape=null},
+      roundRect(x,y,w,h){shape=[w,h]},
+      fill(){
+        if(shape?.[0]===19 && this.fillStyle==="#fafafa")done++;
+        if(shape?.[0]===32 && shape[1]===32)colors.push(this.fillStyle);
+      },
+      fillText(label){labels.set(label,this.fillStyle)}
+    }),t,"Midnight");
+    assert.equal(background,aside?"#442c3d":"#101829");
+    return {done,labels,colors};
+  }
+  for(const [i,t] of [0,35,75,151,189,236,296].entries()){
+    assert.ok([...frame(t).labels.keys()][0].startsWith("STEP "+(i+1)+"　"));
+    assert.equal(frame(t).done,i);
+  }
+  assert.equal(new Set(frame(298.2).colors).size,6);
+  assert.equal(frame(297.4).colors.length,0);
+  assert.equal(frame(297.5).done,7);
+  assert.ok(frame(166,true).labels.has("別の配置"));
+  assert.equal(frame(156,true).labels.get("左の４手"),"#52edff");
+  assert.equal(frame(193.5).labels.get("上を左へ"),"#52edff");
+  assert.equal(frame(239).labels.get("右の４手"),"#ffad66");
+});
+
+test("Midnight teaches the angle once and keeps the goal visible during the second exchange",()=>{
+  function exchange(time){
+    let x,y,title;
+    const active=[];
+    drawStory(recordingCanvas({
+      translate(left,at){x=left;y=at},
+      fillText(label){
+        if(y===205)title=label;
+        if(y===749 && ["#ffad66","#52edff"].includes(this.fillStyle))active.push([x,label]);
+      }
+    }),time,"Midnight");
+    return {title,active};
+  }
+  assert.equal(exchange(195).title,"上段だけ左へ90°");
+  for(const [time,x,label] of [[207,110,"右の４手"],[208,270,"上を左へ"],[209,430,"右の４手"]]){
+    assert.deepEqual(exchange(time),{title:"手前と右を交換",active:[[x,label]]});
+  }
+});
+
+test("Midnight distinguishes destinations and keeps both move labels fixed without locks",()=>{
+  function frame(t){
+    let x;
+    const labels=new Map();
+    drawStory(recordingCanvas({
+      translate(at){x=at},
+      fillText(label){labels.set(label,[x,this.fillStyle])},
+      roundRect(x,y,w,h){assert.ok(w!==20 || h!==16 || y!==745)}
+    }),t,"Midnight");
+    return labels;
+  }
+  const overhead=frame(204);
+  assert.deepEqual(overhead.get("左"),[54,"#52edff"]);
+  assert.deepEqual(overhead.get("奥"),[270,"#52edff"]);
+  assert.deepEqual(overhead.get("手前"),[270,"#a7b2c3"]);
+  assert.deepEqual(frame(106.5).get("左の４手"),[150,"#fafafa"]);
+  assert.deepEqual(frame(107.5).get("左の４手"),[150,"#a7b2c34d"]);
+  assert.deepEqual(frame(193.5).get("右の４手"),[430,"#a7b2c34d"]);
+  for(const t of [239,266,275]){
+    const labels=frame(t);
+    assert.deepEqual(labels.get("下段だけ"),[150,t===266?"#fafafa":"#a7b2c34d"]);
+    assert.deepEqual(labels.get("右の４手"),[390,t===266?"#a7b2c34d":"#ffad66"]);
+  }
+});
+
+test("Midnight keeps the pair colors on the main board and runs the last sets without pauses",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const cut=endingTiming("Midnight");
+  function frame(t){
+    const pair=[],titles=[];
+    let chip;
+    drawStory(recordingCanvas({
+      beginPath(){chip=false},
+      roundRect(x,y,w,h){chip=y===693 && w===36 && h===36},
+      fill(){if(chip)pair.push(this.fillStyle)},
+      fillText(label){titles.push(label)}
+    }),t,"Midnight");
+    return {pair,titles};
+  }
+  assert.deepEqual(frame(65).pair,["#00d59a","#ff801b"]);
+  assert.deepEqual(frame(84).pair,[]);
+  assert.deepEqual(frame(101).pair,["#ff801b","#146eff"]);
+  assert.deepEqual(frame(131).pair,["#146eff","#ff3449"]);
+  assert.deepEqual(frame(144).pair,[]);
+  for(const t of [48.5,49.75])assert.ok(frame(t).titles.includes("赤を合わせて半回転"));
+  assert.ok(frame(169).titles.includes("真上も黄色ならよける"));
+  for(const t of [169.25,169.75,170.5])assert.ok(frame(t).titles.includes("黄色を中段へ"));
+  for(let t=159;t<171;t+=.125){
+    const {titles}=frame(t);
+    assert.ok(!titles.includes("左の４手"));
+    if(t>=163.5 && t<170.25)assert.ok(titles.includes("右の４手"));
+  }
+  for(let t=236;t<245;t+=.125)assert.ok(frame(t).titles.includes("黄色が下を向くまで"));
+  for(const [start,end] of [[240,245],[273.5,277.5],[287.5,289.5]]){
+    for(let t=start;t<end;t+=.125){
+      assert.ok(!cut.source(t).paused);
+      assert.ok(frame(t).titles.includes("黄色が下を向くまで"));
+    }
+  }
+  const cues=voiceTracks(cut).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
+  for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??cut.duration)+.001,"at "+c.time);
+});
+
+test("Midnight joins each pair on beat four and lands it in the matching check",()=>{
+  function chips(time){
+    const shapes=[];
+    drawStory(recordingCanvas({
+      roundRect(x,y,w,h){
+        if(y>680 && y<757 && w===h && w<=41)shapes.push({x:x+w/2,y:y+h/2,w});
+      }
+    }),time,"Midnight");
+    return shapes;
+  }
+  for(const [i,[join,insert]] of [[82,91.5],[109.25,114.5],[135.5,140.75]].entries()){
+    const before=chips(join-.2),after=chips(join);
+    assert.deepEqual(before.map(s=>s.x),[238,302]);
+    assert.deepEqual(after.map(s=>s.x),[250,290]);
+    assert.ok(chips(join+.08)[0].w>after[0].w);
+    const last=chips(insert-.001);
+    assert.ok(last.every(s=>Math.abs(s.x-(196+74*i))<1 && s.y>756 && s.w<1));
+    assert.equal(last.length,2);
+    assert.deepEqual(chips(insert),[]);
+  }
+});
+
+test("Midnight trims yellow cross lines even when the build renames the WAVs",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const {practiceTracks}=await import("../src/reel/practice.js");
+  const cut=endingTiming("Midnight");
+  const renamed=voiceTracks(endingTiming("AD")).map(([,track],i)=>[new URL("https://example.org/assets/"+i+".wav"),track]);
+  const cues=practiceTracks(cut,renamed).flatMap(([,track])=>track.cues)
+    .filter(c=>c.time>=141 && c.time<181).sort((a,b)=>a.time-b.time);
+  assert.deepEqual(cues.filter(c=>c.time<148).map(c=>[c.from,c.to]),[[0,4.1],[7.15,9.2]]);
+  assert.deepEqual(cues.find(c=>c.from===4.68),{time:151.38,from:4.68,to:5.82});
+  assert.ok(!cues.some(c=>c.time>=170 && c.time<171));
+  for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??181.75)+.001);
+});
+
+test("a rounded-down decoded WAV cannot introduce NaN into the following line",async()=>{
+  const {mixEnding}=await import("../src/reel/music.js");
+  const pcm=new Float32Array(rate);
+  mixEnding(pcm,new Float32Array(rate/2-1).fill(.5),{cues:[{time:0,from:0,to:.5}]});
+  assert.ok(pcm.every(Number.isFinite));
+  assert.equal(pcm[rate/4],.5);
 });

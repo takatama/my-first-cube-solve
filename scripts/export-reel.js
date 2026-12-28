@@ -6,13 +6,13 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser} from "../test/harness/browser.js";
 import {fileURLToPath} from "node:url";
-import {endingTiming,voiceTracks} from "../src/reel/narration.js";
+import {defaultTrial,endingTiming,voiceTracks} from "../src/reel/narration.js";
 import {storyDuration} from "../src/reel/story.js";
 import {storyMusic as music,rate,mixEnding} from "../src/reel/music.js";
 
 const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
-const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":process.argv.includes("--classic")?null:"main");
-if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|AA|AB|AC|AD|AE|AF]");
+const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":process.argv.includes("--classic")?null:defaultTrial);
+if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|AA|AB|AC|AD|AE|AF|Midnight]");
 const spokenEnding=endingTiming(trial);
 const duration=spokenEnding?.duration??storyDuration;
 const fps=30;

@@ -117,7 +117,7 @@ function fourMoves(initial,moves,elapsed){
 // The original cut starts with a sideways yellow above the open slot.
 // Use it only as a cutaway, then return to the main board after the comparison.
 const pickupBoard=story(72.75).cube;
-export function pickupExample(age){
+export function pickupExample(age,midnight=false){
   const elapsed=age-pickupStart;
   const pan=ease((age-3)/1.5),moving=elapsed>=0 && elapsed<1;
   return {...fourMoves(pickupBoard,IS,elapsed),step:4,count:3,task:"別の配置",
@@ -125,7 +125,8 @@ export function pickupExample(age){
     attention:age<3?{bright:["FR:F","FR:R"],columnsOnly:true}:null,
     slot:age>=3 && age<4.5?{edge:"FR",preview:1-pan}:null,
     target:age>=4.5?pickupBoard.piece("UR"):null,
-    title:age<3?"中段に黄色がない？":elapsed<1?"空きスロットを右手前に":"黄色が中段に来た！",
+    title:age<3?"中段に黄色がない？":midnight && elapsed>=0?"黄色を中段へ":
+      elapsed<1?"空きスロットを右手前に":"黄色が中段に来た！",
     choice:age>=4.5 && elapsed<0?{left:false,progress:ease((age-5.25)/.35)}:null,
     hand:moving?{left:false,beat:Math.floor(elapsed*4)}:null};
 }
@@ -227,6 +228,7 @@ function teachInsertion(s,t,age,review){
   if(review && t>=51.5 && t<52.5)s.ring={pieces:["GOW"],color:"W"};
   if(t>=57.25 && t<58.5 || t>=68 && t<69.25){
     const second=t<60,ready=t>=(second?57.75:68.5);
+    s.insertReady=ready;
     s.title=ready?"白と同じ側の４手":"白を手前に";
     s.ring={pieces:[second?"BOW":"BRW"],color:"W"};
     if(ready)s.emphasis=1;

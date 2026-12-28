@@ -124,7 +124,7 @@ const yellowCross={...firstSlot,cross:{cues:[
 function withSpare(spareSeconds,bridge,exampleSeconds=0){
   const cross=yellowCross.cross.cues.filter(c=>(exampleSeconds || c.time!==116) && (!bridge || c.time>=106.25));
   return {...finishRecording(spareSeconds,exampleSeconds),slot:firstSlot.slot,spareSeconds,bridge,
-    cross:{cues:cross.map(c=>c.time<106.25?c:{...c,time:c.time+spareSeconds+(c.time>=116?exampleSeconds:0)})},
+    cross:{kind:"cross",cues:cross.map(c=>c.time<106.25?c:{...c,time:c.time+spareSeconds+(c.time>=116?exampleSeconds:0)})},
     spare:{cues:[
       ...bridge?[]:[{time:106.55,from:0,to:2.5},{time:109.25,from:2.9,to:5.56}],
       {time:103.1+spareSeconds,from:7.04,to:9.97},
@@ -134,10 +134,10 @@ function withSpare(spareSeconds,bridge,exampleSeconds=0){
 }
 const spareSlot=withSpare(9);
 // Z carries the three completed pairs into the spare slot before naming the goal.
-const slotBridge=withSpare(11,{cues:[{time:104.5,from:0,to:9.2}]});
+const slotBridge=withSpare(11,{kind:"bridge",cues:[{time:104.5,from:0,to:9.2}]});
 
 const noYellow=withSpare(11,slotBridge.bridge,11);
-noYellow.pickup={cues:[
+noYellow.pickup={kind:"pickup",cues:[
   {time:127.25,from:1.3,to:3.88},
   {time:130.05,from:4.84,to:8.39},
   {time:134.85,from:8.95,to:11.59}
@@ -153,7 +153,8 @@ const daisy={...noYellow,cues:noYellow.cues.map(later),lead,duration:noYellow.du
   intro:{cues:[{time:.15,from:0,to:16.21}]}
 };
 
-const practice=new Map(["main","AE","AF"].map(version=>[version,practiceCut(daisy,version)]));
+export const defaultTrial="Midnight";
+const practice=new Map(["main","AE","AF","Midnight"].map(version=>[version,practiceCut(daisy,version)]));
 
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
@@ -170,11 +171,12 @@ export function voiceTracks(timing){
   if(timing.finish)tracks.push([new URL("./finish-ja.wav",import.meta.url),timing.finish]);
   tracks.push([new URL("./ending-ja.wav",import.meta.url),timing.ending??timing]);
   if(!timing.intro)return tracks;
-  const shifted=tracks.map(([url,track])=>[url,{cues:track.cues.map(later)}]);
+  const shifted=tracks.map(([url,track])=>[url,{kind:track.kind,cues:track.cues.map(later)}]);
   return [[new URL("./daisy-ja.wav",import.meta.url),timing.intro],...shifted];
 }
 
 export function endingTiming(trial){
+  if(["D1a","D1b","D1c","D1d","Teal"].includes(trial))return practice.get("main");
   if(practice.has(trial))return practice.get(trial);
   if(trial==="AD")return daisy;
   if(["AA","AB","AC"].includes(trial))return noYellow;

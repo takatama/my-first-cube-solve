@@ -252,3 +252,9 @@ AA と盤面、音声、全長263秒のタイミングを共有する。書き�
 - `/ja/?t=121&trial=AC` から黄色を上げる比較（123〜127秒）。続く別配置も同じ背景にし、138秒で本編の色に戻す。
 
 盤面、音声、全長263秒は AB と共通。書き出しは `npm run export:reel -- /tmp/miris-ac.mp4 --spoken-ending=AC`。
+
+### AD　最初の白い辺を自分で選ぶ版
+
+`/ja/?trial=AD&t=0`。黄色のセンターを上に持ち替えた盤面で、手前の３色の角と、その下にある２色の辺を見比べる。白と青の辺の白だけを丸で追い、花の見本を出したまま最初の１枚を上げる。
+
+追加音声は Gemini 3.8 Flash TTS（Aoede）の `src/reel/daisy-ja.wav`。持ち替え後に14秒追加し、全長277秒。以降の操作と解説は AC の時刻に14秒を足す。書き出しは `npm run export:reel -- /tmp/miris-ad.mp4 --spoken-ending=AD`。

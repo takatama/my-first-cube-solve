@@ -142,6 +142,16 @@ noYellow.pickup={cues:[
   {time:134.85,from:8.95,to:11.59}
 ]};
 
+// AD pauses after the initial flip. Shift every AC track on the same clock.
+const lead=14;
+const later=c=>({...c,time:c.time+lead});
+const daisy={...noYellow,cues:noYellow.cues.map(later),lead,duration:noYellow.duration+lead,
+  landing:t=>noYellow.landing(t)+(t>1.5?lead:0),
+  frame:time=>noYellow.frame(Math.max(Math.min(time,1.5),time-lead)),
+  addedTurns:noYellow.addedTurns.map(turn=>({...turn,end:turn.end+lead})),
+  intro:{cues:[{time:.15,from:0,to:16.21}]}
+};
+
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
   if(!timing)return [[new URL("./last-corners.wav",import.meta.url),null]];
@@ -155,10 +165,13 @@ export function voiceTracks(timing){
   if(timing.align)tracks.push([new URL("./align-ja.wav",import.meta.url),timing.align]);
   if(timing.finish)tracks.push([new URL("./finish-ja.wav",import.meta.url),timing.finish]);
   tracks.push([new URL("./ending-ja.wav",import.meta.url),timing.ending??timing]);
-  return tracks;
+  if(!timing.intro)return tracks;
+  const shifted=tracks.map(([url,track])=>[url,{cues:track.cues.map(later)}]);
+  return [[new URL("./daisy-ja.wav",import.meta.url),timing.intro],...shifted];
 }
 
 export function endingTiming(trial){
+  if(trial==="AD")return daisy;
   if(["AA","AB","AC"].includes(trial))return noYellow;
   if(trial==="Z")return slotBridge;
   if(trial==="Y")return spareSlot;

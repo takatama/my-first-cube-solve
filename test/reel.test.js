@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","AA","AB","AC"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","AA","AB","AC","AD"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250",Z:"252",AA:"263",AB:"263",AC:"263"})[trial]??"129");
-      assert.equal(info.clips,["AA","AB","AC"].includes(trial)?9:trial==="Z"?8:trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250",Z:"252",AA:"263",AB:"263",AC:"263",AD:"277"})[trial]??"129");
+      assert.equal(info.clips,trial==="AD"?10:["AA","AB","AC"].includes(trial)?9:trial==="Z"?8:trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1624,5 +1624,20 @@ test("AB marks the alternate position and AC also marks each side-by-side compar
       assert.equal(current.header,"別の配置");
       assert.ok(current.small && !original.small);
     }
+  }
+});
+
+test("AD holds the two white candidates before lifting the blue edge and resumes AC",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const ad=endingTiming("AD"),ac=endingTiming("AC");
+  const {cube}=story(ad.frame(6).t);
+  assert.equal(cube.sticker("U","U"),"Y");
+  assert.equal(cube.sticker("ULF","U"),"W");
+  assert.equal(cube.sticker("LF","F"),"W");
+  assert.equal(cube.piece("LF"),"BW");
+  assert.equal(story(ad.frame(ad.landing(3.25)).t).cube.sticker("UL","U"),"W");
+  for(let t=1.5;t<=ac.duration;t+=.25)assert.deepEqual(ad.frame(t+14),ac.frame(t));
+  for(const [i,[,track]] of voiceTracks(ac).entries()){
+    assert.deepEqual(voiceTracks(ad)[i+1][1].cues,track.cues.map(c=>({...c,time:c.time+14})));
   }
 });

@@ -313,11 +313,31 @@ function startFrame(canvas,compact,aside){
   return c;
 }
 
+function guideDaisy(state,time){
+  const corner=["ULF:U","ULF:L","ULF:F"],edge=["LF:L","LF:F"];
+  const choosing=time>=3.3 && time<6.6;
+  const goal=time>=13;
+  state.title=time<3.3?"黄色の真ん中を上に":choosing?"白いピース、どっち？":
+    time<8.9?"角は３色":!goal?"探すのは２色の辺":"黄色の周りに白４つ";
+  state.hint=time>=8.9 && !goal?"白と、もう１色":null;
+  // Face the seam shared by the two candidates, then rejoin the original orbit.
+  const u=Math.max(0,(time-13.3)/2.2),pan=ease(u);
+  // Match the original camera velocity (12, 6 degrees/s) at the cut.
+  const tangent=2.2*u*u*(u-1);
+  state.camera=[-42+73*pan+12*tangent,14+20*ease(time/1.8)-6*pan+6*tangent];
+  if(time<1.5)return;
+  const bright=time<3.3?["U:U"]:choosing?[...corner,...edge]:time<8.9?corner:edge;
+  state.attention={bright,columnsOnly:true};
+  state.emphasis=ease((time-1.5)/.35)*(1-pan);
+  if(time>=9.8)state.ring={pieces:["BW"],color:"W"};
+}
+
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
+  const intro=timing?.intro && time<1.5+timing.lead;
   const finish=!!timing?.finish,align=!!timing?.align,matches=align || trial==="S",simple=trial==="R" || matches;
   const {t,title,holding,progress,lesson,pickup}=timing?.frame(time)??{t:time};
-  const columns=trial==="AC",pickupOnly=trial==="AB";
+  const columns=trial==="AC" || trial==="AD",pickupOnly=trial==="AB";
   if(timing?.rule)trial="P";
   const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
@@ -375,6 +395,12 @@ export function drawStory(canvas,time,trial){
       if(!compare)state.attention=null;
     }
   }
+  if(intro)guideDaisy(state,time);
+  else if(timing?.intro && t<4.75){
+    state.hint=null;
+    state.title=t<3.6?"白い辺を上へ":"次の白い辺は？";
+    if(t<2)state.ring={pieces:["BW"],color:"W"};
+  }
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const c=startFrame(canvas,compact,aside);
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
@@ -396,12 +422,12 @@ export function drawStory(canvas,time,trial){
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
   if(state.exchange!=null)return drawExchange(c,state.exchange,align);
-  if(t<1.5){
+  if(timing?.intro?time>=13 && t<3.6:t<1.5){
     // Foreshadow the first goal without cutting away from the scramble.
     c.save();c.translate(270,758);
     for(let i=0;i<4;i++){
       c.rotate(Math.PI/2);
-      const distance=42+24*(1-ease((t-i*.12)/.32));
+      const distance=42+24*(1-ease(((timing?.intro?time-13:t)-i*.12)/.32));
       box(c,-20,distance-20,40,40,9,ink);
       box(c,-17,distance-17,34,34,6,cream);
     }

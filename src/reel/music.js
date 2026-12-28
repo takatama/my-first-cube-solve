@@ -1,6 +1,6 @@
 import {layerCue,storyDuration,storyTurns,storyGoals} from "./story.js";
 export const rate=44100;
-function synthesize(duration,turns,clears){
+function synthesize(duration,turns,clears,lead=0){
   const pcm=new Float32Array(rate*duration);
   const wave=x=>Math.sin(2*Math.PI*x);
   let seed=9;
@@ -15,12 +15,13 @@ function synthesize(duration,turns,clears){
   for(let i=0;i<duration*2;i++){
     const t=i/2,f=[130.81,110,87.31,98,130.81,87.31,130.81][(i>>2)%7];
     // Leave room for the prediction, the underside reveal and the last turn.
-    if(t===8.5 || t===26 || t===clears.at(-1)-.5)continue;
+    if(t===8.5+lead || t===26+lead || t===clears.at(-1)-.5)continue;
     note(t,.42,.38,x=>wave(51*x+2.9*(1-Math.exp(-35*x))));
     note(t+.04,.65,.21,x=>wave(f*x)+.34*wave(2*f*x));
     note(t+.25,.08,.075,noise);
     if(i%2)note(t,.17,.12,noise);
-    if((t<7.5 && i!==10) || (t>=9 && t<11))pluck(t+.25,f*[4,6,8,6][i%4],.103);
+    const beat=t-lead;
+    if((beat<7.5 && beat!==5) || (beat>=9 && beat<11))pluck(t+.25,f*[4,6,8,6][i%4],.103);
   }
   for(const turn of turns){
     const {end}=turn;
@@ -43,7 +44,7 @@ function synthesize(duration,turns,clears){
 export function storyMusic(timing){
   if(timing){
     const turns=(timing.turns??storyTurns).map(turn=>({...turn,end:timing.landing(turn.end)}));
-    return synthesize(timing.duration,turns.concat(timing.addedTurns??[]),storyGoals.map(timing.landing));
+    return synthesize(timing.duration,turns.concat(timing.addedTurns??[]),storyGoals.map(timing.landing),timing.lead);
   }
   return synthesize(storyDuration,storyTurns,storyGoals);
 }

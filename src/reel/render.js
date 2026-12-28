@@ -10,6 +10,8 @@ import {endingTiming} from "./narration.js";
 
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
+const paper="#fcfaf7",black="#171719",blue="#153cfa";
+const matteColors={W:"#ffffff",Y:"#ffeb13",R:"#ff3449",O:"#ff801b",G:"#00d59a",B:"#146eff"};
 const rad=Math.PI/180;
 const dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0);
 const pieces=new Map();
@@ -42,9 +44,9 @@ function markTurn(c,move,n,u,v){
 const unit=89*.935;
 function drawFramedCube(c,state,focus){
   {
-    c.save();c.translate(270,690);c.scale(1,.135);
+    c.save();c.translate(270,690);c.scale(state.matte?1.18:1,state.matte ? .19 : .135);
     const shadow=c.createRadialGradient(0,0,0,0,0,135);
-    shadow.addColorStop(0,"#071d423f");shadow.addColorStop(1,"#071d4200");
+    shadow.addColorStop(0,state.matte?"#30251c30":"#071d423f");shadow.addColorStop(1,state.matte?"#30251c00":"#071d4200");
     c.fillStyle=shadow;c.fillRect(-135,-135,270,270);c.restore();
   }
   c.save();c.translate(270,474);
@@ -99,8 +101,8 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
-  const finish=stickerFinish(c);
+function drawCube(c,{matte,keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+  const finish=matte?null:stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
   const eye=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
@@ -130,9 +132,13 @@ function drawCube(c,{keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,
       const v=transform(normal[1]?faceNormals.F:faceNormals.U);
       c.save();
       c.transform(X(u),Y(u),X(v),Y(v),X(center)+X(n)/2,Y(center)+Y(n)/2);
-      box(c,-.503,-.503,1.006,1.006,.068,"#101729");
+      // Camera-space diffuse light follows the rotating normal, including regrips.
+      const light=matte?Math.max(0,.78*dot(n,eye)-.52*dot(n,down)-.34*dot(n,right)):0;
+      const resin=15+Math.round(light*24);
+      box(c,-.503,-.503,1.006,1.006,.068,matte?`rgb(${resin},${resin},${resin+2})`:"#101729");
       if(faces.includes(face)){
-        box(c,-half,-half,2*half,2*half,radius,palette[cube.sticker(position,face)]);
+        const color=cube.sticker(position,face);
+        box(c,-half,-half,2*half,2*half,radius,(matte?matteColors:palette)[color]);
         const lighting=.077+.05*n[0]-.046*n[1]-.027*n[2];
         let shade=focus ? lighting*(1-focus)+goalShade(count,position,face)*focus : lighting;
         const ringHere=tracked && cube.sticker(position,face)===ring.color;
@@ -166,14 +172,21 @@ function drawCube(c,{keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,
         }
         if(cue && !ringHere && !position.includes(token[0]) && !(attention?.keepRingsLit && attention.pairRings.includes(position+":"+face)))shade+=(1-shade)*.41*cue;
         if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
-        box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
-        c.fillStyle=finish.gloss;c.fill();
-        c.strokeStyle=finish.edge;c.lineWidth=.027;
-        c.stroke();
+        if(matte){
+          // Let rings and outlines carry focus instead of darkening other colors.
+          c.fillStyle="rgba(24,18,30,"+.075*(1-light)+")";c.fill();
+          c.lineWidth=.017;c.strokeStyle="#00000028";c.stroke();
+        }else{
+          box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
+          c.fillStyle=finish.gloss;c.fill();
+          c.strokeStyle=finish.edge;c.lineWidth=.027;
+          c.stroke();
+        }
         if(attention?.destinations?.includes(position+":"+face)){
           c.setLineDash([.14,.09]);
           c.beginPath();c.roundRect(-.39,-.39,.78,.78,.1);
-          c.lineWidth=.065;c.strokeStyle=cream;c.stroke();
+          if(matte){c.lineWidth=.10;c.strokeStyle=black;c.stroke();}
+          c.lineWidth=.065;c.strokeStyle=matte?lemon:cream;c.stroke();
         }
         const triangle=cue && transform===rotate && normal[move.axis]===0;
         if(marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face))){
@@ -253,18 +266,18 @@ function drawLift(c,{blocked,progress,opacity,lift=daisyLift},X,Y){
   c.restore();
 }
 
-function drawBeats(c,{hand,countIn,fraction}){
-  const beat=countIn?-1:hand.beat,accent=hand.left?"#1755d9":"#ff912e";
+function drawBeats(c,{hand,countIn,fraction,matte}){
+  const beat=countIn?-1:hand.beat,accent=matte?blue:hand.left?"#1755d9":"#ff912e";
   const jump=countIn?0:Math.sin(Math.PI*fraction);
   for(let i=0;i<4;i++){
     const active=i===beat,pulse=active?jump:0,r=31+15*pulse;
     c.save();c.translate(120+i*100,778-19*pulse);
     c.beginPath();c.arc(0,0,r,0,Math.PI*2);
-    c.fillStyle=active?accent:i<beat?ink:"#dcfff5";c.fill();
+    c.fillStyle=active?accent:i<beat?ink:matte?paper:"#dcfff5";c.fill();
     c.lineWidth=active?6:3;c.strokeStyle=ink;c.stroke();
     c.textAlign="center";c.textBaseline="middle";
     c.font="900 "+(40+24*pulse)+"px sans-serif";
-    c.fillStyle=i<beat || active && hand.left?cream:ink;
+    c.fillStyle=i<beat || active && (matte || hand.left)?cream:ink;
     c.fillText(String(i+1),0,3);
     if(active){
       c.globalAlpha=jump;c.lineCap="round";c.beginPath();
@@ -305,9 +318,32 @@ function drawProgress(c,step,count,compact,task){
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
 
-function startFrame(canvas,compact,aside){
+function matteHeader(c,state,aside){
+  c.fillStyle=aside?"#fff1dc":paper;c.fillRect(0,0,540,960);
+  if(aside)storyLabel(c,state.task,270,128,30,black);
+  else{
+    storyLabel(c,"STEP 3　"+chapters[2],178,128,25,black,248);
+    for(let i=0;i<7;i++)box(c,327+23*i,124,19,7,4,i<state.count?blue:"#c3c2c1");
+  }
+  const title=state.title;
+  if(!title)return;
+  const size=Math.min(59,448/title.length);
+  const side=title.match(/[左右]$/)?.[0];
+  if(!side)return storyLabel(c,title,270,205,size,black);
+  storyLabel(c,title.slice(0,-1),270-size/2,205,size,black);
+  storyLabel(c,side,270+size*(title.length-1)/2,205,size,blue);
+}
+
+function matteHand(c,left,x,y,strength){
+  const color=strength===1?blue:strength===0?"#77777e":black;
+  storyLabel(c,handName(left),x,y,35,color,194);
+  box(c,x-99,y+36,198,5,2,strength===1?blue:"#c3c2c1");
+}
+
+function startFrame(canvas,compact,aside,matte){
   const c=canvas.getContext("2d");
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
+  if(matte)return c;
   drawMainBackground(c,aside);
   if(aside)box(c,141,98,258,65,18,ink);
   else if(!compact)box(c,67,107,406,48,24,ink);
@@ -334,6 +370,7 @@ function guideDaisy(state,time){
 }
 
 export function drawStory(canvas,time,trial){
+  const preview=trial==="D1a";
   const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
   if(source){trial="AD";time=source.time;}
   const timing=source?endingTiming("AD"):cut;
@@ -407,11 +444,14 @@ export function drawStory(canvas,time,trial){
   if(source)guidePractice(state,source,elapsed);
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const compactHeader=compact && !source;
-  const c=startFrame(canvas,compactHeader,aside);
-  if(t<1.5 || source?.hook)storyLabel(c,cut?.short?"MirIS   /   STEP 1　デイジー":"MirIS   /   7 STEPS",270,129,25,cream);
+  state.matte=preview && state.step===3;
+  if(state.matte && state.insertReady)state.inSlot=true;
+  const c=startFrame(canvas,compactHeader,aside,state.matte);
+  if(state.matte)matteHeader(c,state,aside);
+  else if(t<1.5 || source?.hook)storyLabel(c,cut?.short?"MirIS   /   STEP 1　デイジー":"MirIS   /   7 STEPS",270,129,25,cream);
   else if(aside)storyLabel(c,state.task??"黄色を上げる",270,129,37,cream,230);
   else drawProgress(c,state.step,state.count,compactHeader,source?null:state.task);
-  if(state.title){
+  if(!state.matte && state.title){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
@@ -424,6 +464,11 @@ export function drawStory(canvas,time,trial){
   if(aside)c.restore();
   if(simple && state.limit)return drawChoice(c,null,state.previewMove??state.limit);
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
+  if(state.matte && state.choice){
+    const {left,progress}=state.choice;
+    for(const side of [true,false])matteHand(c,side,side?150:390,749,progress<.5?null:Number(side===left));
+    return;
+  }
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
   if(state.exchange!=null)return drawExchange(c,state.exchange,align);
@@ -447,6 +492,7 @@ export function drawStory(canvas,time,trial){
     drawClear(c,state.clearAge,compact);
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
+    if(state.matte)return matteHand(c,state.hand.left,270,749,1);
     drawHand(c,state,short);
     if(short && trial==="D"){
       for(let i=0;i<4;i++){
@@ -457,6 +503,7 @@ export function drawStory(canvas,time,trial){
       }
     }
   }else if(state.hint){
+    if(state.matte)return storyLabel(c,state.hint,270,745,30,black);
     const width=Math.min(480,state.hint.length*30+40);
     box(c,270-width/2,715,width,65,20,ink);
     storyLabel(c,state.hint,270,745,30,cream,width-28);
@@ -531,20 +578,21 @@ function drawChoice(c,choice,mode){
   }
 }
 
-function drawExamples(c,{examples:age,slots,pairs},trial){
+function drawExamples(c,{examples:age,slots,pairs,matte},trial){
   const review=trial!=="I";
   const source=trial==="O" || trial==="P"?"N":trial;
   for(const left of [true,false]){
     const x=left?142:398;
     c.save();c.translate(x,472);c.scale(.63,.63);
-    if(pairs)drawCube(c,pairExample(left,age,source),0);
+    if(pairs)drawCube(c,{...pairExample(left,age,source),matte},0);
     else if(slots){
       const state=slotExample(left,age,source==="M"?"L":source);
-      drawCube(c,state,0);
+      drawCube(c,{...state,matte},0);
       if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
     }else drawCube(c,liftExample(left,age,trial),ease((age-3)/.3));
     c.restore();
     if(pairs && age<1.5 || slots && age<(review?4.5:5))continue;
+    if(matte){matteHand(c,left,x,674,1);continue;}
     box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");
     storyLabel(c,handName(left),x,674,34,left?cream:ink);
   }

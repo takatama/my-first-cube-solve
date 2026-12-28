@@ -227,6 +227,7 @@ function teachInsertion(s,t,age,review){
   if(review && t>=51.5 && t<52.5)s.ring={pieces:["GOW"],color:"W"};
   if(t>=57.25 && t<58.5 || t>=68 && t<69.25){
     const second=t<60,ready=t>=(second?57.75:68.5);
+    s.insertReady=ready;
     s.title=ready?"白と同じ側の４手":"白を手前に";
     s.ring={pieces:[second?"BOW":"BRW"],color:"W"};
     if(ready)s.emphasis=1;

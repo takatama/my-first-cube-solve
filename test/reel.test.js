@@ -1738,3 +1738,18 @@ test("the third pair keeps one white-down cue across twelve uninterrupted moves"
     assert.ok(words.includes("白が下を向くまで"));
   }
 });
+
+test("D1a keeps the main timeline and removes sticker gloss only in STEP 3",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("D1a"),endingTiming("main"));
+  function gradients(time,trial){
+    let count=0;
+    drawStory(recordingCanvas({createLinearGradient(){count++;return this}}),time,trial);
+    return count;
+  }
+  for(const time of [64.5,94,139,141]){
+    assert.ok(gradients(time,"main")>0);
+    assert.equal(gradients(time,"D1a"),0);
+  }
+  for(const time of [25,175])assert.equal(gradients(time,"D1a"),gradients(time,"main"));
+});

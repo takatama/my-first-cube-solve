@@ -61,7 +61,7 @@ spokenRule.rule={
   extra:ruleSeconds-2.5
 };
 export function endingTiming(trial){
-  if(trial==="Q")return spokenRule;
+  if(trial==="Q" || trial==="R")return spokenRule;
   if(trial==="O" || trial==="P")return fixed;
   if(trial==="N")return goals;
   if(trial==="M")return focus;

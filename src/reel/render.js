@@ -189,8 +189,29 @@ function drawCube(c,{keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,
 }
 
 // Use the same projected quarter turn and cone clearance as the Lab lessons.
-const lift=pieceTrace({sourceSticker:["RB","R"],moves:["B"]});
-function drawLift(c,{blocked,progress,opacity},X,Y){
+const daisyLift=pieceTrace({sourceSticker:["RB","R"],moves:["B"]});
+const yellowLift=pieceTrace({sourceSticker:["LF","F"],moves:["L'"]});
+// Check the gap above the yellow edge before and after U. This is
+// a clearance preview, not the path of the entire four-move sequence.
+function previewGap(state,t,lesson){
+  if(t<75.5 && lesson==null)return;
+  const before=t===75;
+  const age=t-(before?75:75.5)+(lesson??0);
+  const duration=before?2:.85;
+  if(!before && lesson!=null && lesson<1.05){
+    // Keep the same angle through both previews, then frame the left side.
+    state.camera[0]=-45+33*ease((lesson-.6)/.45);
+    if(lesson<.6)state.choice=null;
+  }
+  if(age>=duration)return;
+  state.guide={
+    lift:yellowLift,blocked:state.cube.sticker("UL","U")==="Y",
+    progress:ease(age/(before ? .5 : .32)),
+    opacity:ease(age/.1)*ease((duration-age)/.15)
+  };
+}
+
+function drawLift(c,{blocked,progress,opacity,lift=daisyLift},X,Y){
   const project=p=>[X(p),Y(p)];
   const tip=({center,normal})=>project(center.map((v,i)=>v-lessonConeHeight*normal[i]));
   function stroke(width,color){
@@ -287,6 +308,7 @@ function startFrame(canvas,compact){
 }
 
 export function drawStory(canvas,time,trial){
+  const simple=trial==="R";
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";
@@ -295,6 +317,7 @@ export function drawStory(canvas,time,trial){
   const state=story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
   if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,trial);
+  if(simple && t>=75 && t<=75.75)previewGap(state,t,lesson);
   if(rule && state.limit==="both"){
     state.title=lesson<2.25?"持ち替えない":"使うのはこの２つ";
     // Indicate the named move without locking either option during the rule.
@@ -334,6 +357,7 @@ export function drawStory(canvas,time,trial){
   }
   if(state.examples!=null)return drawExamples(c,state,trial);
   drawFramedCube(c,state,state.focus??0);
+  if(simple && state.limit)return drawChoice(c,null,state.previewMove??state.limit);
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
@@ -423,18 +447,21 @@ function outlineSlot(c,[yaw,pitch],dashed){
  c.strokeStyle=lemon;c.lineWidth=4;c.stroke();
 }
 
-function drawChoice(c,{left,progress}){
+function drawChoice(c,choice,mode){
+  const {left,progress}=choice??{progress:1};
   for(const side of [true,false]){
-    const x=side?150:390,chosen=side===left;
+    const x=side?150:390;
+    const chosen=mode?mode==="both" || mode===(side?"bottom":"right"):side===left;
+    const bottom=mode && side;
     c.save();
     c.globalAlpha=chosen?1:1-.45*progress;
     box(c,x-101,714,202,70,16,ink);
     if(chosen){
       c.globalAlpha=progress;
-      box(c,x-97,718,194,62,12,side?"#1755d9":"#ff912e");
+      box(c,x-97,718,194,62,12,bottom?lemon:side?"#1755d9":"#ff912e");
       c.globalAlpha=1;
     }
-    storyLabel(c,handName(side),x,747,34,chosen && !side && progress>.5?ink:cream);
+    storyLabel(c,bottom?"下段だけ":handName(side),x,747,34,chosen && (bottom || !side) && progress>.5?ink:cream);
     c.restore();
   }
 }

@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:trial==="Q"?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5"})[trial]??"129");
+      assert.equal(info.clips,trial==="B"?0:["Q","R"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1283,4 +1283,31 @@ test("Q names the two moves at rest and shifts every subsequent landing and line
     assert.ok(labels.get("下段だけ").includes(bottom+"px"));
     assert.ok(labels.get("右の４手").includes(right+"px"));
   }
+});
+
+test("R previews the same gap on both sides of U and reuses the hand badges",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("R"),endingTiming("Q"));
+  function frame(time){
+    const cones=[],crosses=[],labels=new Map(),stack=[];
+    let origin;
+    drawStory(recordingCanvas({
+      save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
+      translate(x,y){origin=[x,y]},
+      ellipse(){cones.push(origin)},
+      stroke(){if(this.strokeStyle==="#ce2133")crosses.push(origin)},
+      fillText(label){labels.set(label,[this.globalAlpha,this.font,origin])}
+    }),time,"R");
+    return {cones,crosses,labels};
+  }
+  const before=frame(119.3),after=frame(121.5);
+  assert.equal(before.cones.length,2);
+  assert.deepEqual(before.cones,after.cones);
+  assert.deepEqual(before.crosses,[before.cones[1]]);
+  assert.deepEqual(after.crosses,[]);
+  for(const t of [118.25,120.75,122,124.5])assert.equal(frame(t).cones.length,0);
+  assert.deepEqual(frame(164).labels.get("下段だけ"),frame(109).labels.get("左の４手"));
+  assert.deepEqual(frame(160).labels.get("右の４手"),frame(123).labels.get("右の４手"));
+  assert.equal(frame(164).labels.get("下段だけ")[0],.55);
+  assert.equal(frame(164).labels.get("右の４手")[0],1);
 });

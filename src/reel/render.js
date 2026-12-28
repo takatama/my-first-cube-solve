@@ -101,7 +101,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{matte,keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{matte,dimOthers,keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const finish=matte?null:stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
@@ -172,9 +172,12 @@ function drawCube(c,{matte,keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,
         }
         if(cue && !ringHere && !position.includes(token[0]) && !(attention?.keepRingsLit && attention.pairRings.includes(position+":"+face)))shade+=(1-shade)*.41*cue;
         if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
+        const circled=marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face));
         if(matte){
-          // Let rings and outlines carry focus instead of darkening other colors.
-          c.fillStyle="rgba(24,18,30,"+.075*(1-light)+")";c.fill();
+          // Follow the same sticker as the ring, even while it turns out of view.
+          const strength=ring ? 1 : attention?.pairRings?.length ? emphasis : 0;
+          const dim=dimOthers && !circled ? .36*strength*dimOthers : 0;
+          c.fillStyle="rgba(24,18,30,"+(dim+(1-dim)*.075*(1-light))+")";c.fill();
           c.lineWidth=.017;c.strokeStyle="#00000028";c.stroke();
         }else{
           box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
@@ -189,7 +192,7 @@ function drawCube(c,{matte,keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,
           c.lineWidth=.065;c.strokeStyle=matte?lemon:cream;c.stroke();
         }
         const triangle=cue && transform===rotate && normal[move.axis]===0;
-        if(marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face))){
+        if(circled){
           if(attention && !ringHere)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
           c.beginPath();c.arc(0,0,triangle && ring?.color==="Y" ? .39 : .34,0,Math.PI*2);
@@ -370,7 +373,8 @@ function guideDaisy(state,time){
 }
 
 export function drawStory(canvas,time,trial){
-  const preview=trial==="D1a";
+  const contrast=trial==="D1b";
+  const preview=trial==="D1a" || contrast;
   const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
   if(source){trial="AD";time=source.time;}
   const timing=source?endingTiming("AD"):cut;
@@ -444,7 +448,13 @@ export function drawStory(canvas,time,trial){
   if(source)guidePractice(state,source,elapsed);
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const compactHeader=compact && !source;
+
   state.matte=preview && state.step===3;
+  if(state.matte && contrast){
+    // Fade around each pair on the story clock, independent of narration holds.
+    const [start,end]=t<54 ? [31.5,53.25] : t<60 ? [54.5,58.5] : [62.25,69.25];
+    state.dimOthers=aside ? 1 : ease(Math.min(t-start,end-t)/.25);
+  }
   if(state.matte && state.insertReady)state.inSlot=true;
   const c=startFrame(canvas,compactHeader,aside,state.matte);
   if(state.matte)matteHeader(c,state,aside);
@@ -578,16 +588,16 @@ function drawChoice(c,choice,mode){
   }
 }
 
-function drawExamples(c,{examples:age,slots,pairs,matte},trial){
+function drawExamples(c,{examples:age,slots,pairs,matte,dimOthers},trial){
   const review=trial!=="I";
   const source=trial==="O" || trial==="P"?"N":trial;
   for(const left of [true,false]){
     const x=left?142:398;
     c.save();c.translate(x,472);c.scale(.63,.63);
-    if(pairs)drawCube(c,{...pairExample(left,age,source),matte},0);
+    if(pairs)drawCube(c,{...pairExample(left,age,source),matte,dimOthers},0);
     else if(slots){
       const state=slotExample(left,age,source==="M"?"L":source);
-      drawCube(c,{...state,matte},0);
+      drawCube(c,{...state,matte,dimOthers},0);
       if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
     }else drawCube(c,liftExample(left,age,trial),ease((age-3)/.3));
     c.restore();

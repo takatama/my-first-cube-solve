@@ -1753,3 +1753,24 @@ test("D1a keeps the main timeline and removes sticker gloss only in STEP 3",asyn
   }
   for(const time of [25,175])assert.equal(gradients(time,"D1a"),gradients(time,"main"));
 });
+
+test("D1b preserves circled stickers and fades surrounding colors back before insertion",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("D1b"),endingTiming("D1a"));
+  function shades(time,trial){
+    const values=[];
+    drawStory(recordingCanvas({fill(){
+      const match=/^rgba\(24,18,30,([^)]+)\)$/.exec(this.fillStyle);
+      if(match)values.push(Number(match[1]));
+    }}),time,trial);
+    return values;
+  }
+  for(const time of [77,84,94,139]){
+    const base=shades(time,"D1a"),focused=shades(time,"D1b");
+    assert.ok(focused.some((a,i)=>a===base[i]));
+    assert.ok(focused.some((a,i)=>a>base[i]+.25));
+  }
+  const peak=t=>Math.max(...shades(t,"D1b"));
+  assert.ok(peak(140.5)>peak(140.625) && peak(140.625)>peak(140.75));
+  assert.deepEqual(shades(141,"D1b"),shades(141,"D1a"));
+});

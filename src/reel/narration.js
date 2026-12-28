@@ -54,7 +54,7 @@ const focus=withDecisions(overlappingEnding,"M");
 const goals=withDecisions(overlappingEnding,"N");
 const fixed=withDecisions(overlappingEnding,"O");
 export function endingTiming(trial){
-  if(trial==="O")return fixed;
+  if(trial==="O" || trial==="P")return fixed;
   if(trial==="N")return goals;
   if(trial==="M")return focus;
   if(trial==="L")return direct;

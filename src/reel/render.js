@@ -289,7 +289,7 @@ function startFrame(canvas,compact){
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
-  const decisions=["H","I","J","K","L","M","N","O"].includes(trial);
+  const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   if(decisions)guideDecision(state,t,lesson,trial);
@@ -310,6 +310,15 @@ export function drawStory(canvas,time,trial){
     }
   }
   if(state.limit && t>=106 && t<110)state.title="下の角が残り２つ";
+  if(trial==="P" && state.limit && t>=110){
+    // Cue the next bottom turn as the voice names it, including spoken holds.
+    if(t<110.5)state.title="右手前へ";
+    if(time>=timing.cues[5].time && t<116){
+      state.title="次の角を右手前へ";
+      state.limit="bottom";
+    }
+    if(time>=timing.cues[7].time)state.limit="bottom";
+  }
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
   else drawProgress(c,state.step,state.count,compact,state.task);
   if(state.title){
@@ -318,7 +327,7 @@ export function drawStory(canvas,time,trial){
   }
   if(state.examples!=null)return drawExamples(c,state,trial);
   drawFramedCube(c,state,state.focus??0);
-  if(state.limit)return drawLimit(c,state.limit);
+  if(state.limit)return drawLimit(c,state.limit,trial==="P");
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
   if(state.exchange!=null)return drawExchange(c,state.exchange);
@@ -425,7 +434,7 @@ function drawChoice(c,{left,progress}){
 
 function drawExamples(c,{examples:age,slots,pairs},trial){
   const review=trial!=="I";
-  const source=trial==="O"?"N":trial;
+  const source=trial==="O" || trial==="P"?"N":trial;
   for(const left of [true,false]){
     const x=left?142:398;
     c.save();c.translate(x,472);c.scale(.63,.63);
@@ -459,9 +468,23 @@ function drawExchange(c,time){
   }
 }
 
-function drawLimit(c,mode){
+function drawLimit(c,mode,paced){
   for(const [key,x,label,color] of [["bottom",149,"下段だけ",lemon],["right",391,"右の４手","#ff912e"]]){
     const active=mode==="both" || mode===key;
+    if(paced && !active){
+      // Keep the positions stable. The inactive label loses its button
+      // outline and gains a lock, so color is not the only signal.
+      const locked=mode!=="idle";
+      const muted="#336171";
+      box(c,x-98,721,196,56,14,"#bcd9da");
+      if(locked){
+        c.beginPath();c.arc(x-69,746,8,Math.PI,2*Math.PI);
+        c.strokeStyle=muted;c.lineWidth=4;c.stroke();
+        box(c,x-81,745,24,18,4,muted);
+      }
+      storyLabel(c,label,x+(locked?15:0),747,28,muted);
+      continue;
+    }
     box(c,x-106,714,212,70,16,ink);
     if(active)box(c,x-102,718,204,62,12,color);
     storyLabel(c,label,x,747,34,active?ink:cream);

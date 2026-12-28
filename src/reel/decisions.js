@@ -88,7 +88,7 @@ const symmetricCross=new Cube().turn("x2").turn("U2");
 const symmetricStarts=[IS,MIRIS].map(moves=>symmetricCross.apply(inverse(moves)));
 export function liftExample(left,age,trial){
   const moves=left?MIRIS:IS;
-  const initial=trial==="O"?symmetricStarts[Number(left)]:left?examples[0]:trial==="N"?twoLiftBoard(story(72.75).cube):examples[1];
+  const initial=(trial==="O" || trial==="P")?symmetricStarts[Number(left)]:left?examples[0]:trial==="N"?twoLiftBoard(story(72.75).cube):examples[1];
   return {...fourMoves(initial,moves,age-2),camera:[left?-31:31,36],
     target:initial.piece(left?"LF":"FR"),yellow:true,count:3};
 }
@@ -207,7 +207,7 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const fixed=trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
+  const paced=trial==="P",fixed=paced || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const extended=trial==="K" || trial==="L";
   const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
@@ -226,6 +226,7 @@ export function guideDecision(s,t,age,trial="H"){
       s.title=s.examples<2?"中段の黄色と同じ側":"どちらも十字に";
     }
     guideFixed(s,t,age);
+    if(paced)guidePace(s,t,age);
   }
 }
 
@@ -575,4 +576,33 @@ function guideFixed(s,t,age){
     markColors(s,["DRB:D"]);
   }
   if(s.token?.startsWith("D"))s.cue=1;
+}
+
+// Keep one instruction across the preview and the action. The colors and
+// rings can change without asking the viewer to read another instruction.
+function guidePace(s,t,age){
+  if(t===reviewAt && age!=null && age<question)s.title="１つ完成！";
+  if(t>=reviewAt && t<54.5 && age==null || t===54.5 && age!=null && age<.65)
+    s.title="オレンジと青の真上";
+  else if(t>=54.5 && t<56.25)s.title="角の白を下へ";
+  if(t>=62.25 && t<62.75 || t===62.75 && age!=null && age<.7)
+    s.title="青と赤の真上へ";
+  else if(t>=62.75 && t<65.75)s.title="白が下を向くまで";
+  if(t>=65.75 && t<66.25)s.title=age!=null && age<.6?"":"青をセンターに";
+  if(t>=57.25 && t<57.75)s.title="手前の白に注目";
+  if(t>=68 && t<68.5)s.title="";
+  if(t===73.75 && age!=null && age<1.25)s.title="";
+  if(t===87 && age!=null){
+    s.title=age<1.5?"上段を回して探す":age<4.5?"センターと合う２辺":"上段だけで左と奥へ";
+  }
+  if(t>=89.5 && t<90.75)s.title="上段を合わせる";
+  if(t>=94.5 && t<121){
+    // Only the introductory rule shows both controls as available.
+    if(t===94.5 && age!=null && age<2.5)return;
+    if(t===96 && age!=null){
+      s.title=age<1.05?"２辺が角の下に":"黄色が下を向くまで";
+      s.limit=age<1.05?"idle":"right";
+    }else if(t>=101 && t<102)s.limit="bottom";
+    else if(s.limit==="both")s.limit="idle";
+  }
 }

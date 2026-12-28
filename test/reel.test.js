@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,7 +804,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5"})[trial]??"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5"})[trial]??"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
@@ -1009,10 +1009,10 @@ test("choice badges stay paired and keep the selected hand highlighted during tu
   }
 });
 
-test("slot pans in I through O arrive once and stay still through the decision",async()=>{
+test("slot pans in I through P arrive once and stay still through the decision",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
   const {guideDecision}=await import("../src/reel/decisions.js");
-  for(const trial of ["I","J","K","L","M","N","O"]){
+  for(const trial of ["I","J","K","L","M","N","O","P"]){
     const cut=endingTiming(trial);
     for(const [start,end,travel] of [[53.5,57.25,90],[57.25,59.5,50],[60.5,68,40],[68,70.25,50]]){
       const from=cut.landing(start),until=cut.landing(end);
@@ -1236,4 +1236,29 @@ test("O mirrors both cross finishes and keeps a fixed grip after setup",async()=
     }
   }
   for(let time=150;time<202.5;time+=.05)assert.equal(frame(time).camera[0],45);
+});
+
+test("P keeps the solve clock and distinguishes watching, turning and locked actions",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("P"),endingTiming("O"));
+  function labels(time){
+    const words=new Map();
+    drawStory(recordingCanvas({
+      fillText(label){words.set(label,this.font)}
+    }),time,"P");
+    return words;
+  }
+  for(const time of [92.5,93.5,94.5,95.5,96.2])assert.ok(labels(time).has("白が下を向くまで"));
+  for(let time=110.75;time<118.5;time+=.125)assert.ok(!labels(time).has("あと１枚！"));
+  assert.ok(labels(113).has("中段の黄色と同じ側"));
+  assert.ok(labels(116).has("次の黄色を手前に"));
+  assert.ok(labels(189).has("次の角を右手前へ"));
+  for(const [time,bottom,right] of [
+    [151,34,34],[153,28,28],[156,34,28],[160,28,34],[164.75,34,28],
+    [179,28,34],[187,28,28],[189,34,28],[193,28,34],[199,34,28]
+  ]){
+    const words=labels(time);
+    assert.ok(words.get("下段だけ").includes(bottom+"px"),"bottom at "+time);
+    assert.ok(words.get("右の４手").includes(right+"px"),"right at "+time);
+  }
 });

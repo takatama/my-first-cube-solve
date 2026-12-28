@@ -1905,6 +1905,25 @@ test("Midnight keeps chapter, comparison and final cues consistent when seeking"
   assert.equal(frame(239).labels.get("右の４手"),"#ffad66");
 });
 
+test("Midnight teaches the angle once and keeps the goal visible during the second exchange",()=>{
+  function exchange(time){
+    let x,y,title;
+    const active=[];
+    drawStory(recordingCanvas({
+      translate(left,at){x=left;y=at},
+      fillText(label){
+        if(y===205)title=label;
+        if(y===749 && ["#ffad66","#52edff"].includes(this.fillStyle))active.push([x,label]);
+      }
+    }),time,"Midnight");
+    return {title,active};
+  }
+  assert.equal(exchange(195).title,"上段だけ左へ90°");
+  for(const [time,x,label] of [[207,110,"右の４手"],[208,270,"上を左へ"],[209,430,"右の４手"]]){
+    assert.deepEqual(exchange(time),{title:"手前と右を交換",active:[[x,label]]});
+  }
+});
+
 test("Midnight distinguishes destinations and keeps both move labels fixed without locks",()=>{
   function frame(t){
     let x;
@@ -1949,7 +1968,9 @@ test("Midnight keeps the pair colors on the main board and runs the last sets wi
   assert.deepEqual(frame(101).pair,["#ff801b","#146eff"]);
   assert.deepEqual(frame(131).pair,["#146eff","#ff3449"]);
   assert.deepEqual(frame(144).pair,[]);
-  assert.ok(frame(170.5).titles.includes("中段へ！"));
+  for(const t of [48.5,49.75])assert.ok(frame(t).titles.includes("赤を合わせて半回転"));
+  assert.ok(frame(169).titles.includes("真上も黄色ならよける"));
+  for(const t of [169.25,169.75,170.5])assert.ok(frame(t).titles.includes("黄色を中段へ"));
   for(let t=159;t<171;t+=.125){
     const {titles}=frame(t);
     assert.ok(!titles.includes("左の４手"));

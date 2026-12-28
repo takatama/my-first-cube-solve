@@ -502,7 +502,7 @@ export function drawStory(canvas,time,trial){
   if(timing?.rule)trial="P";
   const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
-  const state=pickup!=null?pickupExample(pickup):story(t);
+  const state=pickup!=null?pickupExample(pickup,night):story(t);
   const rule=timing?.rule && t===94.5 && lesson!=null;
   if(decisions && pickup==null)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
   if(timing?.spare && pickup==null)guideSpare(state,t,lesson,timing.spareSeconds,timing.bridge);
@@ -562,9 +562,8 @@ export function drawStory(canvas,time,trial){
     state.title=t<3.6?"白い辺を上へ":"次の白い辺は？";
     if(t<2)state.ring={pieces:["BW"],color:"W"};
   }
-  if(source)guidePractice(state,source,elapsed);
+  if(source)guidePractice(state,source,elapsed,night);
   if(night && state.step===6 && source.time===211.49)state.title="黄色が下を向くまで";
-  if(night && pickup!=null && state.title==="黄色が中段に来た！")state.title="中段へ！";
   if(night && state.step===7 && state.limit==="right" && source.time>=241 && t<118)state.title="黄色が下を向くまで";
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const compactHeader=compact && !source;

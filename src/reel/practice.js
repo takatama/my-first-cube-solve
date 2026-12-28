@@ -97,7 +97,7 @@ function mark(s,face,match){
   s.emphasis=match?1:.8;
 }
 
-export function guidePractice(s,{time:t,paused,hook},elapsed){
+export function guidePractice(s,{time:t,paused,hook},elapsed,midnight){
   if(hook){
     s.task="MirIS";
     s.title=elapsed<3?"この４手、覚えられる？":"６面そろえよう";
@@ -115,7 +115,8 @@ export function guidePractice(s,{time:t,paused,hook},elapsed){
     s.hint=t<33.9?"下の２段を一緒に回す":"緑の面を半回転";
     if(paused)mark(s,"R",t===33.9);
   }
-  if(t>=35.25 && t<39)s.title=t<37.35?"オレンジも半回転":t<38.15?"赤を合わせる":"赤も半回転";
+  if(t>=35.25 && t<37.35)s.title="オレンジも半回転";
+  if(t>=37.35 && t<39)s.title=midnight?"赤を合わせて半回転":t<38.15?"赤を合わせる":"赤も半回転";
   if(t>=87.5 && t<91.25)s.title=t<89?"２組目はオレンジと青":"角の白を下へ";
   if(t>=91.25 && t<92.5)s.title="下の角はどっち？";
   if(t>=101.5 && t<103.25)s.title="青と赤を探そう";
@@ -128,7 +129,7 @@ export function guidePractice(s,{time:t,paused,hook},elapsed){
     s.target=null;
   }
   if(t>=163 && t<166.5)s.hint="４枚合えば次へ";
-  if(t>=171.5 && t<174 || t>=182 && t<184.5){
+  if(t>=171.5 && t<174 || !midnight && t>=182 && t<184.5){
     const middle=s.exchange>=1 && s.exchange<1.5;
     s.title=middle?"上段だけ左へ90°":s.exchange<1?"右の４手":"もう一度、右の４手";
   }

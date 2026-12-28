@@ -3,18 +3,19 @@ import {storyGoals} from "./story.js";
 // Source seconds in AD. Insert only on a settled board. A turn lands
 // before its pause, while the next move starts after it.
 const checks=[212.5,213.5,214.5,215.5,246,247,248,260];
-const pauses=[
-  [18.75,1],[22.5,2.5],[30.5,2.5],[32.5,2.5],[33.9,2.5],
-  [88.5,1],[89.45,1],[91.5,1.5],[107.25,3.5],
-  [111.5,1.5],[112.95,2],[116.45,2],[147.65,3.5],
-  [171.5,2.5],[172.5,2.5],[173,2],[183,.5],[211.49,3],
-  ...checks.map(at=>[at,.5])
-].sort(([a],[b])=>a-b);
+function pauses(midnight){
+  const exchange=midnight?2:2.5;
+  return [
+    [18.75,1],[22.5,2.5],[30.5,2.5],[32.5,2.5],[33.9,2.5],
+    [88.5,1],[89.45,1],[91.5,midnight?1:1.5],[107.25,midnight?3:3.5],
+    [111.5,1.5],[112.95,2],[116.45,2],[147.65,3.5],
+    [171.5,exchange],[172.5,exchange],[173,2],[183,.5],[211.49,3],
+    ...(midnight?[[125.75,-2.5],[132,-2],[149.5,-2.5]]:checks.map(at=>[at,.5]))
+  ].sort(([a],[b])=>a-b);
+}
 export function practiceCut(ad,version){
   const midnight=version==="Midnight",short=version==="AF",hook=version==="main" || midnight?0:6;
-  // Trim only stationary parts of the cross introduction, first lift cue and alternate
-  // result. Both corner chapters use continuous four-move sets.
-  const edits=midnight?[...pauses.filter(([t])=>!checks.includes(t)),[125.75,-2.5],[132,-2],[149.5,-2.5]].sort(([a],[b])=>a-b):pauses;
+  const edits=pauses(midnight);
   const at=t=>edits.reduce((sum,[start,len])=>sum+(start<t?Math.max(start-t,len):0),hook+t);
   const duration=at(short?26.5:272.5);
   function source(time){

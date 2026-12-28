@@ -365,12 +365,12 @@ function drawRhythm(c,age,left){
 // Keep the two shared colors below the cube. The white sticker is tracked
 // on the board. Use the same landings as the taps, even on a direct seek.
 const pairCues=[
-  {from:56.5,colors:"GO",join:48},
-  {from:98.5,colors:"OB",join:57.25},
-  {from:116,colors:"BR",join:68}
+  {from:45.5,colors:"GO",join:48},
+  {from:87.5,colors:"OB",join:57.25},
+  {from:101.5,colors:"BR",join:68}
 ];
 function drawPairCue(c,cut,elapsed){
-  const i=pairCues.findLastIndex(pair=>elapsed>=pair.from);
+  const i=pairCues.findLastIndex(pair=>elapsed>=cut.at(pair.from));
   if(i<0)return;
   const {colors,join}=pairCues[i];
   const age=elapsed-cut.goals[2+i];

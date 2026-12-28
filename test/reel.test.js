@@ -1801,14 +1801,15 @@ test("Midnight preserves overlays and slot cues across all chapters, D1d and Tea
     }),time,trial);
     return values;
   }
-  const night=endingTiming("Midnight");
+  const night=endingTiming("Midnight"),reference=endingTiming("main");
   for(let t=0;t<night.duration;t+=.25){
-    const offset=(t>=149.25?2.5:0)+(t>=153?2:0)+(t>=172?2.5:0)+[243,244,245,246,276.5,277.5,278.5,290.5].filter(at=>t>=at).length*.5;
-    const main=overlays(t+offset,"main");
+    const {time}=night.source(t);
+    const mainTime=t+(reference.at(time)-night.at(time));
+    const main=overlays(mainTime,"main");
     assert.ok(main.length>0);
-    if(t>=53.5 && t<148){
-      assert.deepEqual(overlays(t,"D1d"),main,"at "+t);
-      assert.deepEqual(overlays(t,"Teal"),main,"at "+t);
+    if(mainTime>=53.5 && mainTime<148){
+      assert.deepEqual(overlays(mainTime,"D1d"),main,"at "+t);
+      assert.deepEqual(overlays(mainTime,"Teal"),main,"at "+t);
     }
     assert.deepEqual(overlays(t,"Midnight"),main,"at "+t);
   }
@@ -1866,7 +1867,7 @@ test("Midnight accents one beat at each landing and counts inserted pairs",()=>{
     assert.equal(labels.get("左の４手"),"#52edff");
     assert.equal(labels.get("右の４手"),"#ffad66");
   }
-  for(const [i,t] of [91.5,115,141.75].entries()){
+  for(const [i,t] of [91.5,114.5,140.75].entries()){
     assert.equal(frame(t-.05).checks,0);
     assert.equal(frame(t+.05).checks,i+1);
   }
@@ -1874,7 +1875,7 @@ test("Midnight accents one beat at each landing and counts inserted pairs",()=>{
 
 test("Midnight keeps chapter, comparison and final cues consistent when seeking",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
-  assert.equal(endingTiming("Midnight").duration,303);
+  assert.equal(endingTiming("Midnight").duration,301);
   function frame(t,aside=false){
     let background,shape,done=0;
     const labels=new Map(),colors=[];
@@ -1891,17 +1892,17 @@ test("Midnight keeps chapter, comparison and final cues consistent when seeking"
     assert.equal(background,aside?"#442c3d":"#101829");
     return {done,labels,colors};
   }
-  for(const [i,t] of [0,35,75,152,190,238,298].entries()){
+  for(const [i,t] of [0,35,75,151,189,236,296].entries()){
     assert.ok([...frame(t).labels.keys()][0].startsWith("STEP "+(i+1)+"　"));
     assert.equal(frame(t).done,i);
   }
-  assert.equal(new Set(frame(300.2).colors).size,6);
-  assert.equal(frame(299.4).colors.length,0);
-  assert.equal(frame(299.5).done,7);
-  assert.ok(frame(167,true).labels.has("別の配置"));
-  assert.equal(frame(157,true).labels.get("左の４手"),"#52edff");
-  assert.equal(frame(195).labels.get("上を左へ"),"#52edff");
-  assert.equal(frame(241).labels.get("右の４手"),"#ffad66");
+  assert.equal(new Set(frame(298.2).colors).size,6);
+  assert.equal(frame(297.4).colors.length,0);
+  assert.equal(frame(297.5).done,7);
+  assert.ok(frame(166,true).labels.has("別の配置"));
+  assert.equal(frame(156,true).labels.get("左の４手"),"#52edff");
+  assert.equal(frame(193.5).labels.get("上を左へ"),"#52edff");
+  assert.equal(frame(239).labels.get("右の４手"),"#ffad66");
 });
 
 test("Midnight distinguishes destinations and keeps both move labels fixed without locks",()=>{
@@ -1915,17 +1916,17 @@ test("Midnight distinguishes destinations and keeps both move labels fixed witho
     }),t,"Midnight");
     return labels;
   }
-  const overhead=frame(206);
+  const overhead=frame(204);
   assert.deepEqual(overhead.get("左"),[54,"#52edff"]);
   assert.deepEqual(overhead.get("奥"),[270,"#52edff"]);
   assert.deepEqual(overhead.get("手前"),[270,"#a7b2c3"]);
-  assert.deepEqual(frame(107).get("左の４手"),[150,"#fafafa"]);
-  assert.deepEqual(frame(108).get("左の４手"),[150,"#a7b2c34d"]);
-  assert.deepEqual(frame(195).get("右の４手"),[430,"#a7b2c34d"]);
-  for(const t of [241,268,277]){
+  assert.deepEqual(frame(106.5).get("左の４手"),[150,"#fafafa"]);
+  assert.deepEqual(frame(107.5).get("左の４手"),[150,"#a7b2c34d"]);
+  assert.deepEqual(frame(193.5).get("右の４手"),[430,"#a7b2c34d"]);
+  for(const t of [239,266,275]){
     const labels=frame(t);
-    assert.deepEqual(labels.get("下段だけ"),[150,t===268?"#fafafa":"#a7b2c34d"]);
-    assert.deepEqual(labels.get("右の４手"),[390,t===268?"#a7b2c34d":"#ffad66"]);
+    assert.deepEqual(labels.get("下段だけ"),[150,t===266?"#fafafa":"#a7b2c34d"]);
+    assert.deepEqual(labels.get("右の４手"),[390,t===266?"#a7b2c34d":"#ffad66"]);
   }
 });
 
@@ -1946,16 +1947,16 @@ test("Midnight keeps the pair colors on the main board and runs the last sets wi
   assert.deepEqual(frame(65).pair,["#00d59a","#ff801b"]);
   assert.deepEqual(frame(84).pair,[]);
   assert.deepEqual(frame(101).pair,["#ff801b","#146eff"]);
-  assert.deepEqual(frame(132).pair,["#146eff","#ff3449"]);
-  assert.deepEqual(frame(145).pair,[]);
-  assert.ok(frame(171.5).titles.includes("中段へ！"));
-  for(let t=160;t<172;t+=.125){
+  assert.deepEqual(frame(131).pair,["#146eff","#ff3449"]);
+  assert.deepEqual(frame(144).pair,[]);
+  assert.ok(frame(170.5).titles.includes("中段へ！"));
+  for(let t=159;t<171;t+=.125){
     const {titles}=frame(t);
     assert.ok(!titles.includes("左の４手"));
-    if(t>=164.5 && t<171.25)assert.ok(titles.includes("右の４手"));
+    if(t>=163.5 && t<170.25)assert.ok(titles.includes("右の４手"));
   }
-  for(let t=238;t<247;t+=.125)assert.ok(frame(t).titles.includes("黄色が下を向くまで"));
-  for(const [start,end] of [[242,247],[275.5,279.5],[289.5,291.5]]){
+  for(let t=236;t<245;t+=.125)assert.ok(frame(t).titles.includes("黄色が下を向くまで"));
+  for(const [start,end] of [[240,245],[273.5,277.5],[287.5,289.5]]){
     for(let t=start;t<end;t+=.125){
       assert.ok(!cut.source(t).paused);
       assert.ok(frame(t).titles.includes("黄色が下を向くまで"));
@@ -1975,7 +1976,7 @@ test("Midnight joins each pair on beat four and lands it in the matching check",
     }),time,"Midnight");
     return shapes;
   }
-  for(const [i,[join,insert]] of [[82,91.5],[109.75,115],[136.5,141.75]].entries()){
+  for(const [i,[join,insert]] of [[82,91.5],[109.25,114.5],[135.5,140.75]].entries()){
     const before=chips(join-.2),after=chips(join);
     assert.deepEqual(before.map(s=>s.x),[238,302]);
     assert.deepEqual(after.map(s=>s.x),[250,290]);
@@ -1993,11 +1994,11 @@ test("Midnight trims yellow cross lines even when the build renames the WAVs",as
   const cut=endingTiming("Midnight");
   const renamed=voiceTracks(endingTiming("AD")).map(([,track],i)=>[new URL("https://example.org/assets/"+i+".wav"),track]);
   const cues=practiceTracks(cut,renamed).flatMap(([,track])=>track.cues)
-    .filter(c=>c.time>=142 && c.time<182).sort((a,b)=>a.time-b.time);
-  assert.deepEqual(cues.filter(c=>c.time<149).map(c=>[c.from,c.to]),[[0,4.1],[7.15,9.2]]);
-  assert.deepEqual(cues.find(c=>c.from===4.68),{time:152.38,from:4.68,to:5.82});
-  assert.ok(!cues.some(c=>c.time>=171 && c.time<172));
-  for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??182.75)+.001);
+    .filter(c=>c.time>=141 && c.time<181).sort((a,b)=>a.time-b.time);
+  assert.deepEqual(cues.filter(c=>c.time<148).map(c=>[c.from,c.to]),[[0,4.1],[7.15,9.2]]);
+  assert.deepEqual(cues.find(c=>c.from===4.68),{time:151.38,from:4.68,to:5.82});
+  assert.ok(!cues.some(c=>c.time>=170 && c.time<171));
+  for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??181.75)+.001);
 });
 
 test("a rounded-down decoded WAV cannot introduce NaN into the following line",async()=>{

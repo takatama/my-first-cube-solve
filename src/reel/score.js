@@ -167,7 +167,7 @@ const cornerMoves=steps[5];
 const cornerBoard=n=>sideBoard.apply(cornerMoves.slice(0,n));
 const before=cornerBoard(2),after=cornerBoard(28);
 const cornerStills=[
-  [before,"DFR",45,-29],
+  [before,"UFR",45,28],
   [after,"UFR",45,29],
   [after,"DFR",45,-29],
   [after,"DLF",-45,-29]
@@ -194,11 +194,14 @@ function cornersScene(t){
     const matchStrength=ease((elapsed-.35)/.5)*ease((finalStart-t)/.5);
     return {...cornerStills[view],camera:[yaw,pitch],showMatchingStickers:true,matchStrength};
   }
-  if(t<next.at)return cornerStills[0];
+  if(t<next.at){
+    // Show all three stickers before following the selected corner down.
+    return {...cornerStills[0],camera:[45,28-57*ease((t-74)/1)]};
+  }
   const {token,hand,cube,at,length}=next;
   const progress=(t-at)/length;
   const yaw=-45+90*ease((t-cornersStart)/1.5);
-  const pitch=28-57*ease((t-cornersStart)/1.5)+58*ease((t-75)/.9);
+  const pitch=t<75?28:-29+58*ease(t-80.5);
   return {token,hand,cube,beatProgress:progress,count:5,
     camera:[yaw,pitch],fraction:ease((progress-.12)/.88)};
 }
@@ -233,7 +236,7 @@ function finalScene(t){
   const {token,hand,cube,at,length}=next;
   const progress=clamp((t-at)/length);
   const yaw=135-90*ease((t-92.5)/.5);
-  const pitch=-29+58*ease((t-92.5)/.75)-58*ease((t-99.5)/.7);
+  const pitch=-29;
   return {...base,cube,token:t<at?null:token,hand,beatProgress:progress,
     fraction:ease((progress-.12)/.88),camera:[yaw,pitch]};
 }

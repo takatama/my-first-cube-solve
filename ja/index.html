@@ -11,11 +11,13 @@ nav{display:flex;align-items:center;justify-content:space-between;gap:4px;paddin
 button{font:inherit;background:#143755;color:white;border:0;border-radius:18px;padding:8px 7px;cursor:pointer}
 output{font-size:clamp(10px,3.3vw,12px);white-space:nowrap;font-variant-numeric:tabular-nums}button{white-space:nowrap}
 #play{background:#62f5d5;color:#032141;font-weight:bold}input{width:96%;display:block;margin:10px auto;accent-color:#61f4d4}
+dialog{width:min(92%,420px);max-height:85svh;border:0;border-radius:20px;padding:20px;background:#fffcea;color:#071d42;font-size:16px}dialog::backdrop{background:#06172bbf}dialog h2{font-size:20px;margin:0}dialog p{white-space:pre-line;line-height:1.7}dialog button{width:100%}
+nav:has(button:nth-of-type(4)){flex-wrap:wrap;justify-content:center}nav:has(button:nth-of-type(4)) button{font-size:12px;padding:8px 5px}main:has(dialog){width:min(100%,(100svh - 112px)*.5625,540px)}
 </style>
 <main>
-<canvas width="1080" height="1920" aria-label="デイジーから６面完成までの129秒の動画"></canvas>
-<input type="range" min="0" max="129" step=".01" value="0" aria-label="再生位置">
-<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 129秒</output><button id="mute">音あり</button></nav>
+<canvas width="1080" height="1920" aria-label="デイジーから６面完成までの311.5秒の動画"></canvas>
+<input type="range" min="0" max="311.5" step=".01" value="0" aria-label="再生位置">
+<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 311.5秒</output><button id="mute">音あり</button></nav>
 </main>
 <script type="module" src="../src/reel/player.js"></script>
 </html>

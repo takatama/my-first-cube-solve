@@ -1,9 +1,12 @@
-import {chapters,handName} from "../locales/ja.js";
+import {guidePractice} from "./practice.js";
+import {pickupExample,guideDecision,guideSpare,liftExample,slotExample,pairExample} from "./decisions.js";
+import {chapters,handName,endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
 import {ease} from "./score.js";
 
 import {story} from "./story.js";
+import {endingTiming} from "./narration.js";
 
 const ink="#071d42",cream="#fffcea",lemon="#fff223";
 const palette={W:"#fffdf7",Y:"#ffda0b",R:"#fc3143",O:"#ff8318",G:"#17cb66",B:"#176bfa"};
@@ -56,7 +59,7 @@ function drawFramedCube(c,state,focus){
     outlineSlot(c,state.camera,true);
   }
   else if(state.slot?.preview!=null){
-    c.globalAlpha=state.slot.preview;
+    c.globalAlpha=state.inSlot ? 1 : state.slot.preview;
     // The outline is projected in the local quadrant of the visible slot.
     outlineSlot(c,[state.camera[0]%90,state.camera[1]],true);
   }
@@ -96,7 +99,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const finish=stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
@@ -140,7 +143,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,cou
         }
         if(attention){
           const lit=attention.bright.includes(position+":"+face);
-          const connected=attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
+          const connected=!attention.columnsOnly && attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
           shade+=((lit ? 0 : connected ? .10 : .62)-shade)*emphasis;
         }
         if(corner){
@@ -161,19 +164,26 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,cou
             yellowShade(from.cube,position,face,false,1);
           shade=old+(shade-old)*mix;
         }
-        if(cue && !ringHere && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
+        if(cue && !ringHere && !position.includes(token[0]) && !(attention?.keepRingsLit && attention.pairRings.includes(position+":"+face)))shade+=(1-shade)*.41*cue;
+        if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
         box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
         c.fillStyle=finish.gloss;c.fill();
         c.strokeStyle=finish.edge;c.lineWidth=.027;
         c.stroke();
+        if(attention?.destinations?.includes(position+":"+face)){
+          c.setLineDash([.14,.09]);
+          c.beginPath();c.roundRect(-.39,-.39,.78,.78,.1);
+          c.lineWidth=.065;c.strokeStyle=cream;c.stroke();
+        }
+        const triangle=cue && transform===rotate && normal[move.axis]===0;
         if(marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face))){
           if(attention && !ringHere)c.globalAlpha=emphasis;
           if(transition)c.globalAlpha=ease((transition.mix-.35)/.55);
-          c.beginPath();c.arc(0,0,.34,0,Math.PI*2);
+          c.beginPath();c.arc(0,0,triangle && ring?.color==="Y" ? .39 : .34,0,Math.PI*2);
           c.strokeStyle=cream;c.lineWidth=.119;c.stroke();
           c.strokeStyle=ink;c.lineWidth=.068;c.stroke();
         }
-        if(cue && transform===rotate && normal[move.axis]===0){
+        if(triangle){
           c.globalAlpha=cue;
           markTurn(c,move,n,u,v);
         }
@@ -185,8 +195,29 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,cou
 }
 
 // Use the same projected quarter turn and cone clearance as the Lab lessons.
-const lift=pieceTrace({sourceSticker:["RB","R"],moves:["B"]});
-function drawLift(c,{blocked,progress,opacity},X,Y){
+const daisyLift=pieceTrace({sourceSticker:["RB","R"],moves:["B"]});
+const yellowLift=pieceTrace({sourceSticker:["LF","F"],moves:["L'"]});
+// Check the gap above the yellow edge before and after U. This is
+// a clearance preview, not the path of the entire four-move sequence.
+function previewGap(state,t,lesson){
+  if(t<75.5 && lesson==null)return;
+  const before=t===75;
+  const age=t-(before?75:75.5)+(lesson??0);
+  const duration=before?2:.85;
+  if(!before && lesson!=null && lesson<1.05){
+    // Keep the same angle through both previews, then frame the left side.
+    state.camera[0]=-45+33*ease((lesson-.6)/.45);
+    if(lesson<.6)state.choice=null;
+  }
+  if(age>=duration)return;
+  state.guide={
+    lift:yellowLift,blocked:state.cube.sticker("UL","U")==="Y",
+    progress:ease(age/(before ? .5 : .32)),
+    opacity:ease(age/.1)*ease((duration-age)/.15)
+  };
+}
+
+function drawLift(c,{blocked,progress,opacity,lift=daisyLift},X,Y){
   const project=p=>[X(p),Y(p)];
   const tip=({center,normal})=>project(center.map((v,i)=>v-lessonConeHeight*normal[i]));
   function stroke(width,color){
@@ -250,11 +281,11 @@ function storyLabel(c,words,x,y,size,color,max=462){
   c.textAlign="center";c.textBaseline="middle";c.fillStyle=c.strokeStyle=color;
   c.lineWidth=size*.014;c.lineJoin="round";c.strokeText(words,0,0,max);c.fillText(words,0,0,max);c.restore();
 }
-function drawMainBackground(c){
+function drawMainBackground(c,aside){
   const bg=c.createLinearGradient(0,0,520,930);
-  bg.addColorStop(0,"#67f7da");bg.addColorStop(1,"#00caca");
+  bg.addColorStop(0,aside?"#ffe893":"#67f7da");bg.addColorStop(1,aside?"#ffaf54":"#00caca");
   c.fillStyle=bg;c.fillRect(0,0,540,960);
-  c.fillStyle="#acfff549";c.beginPath();c.arc(270,492,235,0,Math.PI*2);c.fill();
+  c.fillStyle=aside?"#fffcea99":"#acfff549";c.beginPath();c.arc(270,aside?474:492,aside?192:235,0,Math.PI*2);c.fill();
   for(const x of [417,453]){
     c.save();c.translate(x,0);c.rotate(-Math.PI/4);
     box(c,-9,-80,18,300,0,cream);c.restore();
@@ -263,58 +294,192 @@ function drawMainBackground(c){
 
 
 
-function drawProgress(c,step,count){
-  storyLabel(c,"STEP "+step+"　"+chapters[step-1],203,130,23,cream,246);
+function drawProgress(c,step,count,compact,task){
+  if(compact){
+    box(c,186,115,168,32,16,ink);
+    for(let i=0;i<7;i++)box(c,202+20*i,127,16,8,4,i<count?lemon:"#67c9ca");
+    return;
+  }
+  storyLabel(c,"STEP "+step+"　"+(task??chapters[step-1]),203,130,23,cream,246);
   const gap=17;
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
 
-function startFrame(canvas){
+function startFrame(canvas,compact,aside){
   const c=canvas.getContext("2d");
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  drawMainBackground(c);
-  box(c,67,107,406,48,24,ink);
+  drawMainBackground(c,aside);
+  if(aside)box(c,141,98,258,65,18,ink);
+  else if(!compact)box(c,67,107,406,48,24,ink);
   return c;
 }
 
-export function drawStory(canvas,t){
-  const state=story(t),c=startFrame(canvas);
-  if(t<3)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
-  else drawProgress(c,state.step,state.count);
+function guideDaisy(state,time){
+  const corner=["ULF:U","ULF:L","ULF:F"],edge=["LF:L","LF:F"];
+  const choosing=time>=3.3 && time<6.6;
+  const goal=time>=13;
+  state.title=time<3.3?"黄色の真ん中を上に":choosing?"白いピース、どっち？":
+    time<8.9?"角は３色":!goal?"探すのは２色の辺":"黄色の周りに白４つ";
+  state.hint=time>=8.9 && !goal?"白と、もう１色":null;
+  // Face the seam shared by the two candidates, then rejoin the original orbit.
+  const u=Math.max(0,(time-13.3)/2.2),pan=ease(u);
+  // Match the original camera velocity (12, 6 degrees/s) at the cut.
+  const tangent=2.2*u*u*(u-1);
+  state.camera=[-42+73*pan+12*tangent,14+20*ease(time/1.8)-6*pan+6*tangent];
+  if(time<1.5)return;
+  const bright=time<3.3?["U:U"]:choosing?[...corner,...edge]:time<8.9?corner:edge;
+  state.attention={bright,columnsOnly:true};
+  state.emphasis=ease((time-1.5)/.35)*(1-pan);
+  if(time>=9.8)state.ring={pieces:["BW"],color:"W"};
+}
+
+export function drawStory(canvas,time,trial){
+  const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
+  if(source){trial="AD";time=source.time;}
+  const timing=source?endingTiming("AD"):cut;
+  const intro=timing?.intro && time<1.5+timing.lead;
+  const finish=!!timing?.finish,align=!!timing?.align,matches=align || trial==="S",simple=trial==="R" || matches;
+  const {t,title,holding,progress,lesson,pickup}=timing?.frame(time)??{t:time};
+  const columns=trial==="AC" || trial==="AD",pickupOnly=trial==="AB";
+  if(timing?.rule)trial="P";
+  const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
+  const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
+  const state=pickup!=null?pickupExample(pickup):story(t);
+  const rule=timing?.rule && t===94.5 && lesson!=null;
+  if(decisions && pickup==null)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
+  if(timing?.spare && pickup==null)guideSpare(state,t,lesson,timing.spareSeconds,timing.bridge);
+  if(timing?.pickup && t===73.75 && lesson>=5.25){
+    // Keep the blue/yellow edge at the same screen position across the cut.
+    state.camera[0]=31+14*ease(lesson-5.25);
+    state.task="本編に戻る";
+  }
+  if(timing?.slot && t>=42 && t<43.25){
+    // Show the decision before the four beat markers take over.
+    const elapsed=lesson??1+t-42;
+    state.choice={left:true,progress:ease((elapsed-.9)/.4)};
+  }
+  if(simple && t>=75 && t<=75.75)previewGap(state,t,lesson);
+  if(rule && state.limit==="both"){
+    state.title=lesson<2.25?"持ち替えない":"使うのはこの２つ";
+    // Indicate the named move without locking either option during the rule.
+    if(lesson>=2.45 && lesson<5.35)state.previewMove=lesson<4.25?"bottom":"right";
+  }
+  const short=compact || t>=106 && t<121 && ["B","C","D","E","F"].includes(trial);
+  if(short){
+    state.title=compact?minimalEndingTitle(t,time,timing.cues):title??endingTitles.findLast(([at])=>at<=t)[1];
+    state.hint=null;
+  }
+  if(holding){
+    state.token=state.hand=null;
+    state.cue=0;
+    // Keep attention on the corner while the instruction is spoken.
+    if(t===110.5 || t===116 || t===114.5){
+      state.attention={cornerOnly:true,bright:["DFR:D","DFR:F","DFR:R","D:D"]};
+      const focus=Math.sin(Math.PI*progress)**2;
+      state.emphasis=.55*focus;
+      if(!state.limit)state.camera=[45,-29-11*focus];
+    }
+  }
+  if(state.limit && t>=106 && t<110)state.title="下の角が残り２つ";
+  if(trial==="P" && state.limit && t>=110){
+    // Cue the next bottom turn as the voice names it, including spoken holds.
+    if(t<110.5)state.title="右手前へ";
+    if(time>=timing.cues[5].time && t<116){
+      state.title="次の角を右手前へ";
+      state.limit="bottom";
+    }
+    if(time>=timing.cues[7].time)state.limit="bottom";
+  }
+  if(finish && t>=106 && t<121){
+    if(t>=118 && t<119)state.title="黄色がそろった！";
+    if(t>=119){
+      const compare=time>=timing.cues[7].time+2.4;
+      state.title=compare?"辺とセンターを合わせる":"最後は下段だけ";
+      if(!compare)state.attention=null;
+    }
+  }
+  if(intro)guideDaisy(state,time);
+  else if(timing?.intro && t<4.75){
+    state.hint=null;
+    state.title=t<3.6?"白い辺を上へ":"次の白い辺は？";
+    if(t<2)state.ring={pieces:["BW"],color:"W"};
+  }
+  if(source)guidePractice(state,source,elapsed);
+  const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
+  const c=startFrame(canvas,compact,aside);
+  if(t<1.5 || source?.hook)storyLabel(c,cut?.short?"MirIS   /   STEP 1　デイジー":"MirIS   /   7 STEPS",270,129,25,cream);
+  else if(aside)storyLabel(c,state.task??"黄色を上げる",270,129,37,cream,230);
+  else drawProgress(c,state.step,state.count,compact,state.task);
   if(state.title){
-    const size=Math.min(68,458/state.title.length);
+    const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
+  if(state.examples!=null)return drawExamples(c,state,trial);
+  if(aside){
+    // Keep labels and hand choices at full size on small screens.
+    c.save();c.translate(270,474);c.scale(.76,.76);c.translate(-270,-474);
+  }
   drawFramedCube(c,state,state.focus??0);
-  if(state.countIn || state.teaching){
+  if(aside)c.restore();
+  if(simple && state.limit)return drawChoice(c,null,state.previewMove??state.limit);
+  if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
+  if(state.choice)return drawChoice(c,state.choice);
+  if(state.overhead)drawDestinations(c);
+  if(state.exchange!=null)return drawExchange(c,state.exchange,align);
+  if(timing?.intro?time>=13 && t<3.6:t<1.5){
+    // Foreshadow the first goal without cutting away from the scramble.
+    c.save();c.translate(270,758);
+    for(let i=0;i<4;i++){
+      c.rotate(Math.PI/2);
+      const distance=42+24*(1-ease(((timing?.intro?time-13:t)-i*.12)/.32));
+      box(c,-20,distance-20,40,40,9,ink);
+      box(c,-17,distance-17,34,34,6,cream);
+    }
+    box(c,-20,-20,40,40,9,ink);
+    box(c,-17,-17,34,34,6,palette.Y);
+    c.restore();
+  }else if(state.countIn || state.teaching){
     drawBeats(c,state);
   }else if(state.clearAge!=null && state.clearAge<1.6){
     c.save();
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
-    drawClear(c,state.clearAge);
+    drawClear(c,state.clearAge,compact);
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
-    drawHand(c,state);
+    drawHand(c,state,short);
+    if(short && trial==="D"){
+      for(let i=0;i<4;i++){
+        c.beginPath();
+        c.arc(219+34*i,819,10,0,2*Math.PI);
+        c.fillStyle=i<=state.hand.beat?ink:"#ffffff9c";
+        c.fill();
+      }
+    }
+  }else if(state.hint){
+    const width=Math.min(480,state.hint.length*30+40);
+    box(c,270-width/2,715,width,65,20,ink);
+    storyLabel(c,state.hint,270,745,30,cream,width-28);
   }
 }
 
-function drawClear(c,age){
+function drawClear(c,age,compact){
   for(let i=0;i<28;i++){
     const a=i*2.4,r=192+ease(age/.56)*(48+i%6*14);
     c.save();c.translate(270+r*Math.cos(a),485+r*Math.sin(a)+age*age*72);
     c.rotate(a+age*5);c.globalAlpha=1-ease(age/1.4);
     box(c,-4,-9,8,18,1,[lemon,cream,ink,"#ff6b69"][i%4]);c.restore();
   }
+  if(compact)return;
   const s=.65+.35*ease(age/.15)+.13*Math.sin(Math.PI*ease(age/.32));
   c.save();c.translate(270,763);c.rotate(-.064);c.scale(s,s);c.transform(1,0,-.2,1,0,0);
   box(c,-161,-35,330,85,4,cream);box(c,-165,-42,330,85,4,lemon);
   storyLabel(c,"CLEAR!",0,-5,68,ink,300);c.restore();
 }
 
-function drawHand(c,{hand,beatProgress}){
+function drawHand(c,{hand,beatProgress},short){
   const {left,beat,remaining}=hand;
   const accent=left?"#1755d9":"#ff912e",fg=left?"white":ink;
-  const multiple=hand.repeats>1;
+  const multiple=!short && hand.repeats>1;
   const width=multiple?356:230;
   c.save();c.translate(270,749);c.transform(1,0,-.12,1,0,0);
   box(c,4-width/2,-33,width,78,12,ink);
@@ -324,7 +489,8 @@ function drawHand(c,{hand,beatProgress}){
   storyLabel(c,handName(left),multiple?207:270,746,39,fg,191);
   if(multiple){
     const pulse=beat===3?Math.sin(Math.PI*beatProgress):0;
-    storyLabel(c,"×"+remaining,380,744,46+5*pulse,ink,104);
+    storyLabel(c,"見本",380,726,20,ink);
+    storyLabel(c,"×"+remaining,380,756,36+4*pulse,ink,104);
   }
 }
 
@@ -343,4 +509,92 @@ function outlineSlot(c,[yaw,pitch],dashed){
  c.lineJoin="round";c.strokeStyle=ink;c.lineWidth=8;c.stroke();
  if(dashed)c.setLineDash([11,6]);
  c.strokeStyle=lemon;c.lineWidth=4;c.stroke();
+}
+
+function drawChoice(c,choice,mode){
+  const {left,progress}=choice??{progress:1};
+  for(const side of [true,false]){
+    const x=side?150:390;
+    const chosen=mode?mode==="both" || mode===(side?"bottom":"right"):side===left;
+    const bottom=mode && side;
+    c.save();
+    c.globalAlpha=chosen?1:1-.45*progress;
+    box(c,x-101,714,202,70,16,ink);
+    if(chosen){
+      c.globalAlpha=progress;
+      box(c,x-97,718,194,62,12,bottom?lemon:side?"#1755d9":"#ff912e");
+      c.globalAlpha=1;
+    }
+    storyLabel(c,bottom?"下段だけ":handName(side),x,747,34,chosen && (bottom || !side) && progress>.5?ink:cream);
+    c.restore();
+  }
+}
+
+function drawExamples(c,{examples:age,slots,pairs},trial){
+  const review=trial!=="I";
+  const source=trial==="O" || trial==="P"?"N":trial;
+  for(const left of [true,false]){
+    const x=left?142:398;
+    c.save();c.translate(x,472);c.scale(.63,.63);
+    if(pairs)drawCube(c,pairExample(left,age,source),0);
+    else if(slots){
+      const state=slotExample(left,age,source==="M"?"L":source);
+      drawCube(c,state,0);
+      if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
+    }else drawCube(c,liftExample(left,age,trial),ease((age-3)/.3));
+    c.restore();
+    if(pairs && age<1.5 || slots && age<(review?4.5:5))continue;
+    box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");
+    storyLabel(c,handName(left),x,674,34,left?cream:ink);
+  }
+}
+
+function drawDestinations(c){
+  // With yaw zero the back edge is screen-up and the left edge screen-left.
+  for(const [x,y,label] of [[270,264,"奥"],[54,474,"左"],[270,684,"手前"]]){
+    box(c,x-40,y-26,80,52,12,ink);
+    storyLabel(c,label,x,y-2,31,label==="手前"?cream:lemon);
+  }
+}
+
+function drawExchange(c,time,align){
+  const active=time<0 || time>=2.5?-1:time<1?0:time<1.5?1:2;
+  for(const [i,label] of ["右の４手","上を左へ","右の４手"].entries()){
+    const x=110+160*i;
+    if(align){
+      const current=active===i;
+      c.save();
+      c.globalAlpha=active<0 || current?1:.55;
+      box(c,x-77,714,154,70,16,ink);
+      if(current)box(c,x-73,718,146,62,12,i===1?lemon:"#ff912e");
+      storyLabel(c,label,x,747,34,current?ink:cream,140);
+      c.restore();
+      continue;
+    }
+    box(c,x-76,716,152,66,12,active===i?lemon:ink);
+    storyLabel(c,label,x,747,29,active===i?ink:cream);
+  }
+}
+
+function drawLimit(c,mode,paced,preview){
+  for(const [key,x,label,color] of [["bottom",149,"下段だけ",lemon],["right",391,"右の４手","#ff912e"]]){
+    const active=preview?preview===key:mode==="both" || mode===key;
+    if(paced && !active){
+      // Keep the positions stable. The inactive label loses its button
+      // outline and gains a lock, so color is not the only signal.
+      const locked=!preview && mode!=="idle";
+      const muted="#336171";
+      box(c,x-98,721,196,56,14,"#bcd9da");
+      if(locked){
+        c.beginPath();c.arc(x-69,746,8,Math.PI,2*Math.PI);
+        c.strokeStyle=muted;c.lineWidth=4;c.stroke();
+        box(c,x-81,745,24,18,4,muted);
+      }
+      storyLabel(c,label,x+(locked?15:0),747,28,muted);
+      continue;
+    }
+    box(c,x-106,714,212,70,16,ink);
+    if(active)box(c,x-102,718,204,62,12,color);
+    storyLabel(c,label,x,747,34,active?ink:cream);
+  }
 }

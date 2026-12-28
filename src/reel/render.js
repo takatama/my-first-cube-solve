@@ -173,7 +173,7 @@ function drawCube(c,{matte,dimOthers,keepMatches,camera:[yaw,pitch],guide,daisyF
         if(cue && !ringHere && !position.includes(token[0]) && !(attention?.keepRingsLit && attention.pairRings.includes(position+":"+face)))shade+=(1-shade)*.41*cue;
         if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
         const circled=marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face));
-        if(matte){
+        if(matte && matte!=="D1d"){
           // Follow the same sticker as the ring, even while it turns out of view.
           const strength=ring ? 1 : attention?.pairRings?.length ? emphasis : 0;
           let dim=dimOthers && !circled ? .36*strength*dimOthers : 0;
@@ -182,9 +182,13 @@ function drawCube(c,{matte,dimOthers,keepMatches,camera:[yaw,pitch],guide,daisyF
             dim=Math.min(.22,Math.max(0,shade-.14)*.46);
           }
           c.fillStyle="rgba(24,18,30,"+(dim+(1-dim)*.075*(1-light))+")";c.fill();
+        }else{
+          // D1d uses the original overlay unchanged, including during turns.
+          box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
+        }
+        if(matte){
           c.lineWidth=.017;c.strokeStyle="#00000028";c.stroke();
         }else{
-          box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
           c.fillStyle=finish.gloss;c.fill();
           c.strokeStyle=finish.edge;c.lineWidth=.027;
           c.stroke();
@@ -378,7 +382,7 @@ function guideDaisy(state,time){
 
 export function drawStory(canvas,time,trial){
   const contrast=trial==="D1b";
-  const preview=trial==="D1a" || contrast || trial==="D1c" ? trial : null;
+  const preview=["D1a","D1b","D1c","D1d"].includes(trial) ? trial : null;
   const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
   if(source){trial="AD";time=source.time;}
   const timing=source?endingTiming("AD"):cut;
@@ -459,7 +463,7 @@ export function drawStory(canvas,time,trial){
     const [start,end]=t<54 ? [31.5,53.25] : t<60 ? [54.5,58.5] : [62.25,69.25];
     state.dimOthers=aside ? 1 : ease(Math.min(t-start,end-t)/.25);
   }
-  if(state.matte && state.insertReady)state.inSlot=true;
+  if(state.matte && state.matte!=="D1d" && state.insertReady)state.inSlot=true;
   const c=startFrame(canvas,compactHeader,aside,state.matte);
   if(state.matte)matteHeader(c,state,aside);
   else if(t<1.5 || source?.hook)storyLabel(c,cut?.short?"MirIS   /   STEP 1　デイジー":"MirIS   /   7 STEPS",270,129,25,cream);

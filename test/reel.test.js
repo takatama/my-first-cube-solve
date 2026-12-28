@@ -1787,3 +1787,23 @@ test("D1c keeps the cross and solved slots bright at each landing",async()=>{
     assert.ok(progress.every((v,i)=>v>=base[i] && v-base[i]<=.22));
   }
 });
+
+test("D1d preserves the main sticker overlays and slot cues through Step 3",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("D1d"),endingTiming("main"));
+  function overlays(time,trial){
+    const values=[];
+    drawStory(recordingCanvas({
+      fill(){
+        if(String(this.fillStyle).startsWith("rgba(0,13,44,"))values.push(this.fillStyle);
+      },
+      setLineDash(dash){if(dash[0]===11)values.push("slot")}
+    }),time,trial);
+    return values;
+  }
+  for(let t=53.5;t<148;t+=.25){
+    const main=overlays(t,"main");
+    assert.ok(main.length>0);
+    assert.deepEqual(overlays(t,"D1d"),main,"at "+t);
+  }
+});

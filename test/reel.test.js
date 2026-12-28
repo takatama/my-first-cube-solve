@@ -1788,7 +1788,7 @@ test("D1c keeps the cross and solved slots bright at each landing",async()=>{
   }
 });
 
-test("D1d preserves the main sticker overlays and slot cues through Step 3",async()=>{
+test("D1d and Teal preserve the main sticker overlays and slot cues through Step 3",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
   assert.equal(endingTiming("D1d"),endingTiming("main"));
   function overlays(time,trial){
@@ -1805,5 +1805,20 @@ test("D1d preserves the main sticker overlays and slot cues through Step 3",asyn
     const main=overlays(t,"main");
     assert.ok(main.length>0);
     assert.deepEqual(overlays(t,"D1d"),main,"at "+t);
+    assert.deepEqual(overlays(t,"Teal"),main,"at "+t);
   }
+});
+
+test("Teal keeps the comparison warm and changes only Step 3 main scenes",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("Teal"),endingTiming("main"));
+  function background(time){
+    const colors=[];
+    drawStory(recordingCanvas({fillRect(){colors.push(this.fillStyle)}}),time,"Teal");
+    return colors[0];
+  }
+  assert.equal(background(77),"#09535b");
+  assert.equal(background(84),"#fff1dc");
+  assert.equal(background(115.5),"#09535b");
+  for(const time of [30,180])assert.notEqual(background(time),"#09535b");
 });

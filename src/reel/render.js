@@ -277,8 +277,8 @@ function drawLift(c,{blocked,progress,opacity,lift=daisyLift},X,Y){
   c.restore();
 }
 
-function drawBeats(c,{hand,countIn,fraction,matte}){
-  const beat=countIn?-1:hand.beat,accent=matte?blue:hand.left?"#1755d9":"#ff912e";
+function drawBeats(c,{hand,countIn,fraction,matte,theme}){
+  const beat=countIn?-1:hand.beat,accent=matte?theme.accent:hand.left?"#1755d9":"#ff912e";
   const jump=countIn?0:Math.sin(Math.PI*fraction);
   for(let i=0;i<4;i++){
     const active=i===beat,pulse=active?jump:0,r=31+15*pulse;
@@ -288,9 +288,10 @@ function drawBeats(c,{hand,countIn,fraction,matte}){
     c.lineWidth=active?6:3;c.strokeStyle=ink;c.stroke();
     c.textAlign="center";c.textBaseline="middle";
     c.font="900 "+(40+24*pulse)+"px sans-serif";
-    c.fillStyle=i<beat || active && (matte || hand.left)?cream:ink;
+    c.fillStyle=i<beat || active && (matte ? theme!==teal : hand.left)?cream:ink;
     c.fillText(String(i+1),0,3);
     if(active){
+      if(theme===teal)c.strokeStyle=accent;
       c.globalAlpha=jump;c.lineCap="round";c.beginPath();
       c.moveTo(-19,-59);c.lineTo(-26,-69);c.moveTo(0,-62);c.lineTo(0,-76);
       c.moveTo(19,-59);c.lineTo(26,-69);c.stroke();
@@ -329,26 +330,30 @@ function drawProgress(c,step,count,compact,task){
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
 
+const teal={background:"#09535b",text:"#fafafa",accent:"#52edff",track:"#497e83",muted:"#b0cbcf"};
+const lightTheme={background:paper,text:black,accent:blue,track:"#c3c2c1",muted:"#77777e"};
+
 function matteHeader(c,state,aside){
-  c.fillStyle=aside?"#fff1dc":paper;c.fillRect(0,0,540,960);
-  if(aside)storyLabel(c,state.task,270,128,30,black);
+  const {background,text,accent,track}=state.theme;
+  c.fillStyle=aside?"#fff1dc":background;c.fillRect(0,0,540,960);
+  if(aside)storyLabel(c,state.task,270,128,30,text);
   else{
-    storyLabel(c,"STEP 3　"+chapters[2],178,128,25,black,248);
-    for(let i=0;i<7;i++)box(c,327+23*i,124,19,7,4,i<state.count?blue:"#c3c2c1");
+    storyLabel(c,"STEP 3　"+chapters[2],178,128,25,text,248);
+    for(let i=0;i<7;i++)box(c,327+23*i,124,19,7,4,i<state.count?accent:track);
   }
   const title=state.title;
   if(!title)return;
   const size=Math.min(59,448/title.length);
   const side=title.match(/[左右]$/)?.[0];
-  if(!side)return storyLabel(c,title,270,205,size,black);
-  storyLabel(c,title.slice(0,-1),270-size/2,205,size,black);
-  storyLabel(c,side,270+size*(title.length-1)/2,205,size,blue);
+  if(!side)return storyLabel(c,title,270,205,size,text);
+  storyLabel(c,title.slice(0,-1),270-size/2,205,size,text);
+  storyLabel(c,side,270+size*(title.length-1)/2,205,size,accent);
 }
 
-function matteHand(c,left,x,y,strength){
-  const color=strength===1?blue:strength===0?"#77777e":black;
+function matteHand(c,left,x,y,strength,{text,accent,track,muted}=lightTheme){
+  const color=strength===1?accent:strength===0?muted:text;
   storyLabel(c,handName(left),x,y,35,color,194);
-  box(c,x-99,y+36,198,5,2,strength===1?blue:"#c3c2c1");
+  box(c,x-99,y+36,198,5,2,strength===1?accent:track);
 }
 
 function startFrame(canvas,compact,aside,matte){
@@ -382,6 +387,8 @@ function guideDaisy(state,time){
 
 export function drawStory(canvas,time,trial){
   const contrast=trial==="D1b";
+  const dark=trial==="Teal";
+  if(dark)trial="D1d";
   const preview=["D1a","D1b","D1c","D1d"].includes(trial) ? trial : null;
   const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
   if(source){trial="AD";time=source.time;}
@@ -458,6 +465,7 @@ export function drawStory(canvas,time,trial){
   const compactHeader=compact && !source;
 
   state.matte=state.step===3 ? preview : null;
+  if(state.matte)state.theme=dark && !aside ? teal : lightTheme;
   if(state.matte && contrast){
     // Fade around each pair on the story clock, independent of narration holds.
     const [start,end]=t<54 ? [31.5,53.25] : t<60 ? [54.5,58.5] : [62.25,69.25];
@@ -484,7 +492,7 @@ export function drawStory(canvas,time,trial){
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
   if(state.matte && state.choice){
     const {left,progress}=state.choice;
-    for(const side of [true,false])matteHand(c,side,side?150:390,749,progress<.5?null:Number(side===left));
+    for(const side of [true,false])matteHand(c,side,side?150:390,749,progress<.5?null:Number(side===left),state.theme);
     return;
   }
   if(state.choice)return drawChoice(c,state.choice);
@@ -510,7 +518,7 @@ export function drawStory(canvas,time,trial){
     drawClear(c,state.clearAge,compact);
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
-    if(state.matte)return matteHand(c,state.hand.left,270,749,1);
+    if(state.matte)return matteHand(c,state.hand.left,270,749,1,state.theme);
     drawHand(c,state,short);
     if(short && trial==="D"){
       for(let i=0;i<4;i++){
@@ -521,7 +529,7 @@ export function drawStory(canvas,time,trial){
       }
     }
   }else if(state.hint){
-    if(state.matte)return storyLabel(c,state.hint,270,745,30,black);
+    if(state.matte)return storyLabel(c,state.hint,270,745,30,state.theme.text);
     const width=Math.min(480,state.hint.length*30+40);
     box(c,270-width/2,715,width,65,20,ink);
     storyLabel(c,state.hint,270,745,30,cream,width-28);

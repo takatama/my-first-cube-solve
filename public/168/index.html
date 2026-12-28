@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>MirIS ｜ 168操作で６面完成</title>
+<style>
+  body { margin:0; background:#060d1c; color:#ecf4ff; font:16px system-ui,sans-serif }
+  main { max-width:620px; margin:auto; height:100vh; height:100dvh; display:grid; grid-template-rows:minmax(0,1fr) auto }
+  video { width:100%; height:100%; object-fit:contain }
+  footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px max(12px,env(safe-area-inset-bottom)) }
+  select { background:#192942; color:inherit; border:0; padding:11px; border-radius:8px; font:inherit; min-width:0 }
+  a { color:#8ae6da; font-size:14px; white-space:nowrap }
+</style>
+<main>
+  <video controls playsinline preload="metadata" aria-label="MirIS 168操作で６面完成">
+    <a href="./miris.mp4">動画を開く</a>
+  </video>
+  <footer>
+    <select aria-label="見たい場面へ移動">
+      <option value="0">1　お花</option>
+      <option value="33.233">2　白十字</option>
+      <option value="57.233">3　３組のペア</option>
+      <option value="102">3　辺と角の取り出し</option>
+      <option value="175.067">4　黄色十字</option>
+      <option value="206.3">5　横の色</option>
+      <option value="245.233">6　角の位置</option>
+      <option value="276.5">6　同じ角を追う</option>
+      <option value="310.067">7　角の向き</option>
+    </select>
+    <a href="/ja/">301秒版へ</a>
+  </footer>
+</main>
+<script>
+  const player = document.querySelector('video');
+  const chapters = document.querySelector('select');
+  const start = Number(new URLSearchParams(location.search).get('t'));
+  player.addEventListener('loadedmetadata', () => {
+    if (start > 0 && start < player.duration) player.currentTime = start;
+  }, {once:true});
+  chapters.addEventListener('change', () => {
+    player.currentTime = Number(chapters.value);
+  });
+  player.addEventListener('timeupdate', () => {
+    const current = Array.from(chapters.options).reverse().find(o => Number(o.value) <= player.currentTime);
+    if (current) chapters.value = current.value;
+  });
+  player.src = './miris.mp4';
+</script>
+</html>

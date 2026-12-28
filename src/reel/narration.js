@@ -175,7 +175,7 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
-  if(trial==="D1a" || trial==="D1b")return practice.get("main");
+  if(["D1a","D1b","D1c"].includes(trial))return practice.get("main");
   if(practice.has(trial))return practice.get(trial);
   if(trial==="AD")return daisy;
   if(["AA","AB","AC"].includes(trial))return noYellow;

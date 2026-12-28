@@ -176,7 +176,11 @@ function drawCube(c,{matte,dimOthers,keepMatches,camera:[yaw,pitch],guide,daisyF
         if(matte){
           // Follow the same sticker as the ring, even while it turns out of view.
           const strength=ring ? 1 : attention?.pairRings?.length ? emphasis : 0;
-          const dim=dimOthers && !circled ? .36*strength*dimOthers : 0;
+          let dim=dimOthers && !circled ? .36*strength*dimOthers : 0;
+          if(matte==="D1c" && !circled && (position!==face || face==="U") && !alignedSide(cube,position,face)){
+            // Compress the original teaching contrast, leaving material shading to D1a.
+            dim=Math.min(.22,Math.max(0,shade-.14)*.46);
+          }
           c.fillStyle="rgba(24,18,30,"+(dim+(1-dim)*.075*(1-light))+")";c.fill();
           c.lineWidth=.017;c.strokeStyle="#00000028";c.stroke();
         }else{
@@ -374,7 +378,7 @@ function guideDaisy(state,time){
 
 export function drawStory(canvas,time,trial){
   const contrast=trial==="D1b";
-  const preview=trial==="D1a" || contrast;
+  const preview=trial==="D1a" || contrast || trial==="D1c" ? trial : null;
   const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
   if(source){trial="AD";time=source.time;}
   const timing=source?endingTiming("AD"):cut;
@@ -449,7 +453,7 @@ export function drawStory(canvas,time,trial){
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const compactHeader=compact && !source;
 
-  state.matte=preview && state.step===3;
+  state.matte=state.step===3 ? preview : null;
   if(state.matte && contrast){
     // Fade around each pair on the story clock, independent of narration holds.
     const [start,end]=t<54 ? [31.5,53.25] : t<60 ? [54.5,58.5] : [62.25,69.25];

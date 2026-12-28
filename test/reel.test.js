@@ -502,7 +502,7 @@ test("main playback follows audible time across pauses, resume and seeking",asyn
       AudioContext.prototype.getOutputTimestamp=()=>({contextTime:audible,performanceTime:performance.now()});
     `});
     await navigate("ja/?t=101.5","canvas");
-    assert.equal(await evaluate('document.querySelector("input").max'),"315");
+    assert.equal(await evaluate('document.querySelector("input").max'),"314");
     await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
     const position=()=>evaluate('Number(document.querySelector("input").value)');
     await tap("#play");
@@ -1685,7 +1685,7 @@ test("the web lesson offers help for the current chapter and the short cut ends 
 test("the default lesson removes only the six-second preview and its audio",async()=>{
   const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
   const main=endingTiming("main"),ae=endingTiming("AE");
-  assert.equal(main.duration,315);
+  assert.equal(main.duration,314);
   for(let t=0;t<=main.duration;t+=.25)assert.deepEqual(main.source(t),ae.source(t+6));
   assert.deepEqual(main.goals,ae.goals.slice(1).map(t=>t-6));
   assert.equal(main.addedTurns.length,ae.addedTurns.length-4);
@@ -1720,8 +1720,21 @@ test("practice keeps the chapter visible across pair decisions and the final cor
     drawStory(recordingCanvas({fillText(text){words.push(text)}}),time,"main");
     return words;
   };
-  for(const time of [99,131,134,139])assert.ok(labels(time).includes("STEP 3　３つのペア"));
-  for(const time of [224,225.5])assert.ok(labels(time).includes("白のセンターを上に"));
-  assert.ok(labels(227).includes("持ち替えない"));
-  assert.ok(labels(290).includes("STEP 7　角の向き"));
+  for(const time of [99,130,133,138])assert.ok(labels(time).includes("STEP 3　３つのペア"));
+  for(const time of [223,224.5])assert.ok(labels(time).includes("白のセンターを上に"));
+  assert.ok(labels(226).includes("持ち替えない"));
+  assert.ok(labels(289).includes("STEP 7　角の向き"));
+});
+
+test("the third pair keeps one white-down cue across twelve uninterrupted moves",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const cut=endingTiming("main");
+  const start=cut.at(107.25)+3.5;
+  const beats=cut.turns.map(turn=>cut.landing(turn.end)).filter(t=>t>start).slice(0,12);
+  assert.deepEqual(beats,Array.from({length:12},(_,i)=>start+(i+1)/4));
+  for(let t=cut.at(106.5);t<start+3;t+=.125){
+    const words=[];
+    drawStory(recordingCanvas({fillText(text){words.push(text)}}),t,"main");
+    assert.ok(words.includes("白が下を向くまで"));
+  }
 });

@@ -2,7 +2,7 @@ import {storyGoals} from "./story.js";
 
 // Source seconds in AD. Insert only on a settled board. A turn lands
 // before its pause, while the next move starts after it.
-const checks=[108.25,109.25,212.5,213.5,214.5,215.5,246,247,248,260];
+const checks=[212.5,213.5,214.5,215.5,246,247,248,260];
 const pauses=[
   [18.75,1],[22.5,2.5],[30.5,2.5],[32.5,2.5],[33.9,2.5],
   [88.5,1],[89.45,1],[91.5,1.5],[107.25,3.5],
@@ -125,9 +125,9 @@ export function guidePractice(s,{time:t,paused,hook},elapsed){
   if(!paused)return;
   s.token=s.hand=null;
   s.cue=0;
-  if(t===107.25 || t===211.49)s.title="４手ごとに確認";
+  if(t===211.49)s.title="４手ごとに確認";
   if(checks.includes(t)){
-    s.title=t<110?"白は下？":"黄色は下？";
+    s.title="黄色は下？";
     s.choice=null;
   }
 }

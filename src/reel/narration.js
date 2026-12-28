@@ -119,22 +119,26 @@ const yellowCross={...firstSlot,cross:{cues:[
 
 // Y introduces the spare slot on the resting board. Replace “next yellow”
 // with a reminder that the new edge came into that very same slot.
-const spareSeconds=9;
-const spareSlot={...finishRecording(spareSeconds),slot:firstSlot.slot,spareSeconds,
-  cross:{cues:yellowCross.cross.cues.filter(c=>c.time!==116).map(c=>
-    c.time<106.25?c:{...c,time:c.time+spareSeconds})},
-  spare:{cues:[
-    {time:106.55,from:0,to:2.5},
-    {time:109.25,from:2.9,to:5.56},
-    {time:112.1,from:7.04,to:9.97},
-    {time:115.85+spareSeconds,from:10.56,to:12.86}
-  ]}
-};
+function withSpare(spareSeconds,bridge){
+  const cross=yellowCross.cross.cues.filter(c=>c.time!==116 && (!bridge || c.time>=106.25));
+  return {...finishRecording(spareSeconds),slot:firstSlot.slot,spareSeconds,bridge,
+    cross:{cues:cross.map(c=>c.time<106.25?c:{...c,time:c.time+spareSeconds})},
+    spare:{cues:[
+      ...bridge?[]:[{time:106.55,from:0,to:2.5},{time:109.25,from:2.9,to:5.56}],
+      {time:103.1+spareSeconds,from:7.04,to:9.97},
+      {time:115.85+spareSeconds,from:10.56,to:12.86}
+    ]}
+  };
+}
+const spareSlot=withSpare(9);
+// Z carries the three completed pairs into the spare slot before naming the goal.
+const slotBridge=withSpare(11,{cues:[{time:104.5,from:0,to:9.2}]});
 
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
   if(!timing)return [[new URL("./last-corners.wav",import.meta.url),null]];
   const tracks=[];
+  if(timing.bridge)tracks.push([new URL("./bridge-ja.wav",import.meta.url),timing.bridge]);
   if(timing.spare)tracks.push([new URL("./spare-ja.wav",import.meta.url),timing.spare]);
   if(timing.cross)tracks.push([new URL("./cross-ja.wav",import.meta.url),timing.cross]);
   if(timing.slot)tracks.push([new URL("./slot-ja.wav",import.meta.url),timing.slot]);
@@ -146,6 +150,7 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
+  if(trial==="Z")return slotBridge;
   if(trial==="Y")return spareSlot;
   if(trial==="X")return yellowCross;
   if(trial==="W")return firstSlot;

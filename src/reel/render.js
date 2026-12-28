@@ -322,7 +322,7 @@ export function drawStory(canvas,time,trial){
   const state=story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
   if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
-  if(timing?.spare)guideSpare(state,t,lesson,timing.spareSeconds);
+  if(timing?.spare)guideSpare(state,t,lesson,timing.spareSeconds,timing.bridge);
   if(timing?.slot && t>=42 && t<43.25){
     // Show the decision before the four beat markers take over.
     const elapsed=lesson??1+t-42;

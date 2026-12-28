@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250"})[trial]??"129");
-      assert.equal(info.clips,trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250",Z:"252"})[trial]??"129");
+      assert.equal(info.clips,trial==="Z"?8:trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1546,4 +1546,19 @@ test("Y follows the spare slot through both lifts and exchanges",async()=>{
     assert.ok(c.time>=end,"overlap at "+c.time);
     end=c.time+c.to-c.from;
   }
+});
+
+test("Z finishes the slot lesson before looking up at the yellow cross",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const y=endingTiming("Y"),z=endingTiming("Z");
+  for(const [time,step,title] of [[105.7,3,"３つ完成！"],[108.9,3,"空きスロット"],
+    [109.1,4,"上の面に黄色い十字"],[114.1,4,"中段の黄色を手前に"]]){
+    const labels=new Set();
+    drawStory(recordingCanvas({fillText(text){labels.add(text)}}),time,"Z");
+    assert.ok(labels.has(title));
+    assert.ok([...labels].some(s=>s.startsWith("STEP "+step)));
+  }
+  const cues=voiceTracks(z).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
+  for(const [i,c] of cues.entries())if(i)assert.ok(c.time>=cues[i-1].time+cues[i-1].to-cues[i-1].from);
+  for(const {end} of z.turns)assert.equal(z.landing(end),y.landing(end)+(end>72.25?2:0));
 });

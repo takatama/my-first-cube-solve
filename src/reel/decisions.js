@@ -733,22 +733,28 @@ function guideFinish(s,t,age){
 
 // Show the same unfinished column before each lift and both exchanges.
 // The column stays put when the edge inside it changes.
-export function guideSpare(s,t,age,extra){
+export function guideSpare(s,t,age,extra,bridge){
   if(t>=71.25 && t<72.25){
     const pan=ease(t-71.25);
     s.camera=[-20+65*pan,24-pan];
   }
   if(t===72.25 && age!=null && age<extra+.5){
-    const front=ease((age-6)/1.6);
-    s.camera=[45-29*front,23+10*front];
-    s.slot={edge:"FR",preview:ease(age/.35)*(1-front)};
-    s.title=age<2.75?"空きスロット":age<5.75?"ここから黄色を上へ":"中段の黄色を手前に";
+    const front=ease((age-(extra-3))/1.6);
+    const up=bridge?ease((age-4)/1.5):front;
+    s.camera=[45-29*front,23+10*up];
+    s.slot=up===1?null:{edge:"FR",preview:ease(age/.35)*(1-up)};
+    const goal=bridge?"上の面に黄色い十字":"ここから黄色を上へ";
+    s.title=age<2.75?"空きスロット":age<extra-3.25?goal:"中段の黄色を手前に";
     s.hint=null;
-    s.target=age<5.75?null:s.cube.piece("FR");
+    s.target=age<(bridge?3.5:extra-3.25)?null:s.cube.piece("FR");
     s.choice=null;
-    if(front===1)s.slot=null;
   }
   if(t>=72.25 && t<72.75 || t>=75 && t<76.5)s.inSlot=true;
+  if(bridge && (t>=71.25 && t<72.25 || t===72.25 && age<2.75)){
+    s.step=3;
+    s.title=t<72.25?"３つ完成！":"空きスロット";
+    s.hint=null;
+  }
   if(t>=83 && t<84 && s.hint)s.hint="空きスロットを右手前に";
   if(t===84.5 && age!=null || t===87 && age>=7.25)s.inSlot=true;
 }

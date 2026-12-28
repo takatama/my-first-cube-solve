@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241"})[trial]??"129");
+      assert.equal(info.clips,trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1460,4 +1460,36 @@ test("V follows the hidden white corner, then checks the last two twists and sid
   for(const {position,face} of stickerGeometry)assert.equal(done.cube.sticker(position,face),done.cube.center(face));
   for(const {end} of cut.turns)assert.equal(cut.frame(cut.landing(end)).t,end);
   for(let time=155;time<233;time+=.125)assert.equal(frame(time).camera[0],45);
+});
+
+test("W explains the two slot choices while leaving both slow sets clear",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const w=endingTiming("W"),v=endingTiming("V");
+  assert.equal(w.frame,v.frame);
+  assert.equal(w.duration,v.duration);
+  const [[url,slot],...rest]=voiceTracks(w);
+  assert.match(url.pathname,/slot-ja\.wav$/);
+  assert.deepEqual(rest,voiceTracks(v));
+  let previous=28.5;
+  for(const {time,from,to} of slot.cues){
+    assert.ok(time>=previous && to>from);
+    previous=time+to-from;
+    for(const start of [39,53])assert.ok(previous<=start || time>=start+4);
+  }
+  assert.ok(previous<=73.5);
+  for(const time of [60,71])assert.ok(slot.cues.some(c=>c.time<=time && time<c.time+c.to-c.from));
+  function labels(time){
+    const words=new Map(),stack=[];
+    drawStory(recordingCanvas({
+      save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
+      fillText(label){words.set(label,this.globalAlpha)}
+    }),time,"W");
+    return words;
+  }
+  assert.equal(labels(50.25).get("右の４手"),1);
+  assert.equal(labels(51.5).get("左の４手"),1);
+  assert.equal(labels(51.5).get("右の４手"),.55);
+  assert.ok(labels(53.25).has("1"));
+  assert.ok(labels(60).has("下の角と同じ側"));
+  assert.ok(labels(71).has("手前の白と同じ側"));
 });

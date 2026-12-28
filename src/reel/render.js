@@ -313,7 +313,7 @@ function startFrame(canvas,compact){
 }
 
 export function drawStory(canvas,time,trial){
-  const finish=trial==="V",align=finish || trial==="T" || trial==="U",matches=align || trial==="S",simple=trial==="R" || matches;
+  const finish=trial==="V" || trial==="W",align=finish || trial==="T" || trial==="U",matches=align || trial==="S",simple=trial==="R" || matches;
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";
@@ -322,6 +322,11 @@ export function drawStory(canvas,time,trial){
   const state=story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
   if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
+  if(timing?.slot && t>=42 && t<43.25){
+    // Show the decision before the four beat markers take over.
+    const elapsed=lesson??1+t-42;
+    state.choice={left:true,progress:ease((elapsed-.9)/.4)};
+  }
   if(simple && t>=75 && t<=75.75)previewGap(state,t,lesson);
   if(rule && state.limit==="both"){
     state.title=lesson<2.25?"持ち替えない":"使うのはこの２つ";

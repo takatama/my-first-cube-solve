@@ -200,3 +200,11 @@ Gemini 3.8 Flash TTS（Aoede）の収録を `src/reel/rule-ja.wav` に保存。Q
 - `/ja/?t=224&trial=V` から黄色い面の完成を確認する。下段の辺とセンターに丸を付け、横の色が一致するところで止める。
 
 新しい台詞は Gemini 3.8 Flash TTS（Aoede）で収録し、`src/reel/finish-ja.wav` に保存した。U の「途中で崩れても、大丈夫」は175.5秒に維持。全長241秒、151操作。書き出しは `npm run export:reel -- /tmp/miris-v.mp4 --spoken-ending=V`。
+
+### W　１組目でペアを作る目印と入れる目印を聞き分ける版
+
+`/ja/?t=27&trial=W` から角を下ろす。右と左の４手の初回実演は、回す前に台詞を終えて４拍を聞かせる。`/ja/?t=44&trial=W` からオレンジをセンターに合わせ、下の角を見て左を選ぶ。数字を出す前に左右の４手を並べて左を光らせる。
+
+`/ja/?t=56&trial=W` から２つの比較。「ペアを作るときは、下の角と同じ側」「入れるときは、手前の白と同じ側」をそれぞれの左右比較で伝える。２組目以降の映像と音声は V と共通。
+
+Gemini 3.8 Flash TTS（Aoede）の収録を `src/reel/slot-ja.wav` に保存し、等速で使用。再生と書き出しは `voiceTracks()` で同じ音声と時刻を参照する。全長241秒、151操作。書き出しは `npm run export:reel -- /tmp/miris-w.mp4 --spoken-ending=W`。

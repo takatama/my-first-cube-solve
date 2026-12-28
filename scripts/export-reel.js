@@ -5,13 +5,14 @@ import {mkdtemp,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {withBrowser} from "../test/harness/browser.js";
-import {endingTiming} from "../src/reel/narration.js";
+import {fileURLToPath} from "node:url";
+import {endingTiming,voiceTracks} from "../src/reel/narration.js";
 import {storyDuration} from "../src/reel/story.js";
 import {storyMusic as music,rate,mixEnding} from "../src/reel/music.js";
 
 const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
 const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":null);
-if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V]");
+if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W]");
 const spokenEnding=endingTiming(trial);
 const duration=spokenEnding?.duration??storyDuration;
 const fps=30;
@@ -19,15 +20,9 @@ const dir=await mkdtemp(join(tmpdir(),"miris-film-"));
 const track=join(dir,"music.f32");
 try{
   const pcm=music(spokenEnding);
-  if(spokenEnding){
-    const mix=(file,timing)=>{
-      const decoded=execFileSync("ffmpeg",["-v","error","-i",file,"-ar",String(rate),"-f","f32le","-"],{maxBuffer:8*1024*1024});
-      mixEnding(pcm,new Float32Array(decoded.buffer,decoded.byteOffset,decoded.length/4),timing);
-    };
-    if(spokenEnding.rule)mix("src/reel/rule-ja.wav",spokenEnding.rule);
-    if(spokenEnding.align)mix("src/reel/align-ja.wav",spokenEnding.align);
-    if(spokenEnding.finish)mix("src/reel/finish-ja.wav",spokenEnding.finish);
-    mix("src/reel/ending-ja.wav",spokenEnding.ending??spokenEnding);
+  if(spokenEnding)for(const [url,timing] of voiceTracks(spokenEnding)){
+    const decoded=execFileSync("ffmpeg",["-v","error","-i",fileURLToPath(url),"-ar",String(rate),"-f","f32le","-"],{maxBuffer:8*1024*1024});
+    mixEnding(pcm,new Float32Array(decoded.buffer,decoded.byteOffset,decoded.length/4),timing);
   }
   await writeFile(track,Buffer.from(pcm.buffer));
   await withBrowser(async({navigate,evaluate})=>{

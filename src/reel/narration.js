@@ -87,7 +87,33 @@ guidedFinish.finish={cues:[
   {time:guidedFinish.landing(102)+.05,from:8.3,to:12.85},
   guidedFinish.cues[0],guidedFinish.cues[7]
 ]};
+// First slot only. Cut pauses between phrases, leaving both slow sets
+// clear of speech. All times are seconds on V's unchanged clock.
+const firstSlot={...guidedFinish,slot:{cues:[
+  [28.6,0,2.25],                   // three pairs
+  [31.4,2.8,4.14], [32.85,4.7,6.8], // corner above its two colors
+  [35.85,7.6,10.72],               // white down, right hand
+  [44.35,11.5,12.5], [45.45,13,14.8], // orange to center
+  [49.9,15.63,17.38], [51.7,18.32,19.58], // corner on the left
+  [57.05,20.53,21.68], [58.28,22.45,25.82], // compare both pairs
+  [62.95,26.46,27.67], [64.16,28.1,29.43], // white in front, insert
+  [66.7,30.4,31.9], [69.3,32.75,35.5] // compare both insertions
+].map(([time,from,to])=>({time,from,to}))}};
+
+// Keep browser playback and MP4 export on the same list of local recordings.
+export function voiceTracks(timing){
+  if(!timing)return [[new URL("./last-corners.wav",import.meta.url),null]];
+  const tracks=[];
+  if(timing.slot)tracks.push([new URL("./slot-ja.wav",import.meta.url),timing.slot]);
+  if(timing.rule)tracks.push([new URL("./rule-ja.wav",import.meta.url),timing.rule]);
+  if(timing.align)tracks.push([new URL("./align-ja.wav",import.meta.url),timing.align]);
+  if(timing.finish)tracks.push([new URL("./finish-ja.wav",import.meta.url),timing.finish]);
+  tracks.push([new URL("./ending-ja.wav",import.meta.url),timing.ending??timing]);
+  return tracks;
+}
+
 export function endingTiming(trial){
+  if(trial==="W")return firstSlot;
   if(trial==="V")return guidedFinish;
   if(trial==="U")return early;
   if(trial==="T")return alignment;

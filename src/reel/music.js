@@ -53,7 +53,8 @@ export function mixEnding(track,voice,timing){
   if(timing){
     // Duck once per group of lines. Leave the clicks between groups at full level.
     const startAt=Math.round(Math.min(...timing.cues.map(c=>c.time))*rate)-rate;
-    const gain=new Float32Array(track.length-startAt).fill(1);
+    const endAt=Math.ceil(Math.max(...timing.cues.map(c=>c.time+c.to-c.from))*rate)+rate;
+    const gain=new Float32Array(Math.min(track.length,endAt)-startAt).fill(1);
     for(const {time,from,to} of timing.cues){
       const start=Math.round(time*rate);
       const length=Math.round((to-from)*rate);

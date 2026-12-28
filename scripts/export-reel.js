@@ -11,7 +11,7 @@ import {storyMusic as music,rate,mixEnding} from "../src/reel/music.js";
 
 const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
 const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":null);
-if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S]");
+if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T]");
 const spokenEnding=endingTiming(trial);
 const duration=spokenEnding?.duration??storyDuration;
 const fps=30;
@@ -25,6 +25,7 @@ try{
       mixEnding(pcm,new Float32Array(decoded.buffer,decoded.byteOffset,decoded.length/4),timing);
     };
     if(spokenEnding.rule)mix("src/reel/rule-ja.wav",spokenEnding.rule);
+    if(spokenEnding.align)mix("src/reel/align-ja.wav",spokenEnding.align);
     mix("src/reel/ending-ja.wav",spokenEnding);
   }
   await writeFile(track,Buffer.from(pcm.buffer));

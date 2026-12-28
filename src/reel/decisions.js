@@ -35,19 +35,22 @@ const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H",ruleSeconds=2.5){
-  const sides=trial==="S",fixed=sides || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
+  const align=trial==="T",sides=align || trial==="S",fixed=sides || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
   const cuts=trial==="H"?original:guided([slotAt,review?6:8],fixed);
   if(trial==="K" || trial==="L"){
     cuts.push(...setupCuts,...(twice?twoLiftCuts:trial==="L"?directCuts:[[72.25,3]]));
     if(focus)cuts.push(...focusCuts);
+    if(align)cuts.push([84.5,1.5],[89.5,1.5]);
     if(sides)cuts.push([83,2]);
     if(fixed){
       // Move the four-second comparison into the first lift's landing.
       for(const [i,[at,length]] of cuts.entries()){
         if(at===73.75)cuts[i]=[at,length+4];
-        if(at===94.5)cuts[i]=[at,length+ruleSeconds];
+        if(at===94.5)cuts[i]=[at,ruleSeconds+(align?4.5:length)];
+        if(align && at===95.5)cuts[i]=[at,5];
+        if(align && at===96)cuts[i]=[at,3];
       }
     }
     cuts.sort((a,b)=>a[0]-b[0]);
@@ -208,7 +211,7 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const sides=trial==="S",paced=sides || trial==="P",fixed=paced || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
+  const align=trial==="T",sides=align || trial==="S",paced=sides || trial==="P",fixed=paced || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const extended=trial==="K" || trial==="L";
   const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
@@ -229,6 +232,7 @@ export function guideDecision(s,t,age,trial="H"){
     guideFixed(s,t,age);
     if(paced)guidePace(s,t,age);
     if(sides)guideMatches(s,t,age);
+    if(align)guideAlignment(s,t,age);
   }
 }
 
@@ -639,4 +643,44 @@ function guideMatches(s,t,age){
     else rings.push(edge+":U");
   }
   s.attention.pairRings=rings;
+}
+
+// Keep both colors of the corner visible until their two edges arrive.
+// Only then tilt down to show the yellow sticker's next destination.
+function guideAlignment(s,t,age){
+  if(t===84.5 && age!=null || t===87 && age>=7.25){
+    s.exchange=-1;
+    s.title=t===84.5?"向かい合うなら１度交換":"手前と右を交換";
+  }
+  if(t>=89.5 && t<93){
+    s.camera[0]=45+270*ease((t-90.75)/1.9);
+    if(t<90.75){
+      s.title="上段の緑をセンターへ";
+      markColors(s,[t<90?"UF:F":"UR:R","R:R"]);
+      s.attention.keepRingsLit=true;
+    }
+  }
+  if(t<94.5 || t>96 || t===96 && age==null || t===94.5 && age!=null && age<2.5)return;
+  const corner=["UFR:U","UFR:F"],edges=["DF:F","DR:R"];
+  s.keepMatches=false;
+  s.camera=[45,28];
+  if(t<95.5){
+    s.title=age!=null && age<4.4?"右上の角":"緑とオレンジ";
+    markColors(s,corner);
+  }else if(t<96){
+    const ready=age==null || age>=3.4;
+    s.title="角の真下に同じ２色";
+    s.limit=ready?"bottom":"idle";
+    s.cue=ready?1:0;
+    markColors(s,corner);
+    s.attention.keepRingsLit=true;
+    if(!ready)s.attention.destinations=edges;
+    else s.attention.bright=[...corner,"DL:L","DF:F"];
+  }else{
+    const tilt=ease((age-1.75)/1.25);
+    s.camera[1]-=57*tilt;
+    s.title=age<1.75?"角の真下に同じ２色":"黄色が下を向くまで";
+    s.limit=age<1.75?"idle":"right";
+    markColors(s,age<1.75?[...corner,...edges]:["UFR:R"]);
+  }
 }

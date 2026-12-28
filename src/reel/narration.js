@@ -64,7 +64,10 @@ function withRule(trial){
   return timing;
 }
 const spokenRule=withRule("O"),matches=withRule("S");
+const alignment=withRule("T");
+alignment.align={cues:[{time:alignment.landing(94.5)+ruleSeconds+.2,from:0,to:9.88}]};
 export function endingTiming(trial){
+  if(trial==="T")return alignment;
   if(trial==="S")return matches;
   if(trial==="Q" || trial==="R")return spokenRule;
   if(trial==="O" || trial==="P")return fixed;

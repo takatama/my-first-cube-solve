@@ -163,12 +163,17 @@ function drawCube(c,{keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,
             yellowShade(from.cube,position,face,false,1);
           shade=old+(shade-old)*mix;
         }
-        if(cue && !ringHere && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
+        if(cue && !ringHere && !position.includes(token[0]) && !(attention?.keepRingsLit && attention.pairRings.includes(position+":"+face)))shade+=(1-shade)*.41*cue;
         if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
         box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
         c.fillStyle=finish.gloss;c.fill();
         c.strokeStyle=finish.edge;c.lineWidth=.027;
         c.stroke();
+        if(attention?.destinations?.includes(position+":"+face)){
+          c.setLineDash([.14,.09]);
+          c.beginPath();c.roundRect(-.39,-.39,.78,.78,.1);
+          c.lineWidth=.065;c.strokeStyle=cream;c.stroke();
+        }
         const triangle=cue && transform===rotate && normal[move.axis]===0;
         if(marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face))){
           if(attention && !ringHere)c.globalAlpha=emphasis;
@@ -308,7 +313,7 @@ function startFrame(canvas,compact){
 }
 
 export function drawStory(canvas,time,trial){
-  const matches=trial==="S",simple=trial==="R" || matches;
+  const align=trial==="T",matches=align || trial==="S",simple=trial==="R" || matches;
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";
@@ -316,7 +321,7 @@ export function drawStory(canvas,time,trial){
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
-  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,matches?"S":trial);
+  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,align?"T":matches?"S":trial);
   if(simple && t>=75 && t<=75.75)previewGap(state,t,lesson);
   if(rule && state.limit==="both"){
     state.title=lesson<2.25?"持ち替えない":"使うのはこの２つ";
@@ -361,7 +366,7 @@ export function drawStory(canvas,time,trial){
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
-  if(state.exchange!=null)return drawExchange(c,state.exchange);
+  if(state.exchange!=null)return drawExchange(c,state.exchange,align);
   if(t<1.5){
     // Foreshadow the first goal without cutting away from the scramble.
     c.save();c.translate(270,758);
@@ -493,10 +498,20 @@ function drawDestinations(c){
   }
 }
 
-function drawExchange(c,time){
+function drawExchange(c,time,align){
   const active=time<0 || time>=2.5?-1:time<1?0:time<1.5?1:2;
   for(const [i,label] of ["右の４手","上を左へ","右の４手"].entries()){
     const x=110+160*i;
+    if(align){
+      const current=active===i;
+      c.save();
+      c.globalAlpha=active<0 || current?1:.55;
+      box(c,x-77,714,154,70,16,ink);
+      if(current)box(c,x-73,718,146,62,12,i===1?lemon:"#ff912e");
+      storyLabel(c,label,x,747,34,current?ink:cream,140);
+      c.restore();
+      continue;
+    }
     box(c,x-76,716,152,66,12,active===i?lemon:ink);
     storyLabel(c,label,x,747,29,active===i?ink:cream);
   }

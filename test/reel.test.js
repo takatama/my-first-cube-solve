@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5"})[trial]??"129");
+      assert.equal(info.clips,trial==="B"?0:trial==="T"?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1353,4 +1353,51 @@ test("S carries matching side colors onto the same yellow edges before each exch
   for(const {end} of cut.turns)assert.equal(cut.landing(end),base.landing(end)+(end>83?2:0));
   assert.equal(cut.rule.cues[0].time,base.rule.cues[0].time+2);
   assert.deepEqual(cut.cues.map(c=>c.time),base.cues.map(c=>c.time+2));
+});
+
+test("T previews the exchange, then keeps the two corner colors visible through alignment",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("T");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,t===94.5 && lesson!=null?Math.max(0,lesson-cut.rule.extra):lesson,"T");
+    return s;
+  }
+  function active(time){
+    const badges=[];
+    drawStory(recordingCanvas({
+      roundRect(x,y,w,h){if(y===718)badges.push(this.fillStyle)},
+      fillText(text){if(text==="右の４手")assert.match(this.font,/34px/)}
+    }),time,"T");
+    return badges;
+  }
+  assert.equal(frame(134.75).token,null);
+  for(const start of [135.5,146]){
+    assert.deepEqual(active(start+.5),active(109));
+    assert.deepEqual(active(start+1.25),["#fff223"]);
+    assert.deepEqual(active(start+2),["#ff912e"]);
+  }
+  for(const time of [149,150.25,150.75]){
+    const s=frame(time);
+    assert.deepEqual(s.camera,[45,28]);
+    assert.deepEqual(s.attention.pairRings,[time<150.5?"UF:F":"UR:R","R:R"]);
+  }
+  const [voice]=cut.align.cues;
+  assert.ok(voice.time>cut.rule.cues[0].time+cut.rule.cues[0].to);
+  assert.ok(voice.time+voice.to<cut.landing(96)-.5);
+  assert.deepEqual(frame(168).attention.destinations,["DF:F","DR:R"]);
+  for(const time of [162,165,168,171,172.25,172.5,174]){
+    const s=frame(time);
+    assert.deepEqual(s.camera,[45,28]);
+    assert.deepEqual(s.attention.pairRings.slice(0,2),["UFR:U","UFR:F"]);
+    if(time<172)assert.equal(s.fraction,0);
+  }
+  const landed=frame(172.5);
+  assert.deepEqual(landed.attention.pairRings.slice(2),["DF:F","DR:R"]);
+  assert.equal(landed.cube.sticker("DF","F"),landed.cube.sticker("UFR","F"));
+  assert.equal(landed.cube.sticker("DR","R"),landed.cube.sticker("UFR","U"));
+  assert.equal(frame(175.5).camera[1],-29);
+  assert.equal(cut.turns.length,151);
+  for(const {end} of cut.turns)assert.equal(cut.frame(cut.landing(end)).t,end);
 });

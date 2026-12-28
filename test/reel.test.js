@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,7 +804,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190"})[trial]??"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203"})[trial]??"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
@@ -1009,10 +1009,10 @@ test("choice badges stay paired and keep the selected hand highlighted during tu
   }
 });
 
-test("slot pans in I through L arrive once and stay still through the decision",async()=>{
+test("slot pans in I through M arrive once and stay still through the decision",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
   const {guideDecision}=await import("../src/reel/decisions.js");
-  for(const trial of ["I","J","K","L"]){
+  for(const trial of ["I","J","K","L","M"]){
     const cut=endingTiming(trial);
     for(const [start,end,travel] of [[53.5,57.25,90],[57.25,59.5,50],[60.5,68,40],[68,70.25,50]]){
       const from=cut.landing(start),until=cut.landing(end);
@@ -1107,4 +1107,42 @@ test("L tracks both corner colors, matches orange and solves without the yellow 
   assert.equal(frame(100).target,start.piece("FR"));
   assert.equal(frame(102).cube.locate(start.piece("FR")),"LF");
   assert.equal(frame(109).cube.key,story(77.5).cube.key);
+});
+
+test("M explains the target change and demonstrates both real pair formations",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision,pairExample}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("M");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson,"M");
+    return s;
+  }
+  function marked(time){
+    const s=frame(time);
+    return s.attention.pairRings.map(key=>s.cube.sticker(...key.split(":"))).sort().join("");
+  }
+  assert.equal(cut.duration,203);
+  assert.equal(cut.frame(203).t,storyDuration);
+  assert.equal(marked(36),"GGOO");
+  assert.equal(frame(36).title,"この白を下へ");
+  assert.equal(marked(36.6),"W");
+  assert.equal(marked(92),"BBRR");
+  assert.equal(marked(93),"W");
+  assert.equal(marked(96.5),"BR");
+  assert.equal(marked(99),"BBB");
+  assert.equal(frame(58).examples,0);
+  for(const left of [true,false]){
+    const start=pairExample(left,0),end=pairExample(left,3.5);
+    assert.equal(start.cube.key,frame(cut.landing(left?42:56.25)).cube.key);
+    assert.equal(end.cube.key,frame(cut.landing(left?48:57.25)).cube.key);
+    assert.deepEqual(start.ring.pieces.map(p=>end.cube.locate(p)),[left?"ULF":"UFR","UF"]);
+  }
+  assert.deepEqual(cut.addedTurns.slice(0,4).map(turn=>turn.end),[60.75,61,61.25,61.5]);
+  for(const t of [49,123,131.7])assert.ok(frame(t).keepMatches);
+  assert.equal(marked(146),"GO");
+  assert.equal(marked(149),"GGOO");
+  assert.equal(marked(150.25),"GO");
+  assert.equal(marked(151.8),"Y");
+  for(const {end} of cut.turns)assert.equal(cut.frame(cut.landing(end)).t,end);
 });

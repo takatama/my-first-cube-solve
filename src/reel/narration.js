@@ -50,7 +50,9 @@ const slots=withDecisions(overlappingEnding,"I");
 const review=withDecisions(overlappingEnding,"J");
 const setup=withDecisions(overlappingEnding,"K");
 const direct=withDecisions(overlappingEnding,"L");
+const focus=withDecisions(overlappingEnding,"M");
 export function endingTiming(trial){
+  if(trial==="M")return focus;
   if(trial==="L")return direct;
   if(trial==="K")return setup;
   if(trial==="J")return review;

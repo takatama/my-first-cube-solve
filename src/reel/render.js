@@ -1,4 +1,4 @@
-import {guideDecision,liftExample,slotExample} from "./decisions.js";
+import {guideDecision,liftExample,slotExample,pairExample} from "./decisions.js";
 import {chapters,handName,endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
@@ -98,7 +98,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const finish=stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
@@ -164,6 +164,7 @@ function drawCube(c,{camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,cou
           shade=old+(shade-old)*mix;
         }
         if(cue && !ringHere && !position.includes(token[0]))shade+=(1-shade)*.41*cue;
+        if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
         box(c,-half,-half,2*half,2*half,radius,"rgba(0,13,44,"+shade+")");
         c.fillStyle=finish.gloss;c.fill();
         c.strokeStyle=finish.edge;c.lineWidth=.027;
@@ -288,7 +289,7 @@ function startFrame(canvas,compact){
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
-  const decisions=["H","I","J","K","L"].includes(trial);
+  const decisions=["H","I","J","K","L","M"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   if(decisions)guideDecision(state,t,lesson,trial);
@@ -314,7 +315,7 @@ export function drawStory(canvas,time,trial){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
-  if(state.examples!=null)return drawExamples(c,state.examples,state.slots,trial);
+  if(state.examples!=null)return drawExamples(c,state,trial);
   drawFramedCube(c,state,state.focus??0);
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
@@ -420,18 +421,19 @@ function drawChoice(c,{left,progress}){
   }
 }
 
-function drawExamples(c,age,slots,trial){
+function drawExamples(c,{examples:age,slots,pairs},trial){
   const review=trial!=="I";
   for(const left of [true,false]){
     const x=left?142:398;
     c.save();c.translate(x,472);c.scale(.63,.63);
-    if(slots){
-      const state=slotExample(left,age,trial);
+    if(pairs)drawCube(c,pairExample(left,age),0);
+    else if(slots){
+      const state=slotExample(left,age,trial==="M"?"L":trial);
       drawCube(c,state,0);
       if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
     }else drawCube(c,liftExample(left,age),ease((age-3)/.3));
     c.restore();
-    if(slots && age<(review?4.5:5))continue;
+    if(pairs && age<1.5 || slots && age<(review?4.5:5))continue;
     box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");
     storyLabel(c,handName(left),x,674,34,left?cream:ink);
   }

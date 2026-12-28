@@ -23,16 +23,20 @@ for(const {end,token} of opening.slice().reverse()){
 directBoards.set(story(0).cube.key,direct);
 const directBoard=cube=>directBoards.get(cube.key)??cube;
 const directTurns=storyTurns.filter(turn=>turn.end<=72.75 || turn.end>73.75);
+const focusCuts=[[33,1.5],[49,5],[66.25,1],[94.5,2],[95.5,2],[96,1.5]];
 const reviewAt=53.5;
 const skipSetup=3; // Enter the split screen after the setup turn has landed.
 const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H"){
+  const focus=trial==="M";
+  if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
   const cuts=trial==="H"?original:guided([slotAt,review?6:8]);
   if(trial==="K" || trial==="L"){
     cuts.push(...setupCuts,...(trial==="L"?directCuts:[[72.25,3]]));
+    if(focus)cuts.push(...focusCuts);
     cuts.sort((a,b)=>a[0]-b[0]);
   }
   const delay=t=>cuts.reduce((sum,[at,length])=>sum+(t>at?length:0),0);
@@ -46,6 +50,7 @@ export function withDecisions(base,trial="H"){
     cues:base.cues.map(c=>({...c,time:c.time+shift})),
     landing:t=>base.landing(t)+delay(t),
     addedTurns:[
+      ...(focus?beats(49+delay(49)+2.5):[]),
       ...(review?beats(slots+question+insertAt-skipSetup):
         trial==="I"?[{token:"U'",end:slots+skipSetup},...beats(slots+insertAt)]:[]),
       ...beats(recap+2),
@@ -186,12 +191,16 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
+  const focus=trial==="M";
+  if(focus)trial="L";
   const extended=trial==="K" || trial==="L";
   const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
   if(trial==="L" && (t<72.75 || t>=126))s.cube=directBoard(s.cube);
-  decisions(s,t,setup?undefined:age,trial);
+  const hold=focus && focusCuts.some(([at])=>at===t);
+  decisions(s,t,setup || hold?undefined:age,trial);
   if(extended)guideSetup(s,t,age);
   if(trial==="L")guideDirect(s,t,age);
+  if(focus)guideFocus(s,t,age);
 }
 
 function decisions(s,t,age,trial){
@@ -349,5 +358,96 @@ function guideDirect(s,t,age){
       s.target=s.cube.piece("FR");
       s.inSlot=true;
     }
+  }
+}
+
+// The two real examples share an orange center and differ in the side
+// of the white corner. Follow both orange stickers as the pair forms.
+const pairStarts=[directBoard(story(56.25).cube),directBoard(story(42).cube)];
+export function pairExample(left,age){
+  const cube=pairStarts[Number(left)],corner=left?"DLF":"DFR";
+  const state=fourMoves(cube,left?MIRIS:IS,age-2.5);
+  const pieces=[cube.piece(corner),cube.piece("UF")];
+  const bright=pieces.map(piece=>{
+    const p=state.cube.locate(piece);
+    return p+":"+[...p].find(f=>state.cube.sticker(p,f)==="O");
+  });
+  return {...state,camera:[left?-24:24,27],ring:{pieces,color:"O"},
+    attention:{bright},emphasis:.75,keepMatches:true};
+}
+
+function markColors(s,keys){
+  s.ring=null;
+  s.attention={bright:keys,pairRings:keys,columnsOnly:true};
+  s.emphasis=.9;
+}
+
+function guideFocus(s,t,age){
+  s.keepMatches=t>=40 && t<48 || t>=79.5 && t<93;
+  if(t>=33 && t<33.75){
+    s.title="この白を下へ";
+    s.hint=null;
+    if(age==null || age>=.4){
+      s.attention.pairRings=["UFR:F"];
+      s.attention.bright=["UFR:F","D:D"];
+    }
+  }
+  if(t>=48 && t<49)s.hint=null;
+  if(t===49 && age!=null){
+    s.examples=age;
+    s.pairs=true;
+    s.title=age<1.5?"下の角はどっち？":age<3.5?"角と同じ側の４手":"上段にペア完成！";
+  }
+  if(t>=54.5 && t<55.25){
+    markColors(s,["DF:F","DR:R","UFR:U","UFR:R"]);
+    if(age==null || age>=.65){
+      s.title="白を下へ";
+      markColors(s,["UFR:F"]);
+    }
+  }
+  if(t>=62.25 && t<62.75)markColors(s,["DF:F","DR:R","ULF:L","ULF:F"]);
+  if(t===62.75 && age!=null){
+    s.title=age<.7?"青と赤の真上！":"上の白を下へ";
+    s.hand=null;
+    markColors(s,age<.7?["DF:F","DR:R","UFR:F","UFR:R"]:["UFR:U"]);
+  }
+  if(t>=62.75 && t<65.75 && age==null)s.title="白を下へ・右を３回";
+  if(t>=65.75 && t<66.25){
+    if(age!=null && age<.6){
+      s.title="角が入った！";
+      s.hint=null;
+      markColors(s,["DFR:F","DFR:R"]);
+    }else{
+      markColors(s,["UB:U","UB:B","F:F"]);
+      s.title="青をセンターに合わせる";
+      s.hint=null;
+    }
+    s.keepMatches=true;
+  }
+  if(t>=66.25 && t<68){
+    s.title="青のペアを上へ";
+    s.ring={pieces:["BRW","BR"],color:"B"};
+    s.keepMatches=true;
+    if(t<67)markColors(s,["UF:F","F:F","DFR:F"]);
+  }
+  if(t>=94.5 && t<96 || t===96 && age!=null){
+    s.corner=s.hint=s.hand=null;
+    s.keepMatches=true;
+    if(t<95.5){
+      s.title="角の緑とオレンジ";
+      markColors(s,["UFR:U","UFR:F"]);
+      s.camera=[45-90*ease(t-94.5),28-57*ease(t-94.5)];
+    }else if(t<96){
+      s.title=age!=null?"同じ色の下の辺":"２辺を角の下へ";
+      s.camera=[-45+90*s.fraction,-29];
+      markColors(s,age!=null?["L:L","F:F","DL:L","DF:F"]:["DL:L","DF:F"]);
+    }else{
+      s.title=age<.85?"２辺が角の下に":"黄色を下へ";
+      markColors(s,age<1.05?["DF:F","DR:R","UFR:F"]:["UFR:R"]);
+    }
+  }
+  if(t>=96 && t<101 && age==null){
+    s.title="黄色が下を向くまで";
+    s.hand={...s.hand,repeats:1};
   }
 }

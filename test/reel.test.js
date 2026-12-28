@@ -1788,7 +1788,7 @@ test("D1c keeps the cross and solved slots bright at each landing",async()=>{
   }
 });
 
-test("D1d, Teal and Midnight preserve the main sticker overlays and slot cues through Step 3",async()=>{
+test("Midnight preserves overlays and slot cues across all chapters, D1d and Teal through Step 3",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
   assert.equal(endingTiming("D1d"),endingTiming("main"));
   function overlays(time,trial){
@@ -1801,11 +1801,13 @@ test("D1d, Teal and Midnight preserve the main sticker overlays and slot cues th
     }),time,trial);
     return values;
   }
-  for(let t=53.5;t<148;t+=.25){
+  for(let t=0;t<314;t+=.25){
     const main=overlays(t,"main");
     assert.ok(main.length>0);
-    assert.deepEqual(overlays(t,"D1d"),main,"at "+t);
-    assert.deepEqual(overlays(t,"Teal"),main,"at "+t);
+    if(t>=53.5 && t<148){
+      assert.deepEqual(overlays(t,"D1d"),main,"at "+t);
+      assert.deepEqual(overlays(t,"Teal"),main,"at "+t);
+    }
     assert.deepEqual(overlays(t,"Midnight"),main,"at "+t);
   }
 });
@@ -1866,4 +1868,36 @@ test("Midnight accents one beat at each landing and counts inserted pairs",()=>{
     assert.equal(frame(t-.05).checks,0);
     assert.equal(frame(t+.05).checks,i+1);
   }
+});
+
+test("Midnight keeps chapter, comparison and final cues consistent when seeking",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("Midnight"),endingTiming("main"));
+  function frame(t){
+    let background,shape,done=0;
+    const labels=new Map(),colors=[];
+    drawStory(recordingCanvas({
+      fillRect(){background??=this.fillStyle},
+      beginPath(){shape=null},
+      roundRect(x,y,w,h){shape=[w,h]},
+      fill(){
+        if(shape?.[0]===19 && this.fillStyle==="#fafafa")done++;
+        if(shape?.[0]===32 && shape[1]===32)colors.push(this.fillStyle);
+      },
+      fillText(label){labels.set(label,this.fillStyle)}
+    }),t,"Midnight");
+    assert.equal(background,"#101829");
+    return {done,labels,colors};
+  }
+  for(const [i,t] of [0,35,75,154,192,240,300].entries()){
+    assert.ok([...frame(t).labels.keys()][0].startsWith("STEP "+(i+1)+"　"));
+    assert.equal(frame(t).done,i);
+  }
+  assert.equal(new Set(frame(311.2).colors).size,6);
+  assert.equal(frame(310.4).colors.length,0);
+  assert.equal(frame(310.5).done,7);
+  assert.ok(frame(169).labels.has("別の配置"));
+  assert.equal(frame(161).labels.get("左の４手"),"#52edff");
+  assert.equal(frame(202).labels.get("上を左へ"),"#52edff");
+  assert.equal(frame(248).labels.get("右の４手"),"#ffad66");
 });

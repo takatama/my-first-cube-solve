@@ -362,13 +362,13 @@ function drawRhythm(c,age,left){
   c.restore();
 }
 
-// Three checks correspond to the three inserted pairs, not the seven chapters.
-function drawPairResult(c,count,age){
+// One check for a chapter, three for the individual pairs.
+function drawChecks(c,count,age,total=3){
   c.save();
   c.globalAlpha=ease((.98-age)/.18);
-  for(let i=0;i<3;i++){
+  for(let i=0;i<total;i++){
     const done=i<count,latest=i===count-1;
-    c.save();c.translate(196+74*i,757);
+    c.save();c.translate(270+74*(i-(total-1)/2),757);
     const pulse=latest?ease(age/.089)-ease((age-.089)/.178):0;
     c.scale(1+.18*pulse,1+.18*pulse);
     c.beginPath();c.arc(0,0,23,0,2*Math.PI);
@@ -386,21 +386,32 @@ function drawPairResult(c,count,age){
 const teal={background:"#09535b",text:"#fafafa",accent:"#52edff",track:"#497e83",muted:"#b0cbcf"};
 const lightTheme={background:paper,text:black,accent:blue,track:"#c3c2c1",muted:"#77777e"};
 
-function matteHeader(c,state,aside){
+function matteHeader(c,state,aside,goals,elapsed){
   const {background,text,accent,track}=state.theme;
   const night=state.theme===midnight;
   c.fillStyle=aside && !night?"#fff1dc":background;c.fillRect(0,0,540,960);
-  if(aside)storyLabel(c,state.task,270,128,30,text);
+  if(aside)storyLabel(c,state.task??"黄色を上げる",270,128,30,text);
   else{
-    storyLabel(c,"STEP 3　"+chapters[2],178,128,25,text,248);
-    for(let i=0;i<7;i++)box(c,327+23*i,124,19,7,4,i<state.count?(night?text:accent):track);
+    storyLabel(c,"STEP "+state.step+"　"+chapters[state.step-1],178,128,25,text,248);
+    for(let i=0;i<7;i++){
+      // The first two pair chimes are milestones inside Step 3.
+      const age=night?elapsed-goals[i<2?i:i+2]:Infinity;
+      const pulse=night && age>=0?Math.sin(Math.PI*ease(age/.36)):0;
+      const done=night?age>=0:i<state.count;
+      box(c,327+23*i,124-2*pulse,19,7+4*pulse,4,done?(night?text:accent):track);
+    }
   }
   const title=state.title;
   if(!title)return;
   const size=Math.min(59,448/title.length);
-  if(night && /^[左右]/.test(title)){
-    storyLabel(c,title[0],270-size*(title.length-1)/2,205,size,handColor(midnight,title[0]==="左"));
-    return storyLabel(c,title.slice(1),270+size/2,205,size,text);
+  if(night){
+    const hand=title.match(/[左右]の４手|[左右]$/);
+    if(!hand)return storyLabel(c,title,270,205,size,text);
+    const x=270-size*title.length/2,i=hand.index;
+    if(i)storyLabel(c,title.slice(0,i),x+size*i/2,205,size,text);
+    storyLabel(c,title[i],x+size*(i+.5),205,size,handColor(midnight,title[i]==="左"));
+    if(i+1<title.length)storyLabel(c,title.slice(i+1),270+size*(i+1)/2,205,size,text);
+    return;
   }
   const side=title.match(/[左右]$/)?.[0];
   if(!side)return storyLabel(c,title,270,205,size,text);
@@ -409,6 +420,7 @@ function matteHeader(c,state,aside){
 }
 
 function matteHand(c,left,x,y,strength,theme=lightTheme){
+  if(theme===midnight)return midnightCue(c,handName(left),x,strength,handColor(theme,left),{y});
   const {text,track,muted}=theme,accent=handColor(theme,left);
   const color=strength===1?accent:strength===0?muted:text;
   storyLabel(c,handName(left),x,y,35,color,194);
@@ -523,7 +535,7 @@ export function drawStory(canvas,time,trial){
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const compactHeader=compact && !source;
 
-  state.matte=state.step===3 ? preview : null;
+  state.matte=night || state.step===3 ? preview : null;
   if(state.matte)state.theme=night ? midnight : dark && !aside ? teal : lightTheme;
   if(state.matte && contrast){
     // Fade around each pair on the story clock, independent of narration holds.
@@ -532,7 +544,7 @@ export function drawStory(canvas,time,trial){
   }
   if(state.matte && state.matte!=="D1d" && state.insertReady)state.inSlot=true;
   const c=startFrame(canvas,compactHeader,aside,state.matte);
-  if(state.matte)matteHeader(c,state,aside);
+  if(state.matte)matteHeader(c,state,aside,cut.goals,elapsed);
   else if(t<1.5 || source?.hook)storyLabel(c,cut?.short?"MirIS   /   STEP 1　デイジー":"MirIS   /   7 STEPS",270,129,25,cream);
   else if(aside)storyLabel(c,state.task??"黄色を上げる",270,129,37,cream,230);
   else drawProgress(c,state.step,state.count,compactHeader,source?null:state.task);
@@ -547,9 +559,10 @@ export function drawStory(canvas,time,trial){
   }
   drawFramedCube(c,state,state.focus??0);
   if(aside)c.restore();
+  if(night && state.limit)return midnightLimit(c,state.limit,state.previewMove);
   if(simple && state.limit)return drawChoice(c,null,state.previewMove??state.limit);
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
-  if(state.theme===midnight){
+  if(night && state.step===3){
     for(const start of [34.5,44]){
       const age=t-start;
       if(age>=-.75 && age<4.46)return drawRhythm(c,age,start===44);
@@ -557,7 +570,7 @@ export function drawStory(canvas,time,trial){
     const pairs=cut.goals.slice(2,5);
     const count=pairs.filter(at=>at<=elapsed).length;
     const age=count?elapsed-pairs[count-1]:Infinity;
-    if(age<.98)return drawPairResult(c,count,age);
+    if(age<.98)return drawChecks(c,count,age);
   }
   if(state.matte && state.choice){
     const {left,progress}=state.choice;
@@ -565,8 +578,8 @@ export function drawStory(canvas,time,trial){
     return;
   }
   if(state.choice)return drawChoice(c,state.choice);
-  if(state.overhead)drawDestinations(c);
-  if(state.exchange!=null)return drawExchange(c,state.exchange,align);
+  if(state.overhead)drawDestinations(c,night);
+  if(state.exchange!=null)return drawExchange(c,state.exchange,align,night);
   if(timing?.intro?time>=13 && t<3.6:t<1.5){
     // Foreshadow the first goal without cutting away from the scramble.
     c.save();c.translate(270,758);
@@ -584,7 +597,8 @@ export function drawStory(canvas,time,trial){
   }else if(state.clearAge!=null && state.clearAge<1.6){
     c.save();
     c.globalAlpha=1-ease((state.clearAge-1.3)/.3);
-    drawClear(c,state.clearAge,compact);
+    if(night)midnightClear(c,state.clearAge,state.step===7);
+    else drawClear(c,state.clearAge,compact);
     c.restore();
   }else if(t>=50 && state.hand && !state.corner){
     if(state.matte)return matteHand(c,state.hand.left,270,749,1,state.theme);
@@ -602,6 +616,29 @@ export function drawStory(canvas,time,trial){
     const width=Math.min(480,state.hint.length*30+40);
     box(c,270-width/2,715,width,65,20,ink);
     storyLabel(c,state.hint,270,745,30,cream,width-28);
+  }
+}
+
+// Keep the confirmation below the board. Only the final turn gets a burst.
+function midnightClear(c,age,final){
+  if(!final)return drawChecks(c,1,age,1);
+  const travel=ease(age/.68);
+  for(let i=0;i<24;i++){
+    // Leave a gap above and below for the title and six stickers.
+    if(Math.abs(Math.sin(i*Math.PI/12))<.45)continue;
+    c.save();c.translate(270,474);c.rotate(i*Math.PI/12);
+    c.globalAlpha*=1-travel;
+    box(c,-2,216+(36+i%3*12)*travel,4,6+18*Math.sin(Math.PI*travel),2,
+      [midnight.accent,paper,midnight.right][i%3]);
+    c.restore();
+  }
+  for(const [i,color] of Object.values(matteColors).entries()){
+    const t=age-i*.064;
+    if(t<0)continue;
+    const scale=ease(t/.14)+.16*Math.sin(Math.PI*ease(t/.3));
+    c.save();c.translate(270+(i-2.5)*48,755);c.scale(scale,scale);
+    box(c,-16,-16,32,32,6,color);
+    c.restore();
   }
 }
 
@@ -685,7 +722,7 @@ function drawExamples(c,{examples:age,slots,pairs,matte,dimOthers,theme},trial){
       const state=slotExample(left,age,source==="M"?"L":source);
       drawCube(c,{...state,matte,dimOthers},0);
       if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
-    }else drawCube(c,liftExample(left,age,trial),ease((age-3)/.3));
+    }else drawCube(c,{...liftExample(left,age,trial),matte},ease((age-3)/.3));
     c.restore();
     if(pairs && age<1.5 || slots && age<(review?4.5:5))continue;
     if(matte){matteHand(c,left,x,674,1,theme);continue;}
@@ -694,18 +731,26 @@ function drawExamples(c,{examples:age,slots,pairs,matte,dimOthers,theme},trial){
   }
 }
 
-function drawDestinations(c){
+function drawDestinations(c,night){
   // With yaw zero the back edge is screen-up and the left edge screen-left.
   for(const [x,y,label] of [[270,264,"奥"],[54,474,"左"],[270,684,"手前"]]){
+    if(night){
+      storyLabel(c,label,x,y-2,31,label==="手前"?midnight.muted:midnight.text);
+      continue;
+    }
     box(c,x-40,y-26,80,52,12,ink);
     storyLabel(c,label,x,y-2,31,label==="手前"?cream:lemon);
   }
 }
 
-function drawExchange(c,time,align){
+function drawExchange(c,time,align,night){
   const active=time<0 || time>=2.5?-1:time<1?0:time<1.5?1:2;
   for(const [i,label] of ["右の４手","上を左へ","右の４手"].entries()){
     const x=110+160*i;
+    if(night){
+      midnightCue(c,label,x,active<0?null:active===i,i===1?midnight.accent:midnight.right,{width:144});
+      continue;
+    }
     if(align){
       const current=active===i;
       c.save();
@@ -718,6 +763,24 @@ function drawExchange(c,time,align){
     }
     box(c,x-76,716,152,66,12,active===i?lemon:ink);
     storyLabel(c,label,x,747,29,active===i?ink:cream);
+  }
+}
+
+function midnightCue(c,label,x,active,accent,{width=198,locked=false,y=749}={}){
+  const color=active==null?midnight.text:active?accent:midnight.muted;
+  if(locked){
+    c.beginPath();c.arc(x-78,746,7,Math.PI,2*Math.PI);
+    c.strokeStyle=color;c.lineWidth=3;c.stroke();
+    box(c,x-88,745,20,16,4,color);
+  }
+  storyLabel(c,label,x+(locked?14:0),y,35,color,width-4);
+  box(c,x-width/2,y+36,width,5,2,active?accent:midnight.track);
+}
+
+function midnightLimit(c,mode,preview){
+  for(const [key,x,label,color] of [["bottom",150,"下段だけ",midnight.text],["right",390,"右の４手",midnight.right]]){
+    const active=preview?preview===key:mode==="both" || mode===key;
+    midnightCue(c,label,x,active,color,{locked:!active && !preview && mode!=="idle"});
   }
 }
 

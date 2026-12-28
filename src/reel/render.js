@@ -1,4 +1,4 @@
-import {guideDecision,guideSpare,liftExample,slotExample,pairExample} from "./decisions.js";
+import {pickupExample,guideDecision,guideSpare,liftExample,slotExample,pairExample} from "./decisions.js";
 import {chapters,handName,endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
@@ -315,14 +315,19 @@ function startFrame(canvas,compact){
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const finish=!!timing?.finish,align=!!timing?.align,matches=align || trial==="S",simple=trial==="R" || matches;
-  const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
+  const {t,title,holding,progress,lesson,pickup}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";
   const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
-  const state=story(t),c=startFrame(canvas,compact);
+  const state=pickup!=null?pickupExample(pickup):story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
-  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
-  if(timing?.spare)guideSpare(state,t,lesson,timing.spareSeconds,timing.bridge);
+  if(decisions && pickup==null)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
+  if(timing?.spare && pickup==null)guideSpare(state,t,lesson,timing.spareSeconds,timing.bridge);
+  if(timing?.pickup && t===73.75 && lesson>=5.25){
+    // Keep the blue/yellow edge at the same screen position across the cut.
+    state.camera[0]=31+14*ease(lesson-5.25);
+    state.task="本編に戻る";
+  }
   if(timing?.slot && t>=42 && t<43.25){
     // Show the decision before the four beat markers take over.
     const elapsed=lesson??1+t-42;

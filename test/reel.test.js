@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","AA"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250",Z:"252"})[trial]??"129");
-      assert.equal(info.clips,trial==="Z"?8:trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250",Z:"252",AA:"263"})[trial]??"129");
+      assert.equal(info.clips,trial==="AA"?9:trial==="Z"?8:trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1561,4 +1561,34 @@ test("Z finishes the slot lesson before looking up at the yellow cross",async()=
   const cues=voiceTracks(z).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
   for(const [i,c] of cues.entries())if(i)assert.ok(c.time>=cues[i-1].time+cues[i-1].to-cues[i-1].from);
   for(const {end} of z.turns)assert.equal(z.landing(end),y.landing(end)+(end>72.25?2:0));
+});
+
+test("AA brings a sideways yellow down in a separate example, then resumes Z",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const {pickupExample,guideDecision}=await import("../src/reel/decisions.js");
+  const z=endingTiming("Z"),aa=endingTiming("AA");
+  const start=pickupExample(0),end=pickupExample(8);
+  assert.ok(!start.cube.piece("FR").includes("Y"));
+  assert.deepEqual(start.attention.bright,["FR:F","FR:R"]);
+  assert.equal(start.cube.sticker("UR","R"),"Y");
+  assert.equal(end.cube.piece("FR"),start.cube.piece("UR"));
+  const main=story(73.75);
+  guideDecision(main,73.75,5.25,"V");
+  assert.equal(end.cube.turn("U").key,main.cube.key);
+  assert.equal(end.cube.piece("FR"),main.target);
+  const beats=aa.addedTurns.filter(c=>c.end>127 && c.end<138);
+  assert.deepEqual(beats.map(c=>c.end),[134,134.25,134.5,134.75]);
+  for(const {token,end:time} of beats){
+    const frame=pickupExample(aa.frame(time-.1).pickup);
+    assert.equal(frame.token,token);
+    assert.equal(frame.target,end.target);
+  }
+  for(const time of [138,139,141,150,200,262])assert.deepEqual(aa.frame(time),z.frame(time-11));
+  for(const {end} of z.turns)assert.equal(aa.landing(end),z.landing(end)+(end>73.75?11:0));
+  let until=0;
+  for(const c of voiceTracks(aa).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time)){
+    assert.ok(c.time>=until);
+    until=c.time+c.to-c.from;
+    assert.ok(until<=133.75 || c.time>=134.75);
+  }
 });

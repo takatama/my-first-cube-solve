@@ -55,8 +55,8 @@ const goals=withDecisions(overlappingEnding,"N");
 const fixed=withDecisions(overlappingEnding,"O");
 // Q lets the Japanese rule finish at natural speed before finding the corner.
 const ruleSeconds=6.5;
-function withRule(trial,base=overlappingEnding,spareSeconds=0){
-  const timing=withDecisions(base,trial,ruleSeconds,spareSeconds);
+function withRule(trial,base=overlappingEnding,lessons){
+  const timing=withDecisions(base,trial,ruleSeconds,lessons);
   timing.rule={
     cues:[{time:timing.landing(94.5)+.1,from:0,to:6.32}],
     extra:ruleSeconds-2.5
@@ -78,8 +78,9 @@ finishLines[7]=[18.55,23.78,"辺とセンターを合わせる"];
 const schedule=overlap.slice();
 schedule[0]=[105,110];
 schedule[7]=[119,120];
-function finishRecording(extra=0){
-  const timing=withRule("V",narrationTiming(finishLines,schedule),extra);
+function finishRecording(spareSeconds=0,exampleSeconds=0){
+  const extra=spareSeconds+exampleSeconds;
+  const timing=withRule("V",narrationTiming(finishLines,schedule),{spareSeconds,exampleSeconds});
   timing.align={cues:[{...alignment.align.cues[0],time:alignment.align.cues[0].time+extra}]};
   timing.cues[3].time=firstSet+extra;
   timing.ending={cues:timing.cues.slice(1,7)};
@@ -119,14 +120,14 @@ const yellowCross={...firstSlot,cross:{cues:[
 
 // Y introduces the spare slot on the resting board. Replace “next yellow”
 // with a reminder that the new edge came into that very same slot.
-function withSpare(spareSeconds,bridge){
-  const cross=yellowCross.cross.cues.filter(c=>c.time!==116 && (!bridge || c.time>=106.25));
-  return {...finishRecording(spareSeconds),slot:firstSlot.slot,spareSeconds,bridge,
-    cross:{cues:cross.map(c=>c.time<106.25?c:{...c,time:c.time+spareSeconds})},
+function withSpare(spareSeconds,bridge,exampleSeconds=0){
+  const cross=yellowCross.cross.cues.filter(c=>(exampleSeconds || c.time!==116) && (!bridge || c.time>=106.25));
+  return {...finishRecording(spareSeconds,exampleSeconds),slot:firstSlot.slot,spareSeconds,bridge,
+    cross:{cues:cross.map(c=>c.time<106.25?c:{...c,time:c.time+spareSeconds+(c.time>=116?exampleSeconds:0)})},
     spare:{cues:[
       ...bridge?[]:[{time:106.55,from:0,to:2.5},{time:109.25,from:2.9,to:5.56}],
       {time:103.1+spareSeconds,from:7.04,to:9.97},
-      {time:115.85+spareSeconds,from:10.56,to:12.86}
+      ...exampleSeconds?[]:[{time:115.85+spareSeconds,from:10.56,to:12.86}]
     ]}
   };
 }
@@ -134,10 +135,18 @@ const spareSlot=withSpare(9);
 // Z carries the three completed pairs into the spare slot before naming the goal.
 const slotBridge=withSpare(11,{cues:[{time:104.5,from:0,to:9.2}]});
 
+const noYellow=withSpare(11,slotBridge.bridge,11);
+noYellow.pickup={cues:[
+  {time:127.25,from:1.3,to:3.88},
+  {time:130.05,from:4.84,to:8.39},
+  {time:134.85,from:8.95,to:11.59}
+]};
+
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
   if(!timing)return [[new URL("./last-corners.wav",import.meta.url),null]];
   const tracks=[];
+  if(timing.pickup)tracks.push([new URL("./no-yellow-ja.wav",import.meta.url),timing.pickup]);
   if(timing.bridge)tracks.push([new URL("./bridge-ja.wav",import.meta.url),timing.bridge]);
   if(timing.spare)tracks.push([new URL("./spare-ja.wav",import.meta.url),timing.spare]);
   if(timing.cross)tracks.push([new URL("./cross-ja.wav",import.meta.url),timing.cross]);
@@ -150,6 +159,7 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
+  if(trial==="AA")return noYellow;
   if(trial==="Z")return slotBridge;
   if(trial==="Y")return spareSlot;
   if(trial==="X")return yellowCross;

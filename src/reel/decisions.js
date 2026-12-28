@@ -34,7 +34,8 @@ const skipSetup=3; // Enter the split screen after the setup turn has landed.
 const question=1.5;
 const insertAt=5.5;
 
-export function withDecisions(base,trial="H",ruleSeconds=2.5,spareSeconds=0){
+const pickupStart=6.75;
+export function withDecisions(base,trial="H",ruleSeconds=2.5,{spareSeconds=0,exampleSeconds=0}={}){
   const finish=trial==="V",align=finish || trial==="T",sides=align || trial==="S",fixed=sides || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
@@ -49,7 +50,7 @@ export function withDecisions(base,trial="H",ruleSeconds=2.5,spareSeconds=0){
       // Move the four-second comparison into the first lift's landing.
       for(const [i,[at,length]] of cuts.entries()){
         if(at===72.25)cuts[i]=[at,length+spareSeconds];
-        if(at===73.75)cuts[i]=[at,length+4];
+        if(at===73.75)cuts[i]=[at,length+4+exampleSeconds];
         if(at===94.5)cuts[i]=[at,ruleSeconds+(align?4.5:length)];
         if(align && at===95.5)cuts[i]=[at,5];
         if(align && at===96)cuts[i]=[at,3];
@@ -72,12 +73,20 @@ export function withDecisions(base,trial="H",ruleSeconds=2.5,spareSeconds=0){
       ...(review?beats(slots+question+insertAt-skipSetup):
         trial==="I"?[{token:"U'",end:slots+skipSetup},...beats(slots+insertAt)]:[]),
       ...beats(recap+2),
+      ...(exampleSeconds?beats(recap+4+pickupStart):[]),
       {token:"U",end:exchange+1.5},{token:"U'",end:exchange+6}
     ],
     frame(time){
       for(const [at,length] of cuts){
         if(time<at)break;
-        if(time<at+length)return {t:at,lesson:time-at};
+        if(time<at+length){
+          const age=time-at;
+          if(at===73.75 && exampleSeconds && age>=5.25){
+            if(age<5.25+exampleSeconds)return {t:at,pickup:age-5.25};
+            return {t:at,lesson:age-exampleSeconds};
+          }
+          return {t:at,lesson:age};
+        }
         time-=length;
       }
       return base.frame(time);
@@ -103,6 +112,22 @@ function fourMoves(initial,moves,elapsed){
   const beat=Math.min(4,Math.max(0,elapsed*4)),i=Math.floor(beat);
   return {cube:initial.apply(moves.slice(0,i)),token:moves[i],
     fraction:ease((beat-i-.12)/.88)};
+}
+
+// The original cut starts with a sideways yellow above the open slot.
+// Use it only as a cutaway, then return to the main board after the comparison.
+const pickupBoard=story(72.75).cube;
+export function pickupExample(age){
+  const elapsed=age-pickupStart;
+  const pan=ease((age-3)/1.5),moving=elapsed>=0 && elapsed<1;
+  return {...fourMoves(pickupBoard,IS,elapsed),step:4,count:3,task:"別の配置",
+    camera:[45-14*pan,23+10*pan],yellow:age>=3,inSlot:!moving,
+    attention:age<3?{bright:["FR:F","FR:R"],columnsOnly:true}:null,
+    slot:age>=3 && age<4.5?{edge:"FR",preview:1-pan}:null,
+    target:age>=4.5?pickupBoard.piece("UR"):null,
+    title:age<3?"中段に黄色がない？":elapsed<1?"空きスロットを右手前に":"黄色が中段に来た！",
+    choice:age>=4.5 && elapsed<0?{left:false,progress:ease((age-5.25)/.35)}:null,
+    hand:moving?{left:false,beat:Math.floor(elapsed*4)}:null};
 }
 
 // Rewind the two real inserts by one setup turn. Both examples land together.

@@ -313,7 +313,7 @@ function startFrame(canvas,compact){
 }
 
 export function drawStory(canvas,time,trial){
-  const align=trial==="T" || trial==="U",matches=align || trial==="S",simple=trial==="R" || matches;
+  const finish=trial==="V",align=finish || trial==="T" || trial==="U",matches=align || trial==="S",simple=trial==="R" || matches;
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";
@@ -321,7 +321,7 @@ export function drawStory(canvas,time,trial){
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
-  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,align?"T":matches?"S":trial);
+  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
   if(simple && t>=75 && t<=75.75)previewGap(state,t,lesson);
   if(rule && state.limit==="both"){
     state.title=lesson<2.25?"持ち替えない":"使うのはこの２つ";
@@ -353,6 +353,14 @@ export function drawStory(canvas,time,trial){
       state.limit="bottom";
     }
     if(time>=timing.cues[7].time)state.limit="bottom";
+  }
+  if(finish && t>=106 && t<121){
+    if(t>=118 && t<119)state.title="黄色がそろった！";
+    if(t>=119){
+      const compare=time>=timing.cues[7].time+2.4;
+      state.title=compare?"辺とセンターを合わせる":"最後は下段だけ";
+      if(!compare)state.attention=null;
+    }
   }
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
   else drawProgress(c,state.step,state.count,compact,state.task);

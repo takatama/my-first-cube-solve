@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241"})[trial]??"129");
+      assert.equal(info.clips,trial==="B"?0:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1419,4 +1419,45 @@ test("U reassures on the first right-hand set without retiming T or repeating th
   mixEnding(track,voice,cut);
   assert.ok(Math.abs(track[176*rate]-(.5*.28+.25))<1e-5);
   assert.equal(track[199*rate],.5);
+});
+
+test("V follows the hidden white corner, then checks the last two twists and side colors",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("V");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson,"V");
+    return s;
+  }
+  const cues=[...cut.ending.cues,...cut.finish.cues].sort((a,b)=>a.time-b.time);
+  for(let i=1;i<cues.length;i++){
+    const prev=cues[i-1];
+    assert.ok(prev.time+prev.to-prev.from<=cues[i].time);
+  }
+  assert.equal(cues[0].time,175.5);
+  assert.equal(frame(181).cube.sticker("DFR","D"),"Y");
+  const rear=frame(184);
+  assert.equal(rear.cube.sticker("DRB","B"),"W");
+  assert.deepEqual(rear.attention.pairRings,["DRB:D"]);
+  assert.equal(frame(188.25).token,"D'");
+  const front=frame(191);
+  assert.equal(front.token,null);
+  assert.equal(front.cube.piece("DFR"),rear.cube.piece("DRB"));
+  assert.equal(front.cube.sticker("DFR","R"),"W");
+  assert.deepEqual(front.attention.destinations,["UFR:U"]);
+  const white=frame(194).cube;
+  assert.equal(white.piece("UFR"),rear.cube.piece("DRB"));
+  assert.ok(Object.values(white.snapshot().U).every(c=>c==="W"));
+  assert.deepEqual(frame(199).attention.pairRings,["DBL:D","DRB:D"]);
+  const last=frame(232.5),done=frame(233);
+  assert.equal(last.token,"D2");
+  for(const f of "FRBL"){
+    assert.ok(last.attention.pairRings.includes("D"+f+":"+f));
+    assert.notEqual(last.cube.sticker("D"+f,f),last.cube.center(f));
+    assert.equal(done.cube.sticker("D"+f,f),done.cube.center(f));
+  }
+  for(const {position,face} of stickerGeometry)assert.equal(done.cube.sticker(position,face),done.cube.center(face));
+  for(const {end} of cut.turns)assert.equal(cut.frame(cut.landing(end)).t,end);
+  for(let time=155;time<233;time+=.125)assert.equal(frame(time).camera[0],45);
 });

@@ -55,8 +55,8 @@ const goals=withDecisions(overlappingEnding,"N");
 const fixed=withDecisions(overlappingEnding,"O");
 // Q lets the Japanese rule finish at natural speed before finding the corner.
 const ruleSeconds=6.5;
-function withRule(trial){
-  const timing=withDecisions(overlappingEnding,trial,ruleSeconds);
+function withRule(trial,base=overlappingEnding){
+  const timing=withDecisions(base,trial,ruleSeconds);
   timing.rule={
     cues:[{time:timing.landing(94.5)+.1,from:0,to:6.32}],
     extra:ruleSeconds-2.5
@@ -70,7 +70,25 @@ alignment.align={cues:[{time:alignment.landing(94.5)+ruleSeconds+.2,from:0,to:9.
 // of the first right-hand set after the bottom edges are aligned.
 const firstSet=alignment.landing(96.25)-.25;
 const early={...alignment,cues:alignment.cues.map((cue,i)=>i===3?{...cue,time:firstSet}:cue)};
+// V uses the new recording for the two transitions while retaining the
+// original corner instructions and the early reassurance on their own track.
+const finishLines=endingVoice.slice();
+finishLines[0]=[13.25,18.05,"下の角の向き"];
+finishLines[7]=[18.55,23.78,"辺とセンターを合わせる"];
+const schedule=overlap.slice();
+schedule[0]=[105,110];
+schedule[7]=[119,120];
+const guidedFinish=withRule("V",narrationTiming(finishLines,schedule));
+guidedFinish.align=alignment.align;
+guidedFinish.cues[3].time=firstSet;
+guidedFinish.ending={cues:guidedFinish.cues.slice(1,7)};
+guidedFinish.finish={cues:[
+  {time:guidedFinish.landing(101)+.1,from:0,to:7.65},
+  {time:guidedFinish.landing(102)+.05,from:8.3,to:12.85},
+  guidedFinish.cues[0],guidedFinish.cues[7]
+]};
 export function endingTiming(trial){
+  if(trial==="V")return guidedFinish;
   if(trial==="U")return early;
   if(trial==="T")return alignment;
   if(trial==="S")return matches;

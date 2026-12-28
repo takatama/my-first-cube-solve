@@ -35,13 +35,14 @@ const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H",ruleSeconds=2.5){
-  const align=trial==="T",sides=align || trial==="S",fixed=sides || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
+  const finish=trial==="V",align=finish || trial==="T",sides=align || trial==="S",fixed=sides || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
   const cuts=trial==="H"?original:guided([slotAt,review?6:8],fixed);
   if(trial==="K" || trial==="L"){
     cuts.push(...setupCuts,...(twice?twoLiftCuts:trial==="L"?directCuts:[[72.25,3]]));
     if(focus)cuts.push(...focusCuts);
+    if(finish)cuts.push([101,7],[102,4.5]);
     if(align)cuts.push([84.5,1.5],[89.5,1.5]);
     if(sides)cuts.push([83,2]);
     if(fixed){
@@ -211,7 +212,7 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const align=trial==="T",sides=align || trial==="S",paced=sides || trial==="P",fixed=paced || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
+  const finish=trial==="V",align=finish || trial==="T",sides=align || trial==="S",paced=sides || trial==="P",fixed=paced || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const extended=trial==="K" || trial==="L";
   const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
@@ -233,6 +234,7 @@ export function guideDecision(s,t,age,trial="H"){
     if(paced)guidePace(s,t,age);
     if(sides)guideMatches(s,t,age);
     if(align)guideAlignment(s,t,age);
+    if(finish)guideFinish(s,t,age);
   }
 }
 
@@ -682,5 +684,48 @@ function guideAlignment(s,t,age){
     s.title=age<1.75?"角の真下に同じ２色":"黄色が下を向くまで";
     s.limit=age<1.75?"idle":"right";
     markColors(s,age<1.75?[...corner,...edges]:["UFR:R"]);
+  }
+}
+
+// The white sticker on the rear corner is hidden until the bottom turns.
+// Follow its visible underside first, then switch to white on arrival.
+function guideFinish(s,t,age){
+  if(t>=101 && t<102){
+    const landed=age!=null && age<2;
+    const ready=age==null || age>=4.5;
+    s.title=landed?"黄色が下を向いた！":ready?"右手前へ":"右奥の角";
+    s.limit=ready?"bottom":"idle";
+    markColors(s,landed?["DFR:D","DFR:F","DF:F","DFR:R","DR:R"]:["DRB:D"]);
+    if(landed)s.attention.pairRings=["DFR:D"];
+    else s.attention.bright=["DRB:D","DRB:R"];
+    s.camera[1]=-29-21*(age==null?1:ease((age-1.5)/.75));
+  }
+  if(t>=102 && t<103){
+    s.camera[1]=-50+79*(age==null?1:ease(age/1.5));
+    s.title=age!=null && age<1.5?"白が見えた！":"白を上に戻す";
+    if(age!=null){
+      s.token=s.hand=null;
+      s.limit=age<1.5?"idle":"right";
+      markColors(s,["DFR:R"]);
+      if(age>=1.5)s.attention.destinations=["UFR:U"];
+    }
+  }
+  if(t>=103 && t<110){
+    s.camera[1]=29-84*ease((t-106)/1.25)+26*ease(t-109);
+    if(t<106){
+      s.title="白い面が完成！";
+      s.corner=s.attention=null;
+      s.ring={pieces:["GRW"],color:"W"};
+    }
+  }
+  if(t>=119 && t<122){
+    // Mark every edge so the incoming colors stay marked across the half turn.
+    const keys=[..."FRBL"].flatMap(f=>[f+":"+f,"D"+f+":"+f]);
+    markColors(s,keys);
+    s.attention.keepRingsLit=true;
+    if(t>=121){
+      s.keepMatches=true;
+      s.emphasis=.9*(1-ease((t-121)/.85));
+    }
   }
 }

@@ -5,7 +5,8 @@ import {storyGoals} from "./story.js";
 const checks=[108.25,109.25,212.5,213.5,214.5,215.5,246,247,248,260];
 const pauses=[
   [18.75,1],[22.5,2.5],[30.5,2.5],[32.5,2.5],[33.9,2.5],
-  [91.5,1.5],[107.25,3.5],[147.65,3.5],
+  [88.5,1],[89.45,1],[91.5,1.5],[107.25,3.5],
+  [111.5,1.5],[112.95,2],[116.45,2],[147.65,3.5],
   [171.5,2.5],[172.5,2.5],[173,2],[183,.5],[211.49,3],
   ...checks.map(at=>[at,.5])
 ].sort(([a],[b])=>a-b);
@@ -48,7 +49,7 @@ export function practiceTracks(cut,tracks){
     [at(18),5.38,8.12],[at(21.6),8.86,12.9],
     [at(26.7),13.55,17.28],[at(30.5),17.8,21.06],
     [at(32.5)+.1,21.63,25.99],[at(33.9)+.75,26.68,29.05],
-    [at(91.25),29.7,33.05],[at(95.8),33.62,36.08],
+    [at(91.5),30.87,33.05],[at(95.8),33.62,36.08],
     [at(101.65),36.65,39.28],[at(106.55),39.88,43.5],
     [at(147.65),44,47.56],
     [at(171.5),48.1,50.13],[at(172.5)+.1,50.4,52.55],[at(173)+.1,52.8,54.64],
@@ -59,6 +60,17 @@ export function practiceTracks(cut,tracks){
   for(const [url,track] of tracks){
     const shifted=track.cues.map(c=>({...c,time:at(c.time)})).filter(c=>c.time<duration);
     if(shifted.length)result.push([url,{cues:shifted}]);
+  }
+  if(!cut.short){
+    const guidance=[
+      [87.55,0,2.22],[89,2.61,4.49],
+      [110.9,5.03,7.9],[112.3,8.43,12.1],
+      [115.55,12.62,16.2],
+      [188.25,16.58,18.8]
+    ];
+    result.push([new URL("./pairs-ja.wav",import.meta.url),{
+      cues:guidance.map(([time,from,to])=>({time:at(time),from,to}))
+    }]);
   }
   return result;
 }
@@ -88,8 +100,12 @@ export function guidePractice(s,{time:t,paused,hook},elapsed){
     if(paused)mark(s,"R",t===33.9);
   }
   if(t>=35.25 && t<39)s.title=t<37.35?"オレンジも半回転":t<38.15?"赤を合わせる":"赤も半回転";
+  if(t>=87.5 && t<91.25)s.title=t<89?"２組目はオレンジと青":"角の白を下へ";
   if(t>=91.25 && t<92.5)s.title="下の角はどっち？";
   if(t>=101.5 && t<103.25)s.title="青と赤を探そう";
+  if(t>=110.9 && t<112.25)s.title="青をセンターに";
+  if(t>=112.25 && t<115)s.title="下の角は右";
+  if(t>=115.5 && t<118.25)s.title="手前の白は左";
   if(t>=147.65 && t<147.75){
     s.title="真上も黄色ならよける";
     s.attention={bright:["UR:U"],pairRings:["UR:U"],columnsOnly:true};
@@ -100,7 +116,11 @@ export function guidePractice(s,{time:t,paused,hook},elapsed){
     const middle=s.exchange>=1 && s.exchange<1.5;
     s.title=middle?"上段だけ左へ90°":s.exchange<1?"右の４手":"もう一度、右の４手";
   }
-  if(t>=207.5 && t<230)s.task="持ち替えない";
+  if(t>=188.25 && t<191){
+    s.step=6;
+    s.title="白のセンターを上に";
+    s.hint=null;
+  }
   if(t>=269)s.title="６面そろった！";
   if(!paused)return;
   s.token=s.hand=null;

@@ -406,10 +406,11 @@ export function drawStory(canvas,time,trial){
   }
   if(source)guidePractice(state,source,elapsed);
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
-  const c=startFrame(canvas,compact,aside);
+  const compactHeader=compact && !source;
+  const c=startFrame(canvas,compactHeader,aside);
   if(t<1.5 || source?.hook)storyLabel(c,cut?.short?"MirIS   /   STEP 1　デイジー":"MirIS   /   7 STEPS",270,129,25,cream);
   else if(aside)storyLabel(c,state.task??"黄色を上げる",270,129,37,cream,230);
-  else drawProgress(c,state.step,state.count,compact,state.task);
+  else drawProgress(c,state.step,state.count,compactHeader,source?null:state.task);
   if(state.title){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);

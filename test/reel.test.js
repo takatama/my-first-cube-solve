@@ -502,7 +502,7 @@ test("main playback follows audible time across pauses, resume and seeking",asyn
       AudioContext.prototype.getOutputTimestamp=()=>({contextTime:audible,performanceTime:performance.now()});
     `});
     await navigate("ja/?t=101.5","canvas");
-    assert.equal(await evaluate('document.querySelector("input").max'),"307.5");
+    assert.equal(await evaluate('document.querySelector("input").max'),"315");
     await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
     const position=()=>evaluate('Number(document.querySelector("input").value)');
     await tap("#play");
@@ -1685,7 +1685,7 @@ test("the web lesson offers help for the current chapter and the short cut ends 
 test("the default lesson removes only the six-second preview and its audio",async()=>{
   const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
   const main=endingTiming("main"),ae=endingTiming("AE");
-  assert.equal(main.duration,307.5);
+  assert.equal(main.duration,315);
   for(let t=0;t<=main.duration;t+=.25)assert.deepEqual(main.source(t),ae.source(t+6));
   assert.deepEqual(main.goals,ae.goals.slice(1).map(t=>t-6));
   assert.equal(main.addedTurns.length,ae.addedTurns.length-4);
@@ -1712,4 +1712,16 @@ test("the corner check starts during the tilt and finishes before the first set"
     assert.ok(cut.source(end+.49).paused);
     assert.ok(!cut.source(end+.51).paused);
   }
+});
+
+test("practice keeps the chapter visible across pair decisions and the final corners",()=>{
+  const labels=time=>{
+    const words=[];
+    drawStory(recordingCanvas({fillText(text){words.push(text)}}),time,"main");
+    return words;
+  };
+  for(const time of [99,131,134,139])assert.ok(labels(time).includes("STEP 3　３つのペア"));
+  for(const time of [224,225.5])assert.ok(labels(time).includes("白のセンターを上に"));
+  assert.ok(labels(227).includes("持ち替えない"));
+  assert.ok(labels(290).includes("STEP 7　角の向き"));
 });

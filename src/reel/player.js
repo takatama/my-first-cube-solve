@@ -8,7 +8,7 @@ const params=new URLSearchParams(location.search);
 const trial=params.get("trial");
 const timing=endingTiming(trial);
 const duration=timing?.duration??storyDuration;
-let narration;
+let narration,rule;
 canvas.setAttribute("aria-label","デイジーから６面完成までの"+duration+"秒の動画");
 let audio,buffer,source,gain,start,id,time=0,muted=false;
 function show(t){
@@ -42,6 +42,7 @@ function play(){
     gain=audio.createGain();gain.connect(audio.destination);
     buffer=audio.createBuffer(1,rate*duration,rate);
     const track=storyMusic(timing);
+    if(rule)mixEnding(track,rule,timing.rule);
     if(narration)mixEnding(track,narration,timing);
     buffer.copyToChannel(track,0);
   }
@@ -73,9 +74,15 @@ async function prepare(){
     button.disabled=true;
     button.textContent="読込中";
     try{
-      const response=await fetch(timing?new URL("./ending-ja.wav",import.meta.url):new URL("./last-corners.wav",import.meta.url));
-      const decoder=new OfflineAudioContext(1,1,rate);
-      narration=(await decoder.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
+      const decode=async url=>{
+        const response=await fetch(url);
+        const decoder=new OfflineAudioContext(1,1,rate);
+        return (await decoder.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
+      };
+      [narration,rule]=await Promise.all([
+        decode(timing?new URL("./ending-ja.wav",import.meta.url):new URL("./last-corners.wav",import.meta.url)),
+        timing?.rule && decode(new URL("./rule-ja.wav",import.meta.url))
+      ]);
     }catch{
       button.textContent="音声再読込";
       button.disabled=false;

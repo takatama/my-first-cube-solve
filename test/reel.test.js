@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5"})[trial]??"129");
+      assert.equal(info.clips,trial==="B"?0:trial==="Q"?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1260,5 +1260,27 @@ test("P keeps the solve clock and distinguishes watching, turning and locked act
     const words=labels(time);
     assert.ok(words.get("下段だけ").includes(bottom+"px"),"bottom at "+time);
     assert.ok(words.get("右の４手").includes(right+"px"),"right at "+time);
+  }
+});
+
+test("Q names the two moves at rest and shifts every subsequent landing and line together",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const p=endingTiming("P"),q=endingTiming("Q");
+  const [rule]=q.rule.cues;
+  assert.equal(rule.time,150.1);
+  assert.ok(rule.time+rule.to-rule.from<156.5);
+  for(const {end} of p.turns)assert.equal(q.landing(end),p.landing(end)+(end>94.5?4:0));
+  assert.deepEqual(q.cues.map(c=>c.time),p.cues.map(c=>c.time+4));
+  for(const [time,bottom,right,title] of [
+    [151,34,34,"持ち替えない"],[153,34,28,"使うのはこの２つ"],
+    [154.5,28,34,"使うのはこの２つ"],[156,34,34,"使うのはこの２つ"],
+    [157,28,28,"角の緑とオレンジ"]
+  ]){
+    assert.equal(q.frame(time).t,94.5);
+    const labels=new Map();
+    drawStory(recordingCanvas({fillText(label){labels.set(label,this.font)}}),time,"Q");
+    assert.ok(labels.has(title));
+    assert.ok(labels.get("下段だけ").includes(bottom+"px"));
+    assert.ok(labels.get("右の４手").includes(right+"px"));
   }
 });

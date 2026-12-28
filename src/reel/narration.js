@@ -53,7 +53,15 @@ const direct=withDecisions(overlappingEnding,"L");
 const focus=withDecisions(overlappingEnding,"M");
 const goals=withDecisions(overlappingEnding,"N");
 const fixed=withDecisions(overlappingEnding,"O");
+// Q lets the Japanese rule finish at natural speed before finding the corner.
+const ruleSeconds=6.5;
+const spokenRule=withDecisions(overlappingEnding,"O",ruleSeconds);
+spokenRule.rule={
+  cues:[{time:spokenRule.landing(94.5)+.1,from:0,to:6.32}],
+  extra:ruleSeconds-2.5
+};
 export function endingTiming(trial){
+  if(trial==="Q")return spokenRule;
   if(trial==="O" || trial==="P")return fixed;
   if(trial==="N")return goals;
   if(trial==="M")return focus;

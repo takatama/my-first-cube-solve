@@ -34,7 +34,7 @@ const skipSetup=3; // Enter the split screen after the setup turn has landed.
 const question=1.5;
 const insertAt=5.5;
 
-export function withDecisions(base,trial="H"){
+export function withDecisions(base,trial="H",ruleSeconds=2.5){
   const fixed=trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
@@ -46,7 +46,7 @@ export function withDecisions(base,trial="H"){
       // Move the four-second comparison into the first lift's landing.
       for(const [i,[at,length]] of cuts.entries()){
         if(at===73.75)cuts[i]=[at,length+4];
-        if(at===94.5)cuts[i]=[at,length+2.5];
+        if(at===94.5)cuts[i]=[at,length+ruleSeconds];
       }
     }
     cuts.sort((a,b)=>a[0]-b[0]);

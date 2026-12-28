@@ -289,10 +289,17 @@ function startFrame(canvas,compact){
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
+  if(timing?.rule)trial="P";
   const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
-  if(decisions)guideDecision(state,t,lesson,trial);
+  const rule=timing?.rule && t===94.5 && lesson!=null;
+  if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,trial);
+  if(rule && state.limit==="both"){
+    state.title=lesson<2.25?"持ち替えない":"使うのはこの２つ";
+    // Indicate the named move without locking either option during the rule.
+    if(lesson>=2.45 && lesson<5.35)state.previewMove=lesson<4.25?"bottom":"right";
+  }
   const short=compact || t>=106 && t<121 && ["B","C","D","E","F"].includes(trial);
   if(short){
     state.title=compact?minimalEndingTitle(t,time,timing.cues):title??endingTitles.findLast(([at])=>at<=t)[1];
@@ -327,7 +334,7 @@ export function drawStory(canvas,time,trial){
   }
   if(state.examples!=null)return drawExamples(c,state,trial);
   drawFramedCube(c,state,state.focus??0);
-  if(state.limit)return drawLimit(c,state.limit,trial==="P");
+  if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
   if(state.exchange!=null)return drawExchange(c,state.exchange);
@@ -468,13 +475,13 @@ function drawExchange(c,time){
   }
 }
 
-function drawLimit(c,mode,paced){
+function drawLimit(c,mode,paced,preview){
   for(const [key,x,label,color] of [["bottom",149,"下段だけ",lemon],["right",391,"右の４手","#ff912e"]]){
-    const active=mode==="both" || mode===key;
+    const active=preview?preview===key:mode==="both" || mode===key;
     if(paced && !active){
       // Keep the positions stable. The inactive label loses its button
       // outline and gains a lock, so color is not the only signal.
-      const locked=mode!=="idle";
+      const locked=!preview && mode!=="idle";
       const muted="#336171";
       box(c,x-98,721,196,56,14,"#bcd9da");
       if(locked){

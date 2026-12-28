@@ -11,7 +11,7 @@ import {storyMusic as music,rate,mixEnding} from "../src/reel/music.js";
 
 const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
 const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":null);
-if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P]");
+if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q]");
 const spokenEnding=endingTiming(trial);
 const duration=spokenEnding?.duration??storyDuration;
 const fps=30;
@@ -20,8 +20,12 @@ const track=join(dir,"music.f32");
 try{
   const pcm=music(spokenEnding);
   if(spokenEnding){
-    const decoded=execFileSync("ffmpeg",["-v","error","-i","src/reel/ending-ja.wav","-ar",String(rate),"-f","f32le","-"],{maxBuffer:8*1024*1024});
-    mixEnding(pcm,new Float32Array(decoded.buffer,decoded.byteOffset,decoded.length/4),spokenEnding);
+    const mix=(file,timing)=>{
+      const decoded=execFileSync("ffmpeg",["-v","error","-i",file,"-ar",String(rate),"-f","f32le","-"],{maxBuffer:8*1024*1024});
+      mixEnding(pcm,new Float32Array(decoded.buffer,decoded.byteOffset,decoded.length/4),timing);
+    };
+    if(spokenEnding.rule)mix("src/reel/rule-ja.wav",spokenEnding.rule);
+    mix("src/reel/ending-ja.wav",spokenEnding);
   }
   await writeFile(track,Buffer.from(pcm.buffer));
   await withBrowser(async({navigate,evaluate})=>{

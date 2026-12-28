@@ -317,11 +317,11 @@ export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const finish=!!timing?.finish,align=!!timing?.align,matches=align || trial==="S",simple=trial==="R" || matches;
   const {t,title,holding,progress,lesson,pickup}=timing?.frame(time)??{t:time};
-  const aside=trial==="AB" && pickup!=null;
+  const columns=trial==="AC",pickupOnly=trial==="AB";
   if(timing?.rule)trial="P";
   const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
-  const state=pickup!=null?pickupExample(pickup):story(t),c=startFrame(canvas,compact,aside);
+  const state=pickup!=null?pickupExample(pickup):story(t);
   const rule=timing?.rule && t===94.5 && lesson!=null;
   if(decisions && pickup==null)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
   if(timing?.spare && pickup==null)guideSpare(state,t,lesson,timing.spareSeconds,timing.bridge);
@@ -375,8 +375,10 @@ export function drawStory(canvas,time,trial){
       if(!compare)state.attention=null;
     }
   }
+  const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
+  const c=startFrame(canvas,compact,aside);
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
-  else if(aside)storyLabel(c,"別の配置",270,129,37,cream);
+  else if(aside)storyLabel(c,state.task??"黄色を上げる",270,129,37,cream,230);
   else drawProgress(c,state.step,state.count,compact,state.task);
   if(state.title){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;

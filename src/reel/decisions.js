@@ -1,5 +1,5 @@
 import {IS,MIRIS,inverse} from "../engine/cube.js";
-import {story} from "./story.js";
+import {story,storyTurns} from "./story.js";
 import {ease} from "./score.js";
 
 // Source seconds, inserted seconds. Pause only between complete actions.
@@ -8,17 +8,31 @@ const original=[[42,3],[56.25,2],...later];
 const guided=slotCut=>[[42,1],slotCut,[56.25,3],[57.75,3],[68.5,1],...later];
 
 // K adds inspection time at rest, before the original turns begin.
-const setupCuts=[[31.5,3],[54.5,1],[62.25,2],[62.75,1.5],[65.75,1.5],[72.25,3],[75,2]];
+const setupCuts=[[31.5,3],[54.5,1],[62.25,2],[62.75,1.5],[65.75,1.5],[75,2]];
+// The negative length skips the four setup moves in L.
+const directCuts=[[40,2.5],[40.5,1],[72.25,1.5],[72.75,-1]];
+// L starts with a different legal scramble. Rewind the unchanged opening
+// from the position after K's yellow setup, caching each board for seeks.
+const opening=storyTurns.filter(turn=>turn.end<=70.25);
+const directBoards=new Map();
+let direct=story(73.75).cube;
+for(const {end,token} of opening.slice().reverse()){
+  directBoards.set(story(end).cube.key,direct);
+  direct=direct.apply(inverse([token]));
+}
+directBoards.set(story(0).cube.key,direct);
+const directBoard=cube=>directBoards.get(cube.key)??cube;
+const directTurns=storyTurns.filter(turn=>turn.end<=72.75 || turn.end>73.75);
 const reviewAt=53.5;
 const skipSetup=3; // Enter the split screen after the setup turn has landed.
 const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H"){
-  const review=trial==="J" || trial==="K",slotAt=review?reviewAt:50;
+  const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
   const cuts=trial==="H"?original:guided([slotAt,review?6:8]);
-  if(trial==="K"){
-    cuts.push(...setupCuts);
+  if(trial==="K" || trial==="L"){
+    cuts.push(...setupCuts,...(trial==="L"?directCuts:[[72.25,3]]));
     cuts.sort((a,b)=>a[0]-b[0]);
   }
   const delay=t=>cuts.reduce((sum,[at,length])=>sum+(t>at?length:0),0);
@@ -28,6 +42,7 @@ export function withDecisions(base,trial="H"){
   const recap=79+delay(79),exchange=87+delay(87);
   return {
     duration:base.duration+shift,
+    turns:trial==="L"?directTurns:storyTurns,
     cues:base.cues.map(c=>({...c,time:c.time+shift})),
     landing:t=>base.landing(t)+delay(t),
     addedTurns:[
@@ -65,8 +80,9 @@ function fourMoves(initial,moves,elapsed){
 
 // Rewind the two real inserts by one setup turn. Both examples land together.
 const inserts=[story(50).cube,story(57.75).cube];
-export function slotExample(left,age){
-  const ready=inserts[Number(left)],side=left?"L":"R";
+export function slotExample(left,age,trial){
+  const board=inserts[Number(left)],side=left?"L":"R";
+  const ready=trial==="L"?directBoard(board):board;
   const turn=left?"U":"U'",corner=left?"ULF":"UFR";
   const pair=[ready.piece(corner),ready.piece("U"+side)];
   const state=age<3?
@@ -170,13 +186,16 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const setup=trial==="K" && setupCuts.some(([at])=>at===t);
+  const extended=trial==="K" || trial==="L";
+  const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
+  if(trial==="L" && (t<72.75 || t>=126))s.cube=directBoard(s.cube);
   decisions(s,t,setup?undefined:age,trial);
-  if(trial==="K")guideSetup(s,t,age);
+  if(extended)guideSetup(s,t,age);
+  if(trial==="L")guideDirect(s,t,age);
 }
 
 function decisions(s,t,age,trial){
-  const teachSlots=trial!=="H",review=trial==="J" || trial==="K";
+  const teachSlots=trial!=="H",review=["J","K","L"].includes(trial);
   // Land directly at the working angle. Only the outline fades during the
   // preview, so neither the preview nor the question reverses the pan.
   if(t>=53.5 && t<55.25){
@@ -292,4 +311,43 @@ function guideSetup(s,t,age){
     s.ring={pieces:[s.cube.piece(t<75.5?"UL":"UR")],color:"Y"};
   }
   if(t>=75.75 && t<77.5)s.title=s.choice.progress?"中段の黄色と同じ側":"中段の黄色はどっち？";
+}
+
+function guideDirect(s,t,age){
+  if(t>=31.5 && t<33.75){
+    const p=s.cube.locate("GOW");
+    const colors=[...p].filter(face=>s.cube.sticker(p,face)!=="W");
+    s.attention.pairRings=["DF:F","DR:R",...colors.map(face=>p+":"+face)];
+  }
+  if(t>=40 && t<41){
+    // See the orange sticker on the back edge before it reaches the right.
+    const before=t<40.5,pan=before && age!=null?ease(age/1.1):1;
+    const grip=before?0:s.fraction;
+    s.camera=[36+89*pan-145*grip,-30+54*pan];
+    if(before)s.fraction=age==null?ease((t-40)*2):0;
+    const edge=before?"UB":"UR";
+    s.ring=null;
+    s.attention={columnsOnly:true,bright:[edge+":U",edge+":"+edge[1],"R:R"],
+      pairRings:[edge+":"+edge[1],"R:R"]};
+    s.emphasis=.9*pan;
+    s.title=before && age!=null && age<1.25?"緑とオレンジの辺":"辺とセンターを合わせる";
+  }
+  if(t>=41 && t<42){
+    s.title="オレンジがそろった！";
+    s.ring=null;
+    s.attention={bright:["UF:U","UF:F","F:F"],columnsOnly:true,pairRings:["UF:F","F:F"]};
+  }
+  if(t>=71.25 && t<72.75){
+    const pan=ease(t-71.25);
+    s.camera=[-20+65*pan,24-pan];
+    s.title="黄色い辺で十字";
+    s.hint="黄色い辺を４枚上へ";
+    s.target=null;
+    if(t>=72.25 && (age==null || age>=.5)){
+      s.title="中段の黄色を手前に";
+      s.hint=null;
+      s.target=s.cube.piece("FR");
+      s.inSlot=true;
+    }
+  }
 }

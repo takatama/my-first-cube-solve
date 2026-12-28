@@ -537,6 +537,7 @@ export function drawStory(canvas,time,trial){
     if(t<2)state.ring={pieces:["BW"],color:"W"};
   }
   if(source)guidePractice(state,source,elapsed);
+  if(night && state.step===6 && source.time===211.49)state.title="黄色が下を向くまで";
   if(night && pickup!=null && state.title==="黄色が中段に来た！")state.title="中段へ！";
   if(night && state.step===7 && state.limit==="right" && source.time>=241 && t<118)state.title="黄色が下を向くまで";
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
@@ -579,6 +580,8 @@ export function drawStory(canvas,time,trial){
     const age=count?elapsed-pairs[count-1]:Infinity;
     if(age<.98)return drawChecks(c,count,age);
   }
+  // This cutaway fixes the empty slot at front right. There is no side to choose.
+  if(night && pickup!=null && state.choice)return matteHand(c,false,270,749,1,state.theme);
   if(state.matte && state.choice){
     const {left,progress}=state.choice;
     for(const side of [true,false])matteHand(c,side,side?150:390,749,progress<.5?null:Number(side===left),state.theme);

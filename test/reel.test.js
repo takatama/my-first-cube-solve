@@ -1803,7 +1803,7 @@ test("Midnight preserves overlays and slot cues across all chapters, D1d and Tea
   }
   const night=endingTiming("Midnight");
   for(let t=0;t<night.duration;t+=.25){
-    const offset=(t>=149.25?2.5:0)+(t>=174?2.5:0)+[280.5,281.5,282.5,294.5].filter(at=>t>=at).length*.5;
+    const offset=(t>=149.25?2.5:0)+(t>=174?2.5:0)+[245,246,247,248,278.5,279.5,280.5,292.5].filter(at=>t>=at).length*.5;
     const main=overlays(t+offset,"main");
     assert.ok(main.length>0);
     if(t>=53.5 && t<148){
@@ -1874,7 +1874,7 @@ test("Midnight accents one beat at each landing and counts inserted pairs",()=>{
 
 test("Midnight keeps chapter, comparison and final cues consistent when seeking",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
-  assert.equal(endingTiming("Midnight").duration,307);
+  assert.equal(endingTiming("Midnight").duration,305);
   function frame(t,aside=false){
     let background,shape,done=0;
     const labels=new Map(),colors=[];
@@ -1895,9 +1895,9 @@ test("Midnight keeps chapter, comparison and final cues consistent when seeking"
     assert.ok([...frame(t).labels.keys()][0].startsWith("STEP "+(i+1)+"　"));
     assert.equal(frame(t).done,i);
   }
-  assert.equal(new Set(frame(304.2).colors).size,6);
-  assert.equal(frame(303.4).colors.length,0);
-  assert.equal(frame(303.5).done,7);
+  assert.equal(new Set(frame(302.2).colors).size,6);
+  assert.equal(frame(301.4).colors.length,0);
+  assert.equal(frame(301.5).done,7);
   assert.ok(frame(169,true).labels.has("別の配置"));
   assert.equal(frame(159,true).labels.get("左の４手"),"#52edff");
   assert.equal(frame(197).labels.get("上を左へ"),"#52edff");
@@ -1924,8 +1924,13 @@ test("Midnight keeps the pair colors on the main board and runs the last sets wi
   assert.deepEqual(frame(132).pair,["#146eff","#ff3449"]);
   assert.deepEqual(frame(145).pair,[]);
   assert.ok(frame(173.5).titles.includes("中段へ！"));
-  assert.ok(frame(245).titles.includes("黄色は下？"));
-  for(const [start,end] of [[279.5,283.5],[293.5,295.5]]){
+  for(let t=162;t<174;t+=.125){
+    const {titles}=frame(t);
+    assert.ok(!titles.includes("左の４手"));
+    if(t>=166.5 && t<173.25)assert.ok(titles.includes("右の４手"));
+  }
+  for(let t=240;t<249;t+=.125)assert.ok(frame(t).titles.includes("黄色が下を向くまで"));
+  for(const [start,end] of [[244,249],[277.5,281.5],[291.5,293.5]]){
     for(let t=start;t<end;t+=.125){
       assert.ok(!cut.source(t).paused);
       assert.ok(frame(t).titles.includes("黄色が下を向くまで"));

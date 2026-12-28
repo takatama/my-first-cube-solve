@@ -13,8 +13,8 @@ const pauses=[
 export function practiceCut(ad,version){
   const midnight=version==="Midnight",short=version==="AF",hook=version==="main" || midnight?0:6;
   // Trim only stationary parts of the cross introduction and the alternate
-  // result. Keep the first corner checks, then let Step 7 run continuously.
-  const edits=midnight?[...pauses.filter(([t])=>t<246),[125.75,-2.5],[149.5,-2.5]].sort(([a],[b])=>a-b):pauses;
+  // result. Both corner chapters use continuous four-move sets.
+  const edits=midnight?[...pauses.filter(([t])=>!checks.includes(t)),[125.75,-2.5],[149.5,-2.5]].sort(([a],[b])=>a-b):pauses;
   const at=t=>edits.reduce((sum,[start,len])=>sum+(start<t?Math.max(start-t,len):0),hook+t);
   const duration=at(short?26.5:272.5);
   function source(time){

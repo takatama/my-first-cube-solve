@@ -1,3 +1,4 @@
+import {practiceCut,practiceTracks} from "./practice.js";
 import {withDecisions} from "./decisions.js";
 import {endingVoice} from "../locales/ja.js";
 import {storyDuration} from "./story.js";
@@ -152,9 +153,12 @@ const daisy={...noYellow,cues:noYellow.cues.map(later),lead,duration:noYellow.du
   intro:{cues:[{time:.15,from:0,to:16.21}]}
 };
 
+const lesson=practiceCut(daisy,false),challenge=practiceCut(daisy,true);
+
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
   if(!timing)return [[new URL("./last-corners.wav",import.meta.url),null]];
+  if(timing.source)return practiceTracks(timing,voiceTracks(daisy));
   const tracks=[];
   if(timing.pickup)tracks.push([new URL("./no-yellow-ja.wav",import.meta.url),timing.pickup]);
   if(timing.bridge)tracks.push([new URL("./bridge-ja.wav",import.meta.url),timing.bridge]);
@@ -171,6 +175,8 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
+  if(trial==="AE")return lesson;
+  if(trial==="AF")return challenge;
   if(trial==="AD")return daisy;
   if(["AA","AB","AC"].includes(trial))return noYellow;
   if(trial==="Z")return slotBridge;

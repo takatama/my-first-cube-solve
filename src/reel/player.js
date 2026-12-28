@@ -1,6 +1,7 @@
+import {chapters,alternatives} from "../locales/ja.js";
+import {story,storyDuration} from "./story.js";
 import {drawStory as draw} from "./render.js";
 import {endingTiming,voiceTracks} from "./narration.js";
-import {storyDuration} from "./story.js";
 import {storyMusic,rate,mixEnding} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
@@ -92,3 +93,20 @@ async function prepare(){
   canvas.onclick=button.onclick=play;
 }
 prepare();
+
+// The web lesson can pause for case-specific help without changing the film.
+if(trial==="AE"){
+  const help=document.createElement("button"),dialog=document.createElement("dialog");
+  help.textContent="別の配置";
+  $("nav").append(help);
+  dialog.innerHTML='<h2></h2><p></p><form method="dialog"><button>閉じる</button></form>';
+  $("main").append(dialog);
+  help.onclick=()=>{
+    if(source)stop();
+    const step=timing.source(time).hook?1:story(timing.frame(time).t).step;
+    dialog.querySelector("h2").textContent="STEP "+step+"　"+chapters[step-1];
+    dialog.querySelector("p").textContent=alternatives[step-1];
+    dialog.showModal();
+  };
+}
+if(trial==="AF")canvas.setAttribute("aria-label","最初の花を作る36秒の動画");

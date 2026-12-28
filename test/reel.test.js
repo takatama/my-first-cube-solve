@@ -1641,3 +1641,42 @@ test("AD holds the two white candidates before lifting the blue edge and resumes
     assert.deepEqual(voiceTracks(ad)[i+1][1].cues,track.cues.map(c=>({...c,time:c.time+14})));
   }
 });
+
+test("AE and AF keep narration separate and land on the same boards as AD",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const original=endingTiming("AD");
+  for(const trial of ["AE","AF"]){
+    const cut=endingTiming(trial);
+    assert.equal(cut.turns.length,trial==="AE"?151:7);
+    const cues=voiceTracks(cut).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
+    let end=0;
+    for(const {time,from,to} of cues){
+      assert.ok(time>=end-.001 && to>from);
+      end=time+to-from;
+    }
+    assert.ok(end<=cut.duration);
+    for(const turn of cut.turns){
+      const t=original.landing(turn.end);
+      assert.deepEqual(cut.frame(cut.landing(turn.end)),original.frame(t));
+    }
+    const canvas=recordingCanvas({});
+    for(let time=0;time<=cut.duration;time+=.25)drawStory(canvas,time,trial);
+    const last=story(cut.frame(cut.duration).t);
+    assert.equal(last.count,trial==="AE"?7:1);
+  }
+});
+
+test("the web lesson offers help for the current chapter and the short cut ends at the flower",async()=>{
+  await withBrowser(async({navigate,evaluate,tap,cdp})=>{
+    await cdp.send("Emulation.setDeviceMetricsOverride",{width:320,height:568,deviceScaleFactor:1,mobile:true});
+    await navigate("ja/?trial=AE&t=46","dialog");
+    await tap("nav button:last-child");
+    assert.match(await evaluate('document.querySelector("dialog[open] h2").textContent'),/白十字/);
+    await tap("dialog button");
+    assert.equal(await evaluate('document.querySelector("input").value'),"46");
+    await navigate("ja/?trial=AF&t=35","canvas");
+    await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"short cut ready");
+    assert.equal(await evaluate('document.querySelector("input").max'),"36");
+    assert.equal(await evaluate('!!document.querySelector("dialog")'),false);
+  });
+});

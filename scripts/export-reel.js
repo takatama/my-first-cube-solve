@@ -12,7 +12,7 @@ import {storyMusic as music,rate,mixEnding} from "../src/reel/music.js";
 
 const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
 const trial=spokenFlag?.split("=")[1]??(spokenFlag?"E":null);
-if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|AA|AB|AC|AD]");
+if(spokenFlag && !endingTiming(trial))throw new Error("Expected --spoken-ending[=E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|AA|AB|AC|AD|AE|AF]");
 const spokenEnding=endingTiming(trial);
 const duration=spokenEnding?.duration??storyDuration;
 const fps=30;
@@ -21,7 +21,7 @@ const track=join(dir,"music.f32");
 try{
   const pcm=music(spokenEnding);
   if(spokenEnding)for(const [url,timing] of voiceTracks(spokenEnding)){
-    const decoded=execFileSync("ffmpeg",["-v","error","-i",fileURLToPath(url),"-ar",String(rate),"-f","f32le","-"],{maxBuffer:8*1024*1024});
+    const decoded=execFileSync("ffmpeg",["-v","error","-i",fileURLToPath(url),"-ar",String(rate),"-f","f32le","-"],{maxBuffer:16*1024*1024});
     mixEnding(pcm,new Float32Array(decoded.buffer,decoded.byteOffset,decoded.length/4),timing);
   }
   await writeFile(track,Buffer.from(pcm.buffer));

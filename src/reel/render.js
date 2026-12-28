@@ -1,3 +1,4 @@
+import {guidePractice} from "./practice.js";
 import {pickupExample,guideDecision,guideSpare,liftExample,slotExample,pairExample} from "./decisions.js";
 import {chapters,handName,endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
@@ -333,7 +334,9 @@ function guideDaisy(state,time){
 }
 
 export function drawStory(canvas,time,trial){
-  const timing=endingTiming(trial);
+  const cut=endingTiming(trial),source=cut?.source?.(time),elapsed=time;
+  if(source){trial="AD";time=source.time;}
+  const timing=source?endingTiming("AD"):cut;
   const intro=timing?.intro && time<1.5+timing.lead;
   const finish=!!timing?.finish,align=!!timing?.align,matches=align || trial==="S",simple=trial==="R" || matches;
   const {t,title,holding,progress,lesson,pickup}=timing?.frame(time)??{t:time};
@@ -401,9 +404,10 @@ export function drawStory(canvas,time,trial){
     state.title=t<3.6?"白い辺を上へ":"次の白い辺は？";
     if(t<2)state.ring={pieces:["BW"],color:"W"};
   }
+  if(source)guidePractice(state,source,elapsed);
   const aside=columns ? state.examples!=null || pickup!=null : pickupOnly && pickup!=null;
   const c=startFrame(canvas,compact,aside);
-  if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
+  if(t<1.5 || source?.hook)storyLabel(c,cut?.short?"MirIS   /   STEP 1　デイジー":"MirIS   /   7 STEPS",270,129,25,cream);
   else if(aside)storyLabel(c,state.task??"黄色を上げる",270,129,37,cream,230);
   else drawProgress(c,state.step,state.count,compact,state.task);
   if(state.title){

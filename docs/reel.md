@@ -258,3 +258,19 @@ AA と盤面、音声、全長263秒のタイミングを共有する。書き�
 `/ja/?trial=AD&t=0`。黄色のセンターを上に持ち替えた盤面で、手前の３色の角と、その下にある２色の辺を見比べる。白と青の辺の白だけを丸で追い、花の見本を出したまま最初の１枚を上げる。
 
 追加音声は Gemini 3.8 Flash TTS（Aoede）の `src/reel/daisy-ja.wav`。持ち替え後に14秒追加し、全長277秒。以降の操作と解説は AC の時刻に14秒を足す。書き出しは `npm run export:reel -- /tmp/miris-ad.mp4 --spoken-ending=AD`。
+
+### AE　自分のキューブで進めるウェブ版
+
+全長317.5秒。AD の151操作と別配置を維持し、冒頭６秒で４手と完成を先に見せる。判断の前後に間を置く。「別の配置」で現在の STEP の補足を開くと停止し、閉じたあと同じ場所から再生できる。補足は動画の外に置き、MP4 には含めない。
+
+- `/ja/?trial=AE&t=23` で白を中段に出し、ふさがった上段を空ける。
+- `/ja/?trial=AE&t=35` で白十字。青はそのまま、緑は下２段を合わせてから半回転する。
+- `/ja/?trial=AE&t=108` で２組目の左右を選ぶ。127秒付近からは４手ごとに白の向きを確認する。
+- `/ja/?trial=AE&t=171` で別配置の真上を確認。`/ja/?trial=AE&t=199` で交換の３つの動作を区切る。
+- `/ja/?trial=AE&t=246` で黄色の向きを確認。`/ja/?trial=AE&t=309` で最後の色合わせと完成。
+
+### AF　デイジーまでのリール版
+
+`/ja/?trial=AF&t=0`。全36秒。最初の課題に絞り、白い辺４個がそろったら終了。AE と同じ映像・音声の時間軸を使う。両版とも追加音声は Gemini 3.8 Flash TTS（Aoede）の `src/reel/practice-ja.wav`。AD からの時刻変換と音声の切り出しは `src/reel/practice.js` で共有する。
+
+書き出しは `npm run export:reel -- /tmp/miris-ae.mp4 --spoken-ending=AE` または `npm run export:reel -- /tmp/miris-af.mp4 --spoken-ending=AF`。

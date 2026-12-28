@@ -66,7 +66,12 @@ function withRule(trial){
 const spokenRule=withRule("O"),matches=withRule("S");
 const alignment=withRule("T");
 alignment.align={cues:[{time:alignment.landing(94.5)+ruleSeconds+.2,from:0,to:9.88}]};
+// Keep T's visual clock and cue indices. Start reassurance on beat one
+// of the first right-hand set after the bottom edges are aligned.
+const firstSet=alignment.landing(96.25)-.25;
+const early={...alignment,cues:alignment.cues.map((cue,i)=>i===3?{...cue,time:firstSet}:cue)};
 export function endingTiming(trial){
+  if(trial==="U")return early;
   if(trial==="T")return alignment;
   if(trial==="S")return matches;
   if(trial==="Q" || trial==="R")return spokenRule;

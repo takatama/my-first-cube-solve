@@ -313,7 +313,7 @@ function startFrame(canvas,compact){
 }
 
 export function drawStory(canvas,time,trial){
-  const align=trial==="T",matches=align || trial==="S",simple=trial==="R" || matches;
+  const align=trial==="T" || trial==="U",matches=align || trial==="S",simple=trial==="R" || matches;
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";

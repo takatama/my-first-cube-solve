@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:trial==="T"?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5"})[trial]??"129");
+      assert.equal(info.clips,trial==="B"?0:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1400,4 +1400,23 @@ test("T previews the exchange, then keeps the two corner colors visible through 
   assert.equal(frame(175.5).camera[1],-29);
   assert.equal(cut.turns.length,151);
   for(const {end} of cut.turns)assert.equal(cut.frame(cut.landing(end)).t,end);
+});
+
+test("U reassures on the first right-hand set without retiming T or repeating the line",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {mixEnding}=await import("../src/reel/music.js");
+  const base=endingTiming("T"),cut=endingTiming("U");
+  assert.equal(cut.frame,base.frame);
+  assert.equal(cut.duration,base.duration);
+  const [line]=cut.cues.filter(c=>c.title==="崩れても大丈夫");
+  assert.equal(line.time,175.5);
+  assert.equal(story(cut.frame(line.time).t).hand.beat,0);
+  assert.ok(line.time>cut.align.cues[0].time+cut.align.cues[0].to);
+  assert.ok(line.time+line.to-line.from<cut.landing(101));
+  const track=new Float32Array(cut.duration*rate).fill(.5);
+  const voice=new Float32Array(25*rate);
+  voice.fill(.25,Math.round(line.from*rate),Math.round(line.to*rate));
+  mixEnding(track,voice,cut);
+  assert.ok(Math.abs(track[176*rate]-(.5*.28+.25))<1e-5);
+  assert.equal(track[199*rate],.5);
 });

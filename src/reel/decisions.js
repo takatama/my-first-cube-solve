@@ -1,11 +1,11 @@
-import {IS,MIRIS,inverse} from "../engine/cube.js";
+import {Cube,IS,MIRIS,inverse} from "../engine/cube.js";
 import {story,storyTurns} from "./story.js";
 import {ease} from "./score.js";
 
 // Source seconds, inserted seconds. Pause only between complete actions.
 const later=[[75.75,2],[79,4],[87,8]];
 const original=[[42,3],[56.25,2],...later];
-const guided=slotCut=>[[42,1],slotCut,[56.25,3],[57.75,3],[68.5,1],...later];
+const guided=(slotCut,fixed)=>[[42,1],slotCut,[56.25,3],[57.75,3],[68.5,1],...later.filter(([at])=>!fixed || at!==79)];
 
 // K adds inspection time at rest, before the original turns begin.
 const setupCuts=[[31.5,3],[54.5,1],[62.25,2],[62.75,1.5],[65.75,1.5],[75,2]];
@@ -35,20 +35,27 @@ const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H"){
-  const twice=trial==="N",focus=trial==="M" || twice;
+  const fixed=trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
-  const cuts=trial==="H"?original:guided([slotAt,review?6:8]);
+  const cuts=trial==="H"?original:guided([slotAt,review?6:8],fixed);
   if(trial==="K" || trial==="L"){
     cuts.push(...setupCuts,...(twice?twoLiftCuts:trial==="L"?directCuts:[[72.25,3]]));
     if(focus)cuts.push(...focusCuts);
+    if(fixed){
+      // Move the four-second comparison into the first lift's landing.
+      for(const [i,[at,length]] of cuts.entries()){
+        if(at===73.75)cuts[i]=[at,length+4];
+        if(at===94.5)cuts[i]=[at,length+2.5];
+      }
+    }
     cuts.sort((a,b)=>a[0]-b[0]);
   }
   const delay=t=>cuts.reduce((sum,[at,length])=>sum+(t>at?length:0),0);
   const beats=start=>IS.map((token,beat)=>({token,hand:{beat},end:start+(beat+1)/4}));
   const slots=slotAt+delay(slotAt);
   const shift=delay(Infinity);
-  const recap=79+delay(79),exchange=87+delay(87);
+  const recap=fixed?73.75+delay(73.75)+1.25:79+delay(79),exchange=87+delay(87);
   return {
     duration:base.duration+shift,
     turns:twice?twoLiftTurns:trial==="L"?directTurns:storyTurns,
@@ -76,9 +83,12 @@ export function withDecisions(base,trial="H"){
 // Build the opposite example backwards from the same complete yellow cross.
 const cross=story(84.5).cube;
 const examples=[story(75.75).cube,cross.apply(inverse(IS))];
+// The same symmetric cross, one mirrored set away on each side.
+const symmetricCross=new Cube().turn("x2").turn("U2");
+const symmetricStarts=[IS,MIRIS].map(moves=>symmetricCross.apply(inverse(moves)));
 export function liftExample(left,age,trial){
   const moves=left?MIRIS:IS;
-  const initial=left?examples[0]:trial==="N"?twoLiftBoard(story(72.75).cube):examples[1];
+  const initial=trial==="O"?symmetricStarts[Number(left)]:left?examples[0]:trial==="N"?twoLiftBoard(story(72.75).cube):examples[1];
   return {...fourMoves(initial,moves,age-2),camera:[left?-31:31,36],
     target:initial.piece(left?"LF":"FR"),yellow:true,count:3};
 }
@@ -197,7 +207,7 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const twice=trial==="N",focus=trial==="M" || twice;
+  const fixed=trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const extended=trial==="K" || trial==="L";
   const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
@@ -208,7 +218,15 @@ export function guideDecision(s,t,age,trial="H"){
   if(extended)guideSetup(s,t,age);
   if(trial==="L")guideDirect(s,t,age);
   if(focus)guideFocus(s,t,age);
-  if(twice)guideGoals(s,t,age);
+  const replay=fixed && t===73.75 && age!=null && age>=1.25;
+  if(twice)guideGoals(s,t,replay?Math.max(1.25,age-4):age);
+  if(fixed){
+    if(replay && age<5.25){
+      s.examples=age-1.25;
+      s.title=s.examples<2?"中段の黄色と同じ側":"どちらも十字に";
+    }
+    guideFixed(s,t,age);
+  }
 }
 
 function decisions(s,t,age,trial){
@@ -515,4 +533,46 @@ function guideGoals(s,t,age){
     s.title=t<75.75 || !s.choice.progress?"真上が空いた！":"黄色が左なら左の４手";
   }
   if(t===79 && age!=null)s.title=age<2?"中段の黄色を上へ":"黄色と同じ側";
+}
+
+// In steps 6 and 7 only the layer turns, never the viewpoint, should
+// move the visible centers sideways. Tilt only between complete actions.
+function guideFixed(s,t,age){
+  if(t>=79.5 && t<93){
+    s.keepMatches=false;
+    if(s.compareSides || t===87 && age!=null){
+      s.compareSides=false;
+      const bright=["U:U","UF:U","UR:U","UB:U","UL:U"];
+      for(const f of "FRBL")bright.push("U"+f+":"+f,f+":"+f,"D"+f+":"+f);
+      s.attention={bright,columnsOnly:true,pairRings:s.attention?.pairRings};
+      s.emphasis=.95;
+    }
+  }
+  if(t<94.5 || t>=121)return;
+  const pitch=28-57*ease(t-94.5)+58*ease((t-103)/.8)
+    -84*ease((t-104.4)/1.1)+26*ease(t-109);
+  s.camera=[45,pitch];
+  s.hint=null;
+  s.limit=s.hand?"right":s.token?.startsWith("D")?"bottom":"both";
+  if(t===94.5 && age!=null && age<2.5){
+    s.title="持ち替えずにこの２つ";
+    s.attention=null;
+  }
+  if(t>=95.5 && t<96){
+    s.title="下段を右へ";
+    markColors(s,["DL:L","DF:F"]);
+  }
+  if(t===96 && age!=null)s.limit="both";
+  if(t>=101 && t<102)s.title="下段を左へ";
+  if(t>=102 && t<103)s.title="白い面を戻す";
+  if(t>=104.4 && t<110){
+    s.title="下の角が残り２つ";
+    s.corner=null;
+    s.keepMatches=false;
+    markColors(s,["DBL:D","DRB:D"]);
+  }
+  if(t>=110 && t<110.5 || t>=115.5 && t<116){
+    markColors(s,["DRB:D"]);
+  }
+  if(s.token?.startsWith("D"))s.cue=1;
 }

@@ -289,7 +289,7 @@ function startFrame(canvas,compact){
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
-  const decisions=["H","I","J","K","L","M","N"].includes(trial);
+  const decisions=["H","I","J","K","L","M","N","O"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   if(decisions)guideDecision(state,t,lesson,trial);
@@ -306,9 +306,10 @@ export function drawStory(canvas,time,trial){
       state.attention={cornerOnly:true,bright:["DFR:D","DFR:F","DFR:R","D:D"]};
       const focus=Math.sin(Math.PI*progress)**2;
       state.emphasis=.55*focus;
-      state.camera=[45,-29-11*focus];
+      if(!state.limit)state.camera=[45,-29-11*focus];
     }
   }
+  if(state.limit && t>=106 && t<110)state.title="下の角が残り２つ";
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
   else drawProgress(c,state.step,state.count,compact,state.task);
   if(state.title){
@@ -317,6 +318,7 @@ export function drawStory(canvas,time,trial){
   }
   if(state.examples!=null)return drawExamples(c,state,trial);
   drawFramedCube(c,state,state.focus??0);
+  if(state.limit)return drawLimit(c,state.limit);
   if(state.choice)return drawChoice(c,state.choice);
   if(state.overhead)drawDestinations(c);
   if(state.exchange!=null)return drawExchange(c,state.exchange);
@@ -423,12 +425,13 @@ function drawChoice(c,{left,progress}){
 
 function drawExamples(c,{examples:age,slots,pairs},trial){
   const review=trial!=="I";
+  const source=trial==="O"?"N":trial;
   for(const left of [true,false]){
     const x=left?142:398;
     c.save();c.translate(x,472);c.scale(.63,.63);
-    if(pairs)drawCube(c,pairExample(left,age,trial),0);
+    if(pairs)drawCube(c,pairExample(left,age,source),0);
     else if(slots){
-      const state=slotExample(left,age,trial==="M"?"L":trial);
+      const state=slotExample(left,age,source==="M"?"L":source);
       drawCube(c,state,0);
       if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
     }else drawCube(c,liftExample(left,age,trial),ease((age-3)/.3));
@@ -453,5 +456,14 @@ function drawExchange(c,time){
     const x=110+160*i;
     box(c,x-76,716,152,66,12,active===i?lemon:ink);
     storyLabel(c,label,x,747,29,active===i?ink:cream);
+  }
+}
+
+function drawLimit(c,mode){
+  for(const [key,x,label,color] of [["bottom",149,"下段だけ",lemon],["right",391,"右の４手","#ff912e"]]){
+    const active=mode==="both" || mode===key;
+    box(c,x-106,714,212,70,16,ink);
+    if(active)box(c,x-102,718,204,62,12,color);
+    storyLabel(c,label,x,747,34,active?ink:cream);
   }
 }

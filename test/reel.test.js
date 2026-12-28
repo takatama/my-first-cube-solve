@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,7 +804,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208"})[trial]??"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5"})[trial]??"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
@@ -1009,10 +1009,10 @@ test("choice badges stay paired and keep the selected hand highlighted during tu
   }
 });
 
-test("slot pans in I through N arrive once and stay still through the decision",async()=>{
+test("slot pans in I through O arrive once and stay still through the decision",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
   const {guideDecision}=await import("../src/reel/decisions.js");
-  for(const trial of ["I","J","K","L","M","N"]){
+  for(const trial of ["I","J","K","L","M","N","O"]){
     const cut=endingTiming(trial);
     for(const [start,end,travel] of [[53.5,57.25,90],[57.25,59.5,50],[60.5,68,40],[68,70.25,50]]){
       const from=cut.landing(start),until=cut.landing(end);
@@ -1189,4 +1189,51 @@ test("N shows the purpose of each set and lifts an open yellow edge before a blo
     assert.equal(frame(time).cube.key,cube.key,"landing at "+time);
   }
   for(const {position,face} of stickerGeometry)assert.equal(cube.sticker(position,face),cube.center(face));
+});
+
+test("O mirrors both cross finishes and keeps a fixed grip after setup",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision,liftExample}=await import("../src/reel/decisions.js");
+  const {IS}=await import("../src/engine/cube.js");
+  const cut=endingTiming("O");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson,"O");
+    return s;
+  }
+  assert.equal(frame(112).examples,0);
+  assert.ok(frame(116).examples==null);
+  assert.equal(frame(111).cube.key,frame(116).cube.key);
+  assert.deepEqual(cut.addedTurns.filter(m=>m.end>114 && m.end<=115).map(m=>m.end),[114.25,114.5,114.75,115]);
+  const mirror=f=>f==="R"?"L":f==="L"?"R":f;
+  for(const age of [0,2.125,2.375,2.625,2.875,3]){
+    const [a,b]=[true,false].map(left=>liftExample(left,age,"O"));
+    assert.equal(a.camera[0],-b.camera[0]);
+    assert.equal(a.fraction,b.fraction);
+    for(const {position,face} of stickerGeometry){
+      const color=a.cube.sticker(position,face);
+      assert.equal(b.cube.sticker(position.replace(/[RL]/g,mirror),mirror(face)),({R:"O",O:"R"})[color]??color);
+    }
+    const count=c=>Array.from("FRBL").filter(f=>c.sticker("U"+f,"U")==="Y").length;
+    if(age===0 || age===3)for(const s of [a,b])assert.equal(count(s.cube),age===3?4:3);
+  }
+  for(const time of [128,136.5]){
+    const s=frame(time);
+    assert.equal(s.keepMatches,false);
+    assert.equal(s.attention.columnsOnly,true);
+    assert.equal(s.attention.bright.length,17);
+    for(const key of ["U:U","UF:U","UF:F","F:F","DF:F"])assert.ok(s.attention.bright.includes(key));
+  }
+  const moves=cut.turns.filter(m=>m.end>94.5);
+  while(moves.length){
+    const bottom=moves[0].token.startsWith("D");
+    const group=moves.splice(0,bottom?1:4);
+    if(!bottom)assert.deepEqual(group.map(m=>m.token),IS);
+    for(const {end} of group){
+      const s=frame(cut.landing(end)-.01);
+      assert.equal(s.limit,bottom?"bottom":"right");
+      assert.deepEqual(s.camera,frame(cut.landing(end)-.24).camera);
+    }
+  }
+  for(let time=150;time<202.5;time+=.05)assert.equal(frame(time).camera[0],45);
 });

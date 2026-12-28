@@ -280,11 +280,11 @@ function storyLabel(c,words,x,y,size,color,max=462){
   c.textAlign="center";c.textBaseline="middle";c.fillStyle=c.strokeStyle=color;
   c.lineWidth=size*.014;c.lineJoin="round";c.strokeText(words,0,0,max);c.fillText(words,0,0,max);c.restore();
 }
-function drawMainBackground(c){
+function drawMainBackground(c,aside){
   const bg=c.createLinearGradient(0,0,520,930);
-  bg.addColorStop(0,"#67f7da");bg.addColorStop(1,"#00caca");
+  bg.addColorStop(0,aside?"#ffe893":"#67f7da");bg.addColorStop(1,aside?"#ffaf54":"#00caca");
   c.fillStyle=bg;c.fillRect(0,0,540,960);
-  c.fillStyle="#acfff549";c.beginPath();c.arc(270,492,235,0,Math.PI*2);c.fill();
+  c.fillStyle=aside?"#fffcea99":"#acfff549";c.beginPath();c.arc(270,aside?474:492,aside?192:235,0,Math.PI*2);c.fill();
   for(const x of [417,453]){
     c.save();c.translate(x,0);c.rotate(-Math.PI/4);
     box(c,-9,-80,18,300,0,cream);c.restore();
@@ -304,11 +304,12 @@ function drawProgress(c,step,count,compact,task){
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
 
-function startFrame(canvas,compact){
+function startFrame(canvas,compact,aside){
   const c=canvas.getContext("2d");
   c.setTransform(canvas.width/540,0,0,canvas.height/960,0,0);
-  drawMainBackground(c);
-  if(!compact)box(c,67,107,406,48,24,ink);
+  drawMainBackground(c,aside);
+  if(aside)box(c,141,98,258,65,18,ink);
+  else if(!compact)box(c,67,107,406,48,24,ink);
   return c;
 }
 
@@ -316,10 +317,11 @@ export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const finish=!!timing?.finish,align=!!timing?.align,matches=align || trial==="S",simple=trial==="R" || matches;
   const {t,title,holding,progress,lesson,pickup}=timing?.frame(time)??{t:time};
+  const aside=trial==="AB" && pickup!=null;
   if(timing?.rule)trial="P";
   const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
-  const state=pickup!=null?pickupExample(pickup):story(t),c=startFrame(canvas,compact);
+  const state=pickup!=null?pickupExample(pickup):story(t),c=startFrame(canvas,compact,aside);
   const rule=timing?.rule && t===94.5 && lesson!=null;
   if(decisions && pickup==null)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
   if(timing?.spare && pickup==null)guideSpare(state,t,lesson,timing.spareSeconds,timing.bridge);
@@ -374,13 +376,19 @@ export function drawStory(canvas,time,trial){
     }
   }
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
+  else if(aside)storyLabel(c,"別の配置",270,129,37,cream);
   else drawProgress(c,state.step,state.count,compact,state.task);
   if(state.title){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
   if(state.examples!=null)return drawExamples(c,state,trial);
+  if(aside){
+    // Keep labels and hand choices at full size on small screens.
+    c.save();c.translate(270,474);c.scale(.76,.76);c.translate(-270,-474);
+  }
   drawFramedCube(c,state,state.focus??0);
+  if(aside)c.restore();
   if(simple && state.limit)return drawChoice(c,null,state.previewMove??state.limit);
   if(state.limit)return drawLimit(c,state.limit,trial==="P",state.previewMove);
   if(state.choice)return drawChoice(c,state.choice);

@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","AA"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","AA","AB"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250",Z:"252",AA:"263"})[trial]??"129");
-      assert.equal(info.clips,trial==="AA"?9:trial==="Z"?8:trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250",Z:"252",AA:"263",AB:"263"})[trial]??"129");
+      assert.equal(info.clips,["AA","AB"].includes(trial)?9:trial==="Z"?8:trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1590,5 +1590,30 @@ test("AA brings a sideways yellow down in a separate example, then resumes Z",as
     assert.ok(c.time>=until);
     until=c.time+c.to-c.from;
     assert.ok(until<=133.75 || c.time>=134.75);
+  }
+});
+
+test("AB marks only the alternate position and restores the main view on seek",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  assert.equal(endingTiming("AB"),endingTiming("AA"));
+  const colors=[],labels=[],scales=[];
+  const canvas=recordingCanvas({
+    addColorStop(_,color){colors.push(color)},
+    fillText(text){labels.push(text)},
+    scale(x,y){if(x===y)scales.push(x)}
+  });
+  function frame(time,trial){
+    colors.length=labels.length=scales.length=0;
+    drawStory(canvas,time,trial);
+    return {background:colors.slice(0,2),header:labels[0],small:scales.includes(.76)};
+  }
+  for(const time of [127,133.9,137.99,138,126.99,132,140]){
+    const original=frame(time,"AA"),current=frame(time,"AB");
+    if(time<127 || time>=138)assert.deepEqual(current,original);
+    else{
+      assert.notDeepEqual(current.background,original.background);
+      assert.equal(current.header,"別の配置");
+      assert.ok(current.small && !original.small);
+    }
   }
 });

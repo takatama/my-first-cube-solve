@@ -159,7 +159,7 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
-  if(trial==="AA")return noYellow;
+  if(trial==="AA" || trial==="AB")return noYellow;
   if(trial==="Z")return slotBridge;
   if(trial==="Y")return spareSlot;
   if(trial==="X")return yellowCross;

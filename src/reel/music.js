@@ -71,7 +71,8 @@ export function mixEnding(track,voice,timing){
     for(let i=0;i<gain.length;i++)track[startAt+i]*=gain[i];
     for(const {time,from,to} of timing.cues){
       const start=Math.round(time*rate),offset=Math.round(from*rate);
-      const length=Math.round((to-from)*rate);
+      // A browser resampler can round the last sample of a WAV down.
+      const length=Math.min(Math.round((to-from)*rate),voice.length-offset);
       for(let i=0;i<length;i++){
         const fade=Math.min(1,i/(rate*.01),(length-1-i)/(rate*.01));
         track[start+i]=Math.max(-1,Math.min(1,track[start+i]+voice[offset+i]*fade));

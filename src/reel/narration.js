@@ -134,10 +134,10 @@ function withSpare(spareSeconds,bridge,exampleSeconds=0){
 }
 const spareSlot=withSpare(9);
 // Z carries the three completed pairs into the spare slot before naming the goal.
-const slotBridge=withSpare(11,{cues:[{time:104.5,from:0,to:9.2}]});
+const slotBridge=withSpare(11,{kind:"bridge",cues:[{time:104.5,from:0,to:9.2}]});
 
 const noYellow=withSpare(11,slotBridge.bridge,11);
-noYellow.pickup={cues:[
+noYellow.pickup={kind:"pickup",cues:[
   {time:127.25,from:1.3,to:3.88},
   {time:130.05,from:4.84,to:8.39},
   {time:134.85,from:8.95,to:11.59}
@@ -170,7 +170,7 @@ export function voiceTracks(timing){
   if(timing.finish)tracks.push([new URL("./finish-ja.wav",import.meta.url),timing.finish]);
   tracks.push([new URL("./ending-ja.wav",import.meta.url),timing.ending??timing]);
   if(!timing.intro)return tracks;
-  const shifted=tracks.map(([url,track])=>[url,{cues:track.cues.map(later)}]);
+  const shifted=tracks.map(([url,track])=>[url,{kind:track.kind,cues:track.cues.map(later)}]);
   return [[new URL("./daisy-ja.wav",import.meta.url),timing.intro],...shifted];
 }
 

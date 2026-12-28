@@ -1934,3 +1934,23 @@ test("Midnight keeps the pair colors on the main board and runs the last sets wi
   const cues=voiceTracks(cut).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
   for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??cut.duration)+.001,"at "+c.time);
 });
+
+test("Midnight trims both yellow cross lines even when the build renames the WAVs",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const {practiceTracks}=await import("../src/reel/practice.js");
+  const cut=endingTiming("Midnight");
+  const renamed=voiceTracks(endingTiming("AD")).map(([,track],i)=>[new URL("https://example.org/assets/"+i+".wav"),track]);
+  const cues=practiceTracks(cut,renamed).flatMap(([,track])=>track.cues)
+    .filter(c=>c.time>=142 && c.time<184).sort((a,b)=>a.time-b.time);
+  assert.deepEqual(cues.filter(c=>c.time<149).map(c=>[c.from,c.to]),[[0,4.1],[7.15,9.2]]);
+  assert.ok(!cues.some(c=>c.time>=173 && c.time<174));
+  for(const [i,c] of cues.entries())assert.ok(c.time+c.to-c.from<=(cues[i+1]?.time??184.75)+.001);
+});
+
+test("a rounded-down decoded WAV cannot introduce NaN into the following line",async()=>{
+  const {mixEnding}=await import("../src/reel/music.js");
+  const pcm=new Float32Array(rate);
+  mixEnding(pcm,new Float32Array(rate/2-1).fill(.5),{cues:[{time:0,from:0,to:.5}]});
+  assert.ok(pcm.every(Number.isFinite));
+  assert.equal(pcm[rate/4],.5);
+});

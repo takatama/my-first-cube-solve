@@ -62,12 +62,12 @@ export function practiceTracks(cut,tracks){
   const result=[[new URL("./practice-ja.wav",import.meta.url),{cues}]];
   for(const [url,track] of tracks){
     let lines=track.cues;
-    if(cut.midnight && url.pathname.endsWith("/bridge-ja.wav")){
+    if(cut.midnight && track.kind==="bridge"){
       // Join two complete phrases at the original breaths.
       const [intro]=lines;
       lines=[{...intro,to:4.1},{...intro,time:intro.time+4.65,from:7.15}];
     }
-    if(cut.midnight && url.pathname.endsWith("/no-yellow-ja.wav"))lines=lines.slice(0,2);
+    if(cut.midnight && track.kind==="pickup")lines=lines.slice(0,2);
     const shifted=lines.map(c=>({...c,time:at(c.time)})).filter(c=>c.time<duration);
     if(shifted.length)result.push([url,{cues:shifted}]);
   }

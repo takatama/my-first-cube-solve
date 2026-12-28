@@ -51,7 +51,9 @@ const review=withDecisions(overlappingEnding,"J");
 const setup=withDecisions(overlappingEnding,"K");
 const direct=withDecisions(overlappingEnding,"L");
 const focus=withDecisions(overlappingEnding,"M");
+const goals=withDecisions(overlappingEnding,"N");
 export function endingTiming(trial){
+  if(trial==="N")return goals;
   if(trial==="M")return focus;
   if(trial==="L")return direct;
   if(trial==="K")return setup;

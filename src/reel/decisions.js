@@ -13,16 +13,21 @@ const setupCuts=[[31.5,3],[54.5,1],[62.25,2],[62.75,1.5],[65.75,1.5],[75,2]];
 const directCuts=[[40,2.5],[40.5,1],[72.25,1.5],[72.75,-1]];
 // L starts with a different legal scramble. Rewind the unchanged opening
 // from the position after K's yellow setup, caching each board for seeks.
-const opening=storyTurns.filter(turn=>turn.end<=70.25);
-const directBoards=new Map();
-let direct=story(73.75).cube;
-for(const {end,token} of opening.slice().reverse()){
-  directBoards.set(story(end).cube.key,direct);
-  direct=direct.apply(inverse([token]));
+function rewind(turns,board){
+  const boards=new Map();
+  for(const {end,token} of turns.slice().reverse()){
+    boards.set(story(end).cube.key,board);
+    board=board.apply(inverse([token]));
+  }
+  boards.set(story(0).cube.key,board);
+  return cube=>boards.get(cube.key)??cube;
 }
-directBoards.set(story(0).cube.key,direct);
-const directBoard=cube=>directBoards.get(cube.key)??cube;
+const directBoard=rewind(storyTurns.filter(turn=>turn.end<=70.25),story(73.75).cube);
 const directTurns=storyTurns.filter(turn=>turn.end<=72.75 || turn.end>73.75);
+// N lifts twice. A quarter turn before the second lift rejoins L's board.
+const twoLiftTurns=storyTurns.map(turn=>turn.end===75.5?{...turn,token:"U"}:turn);
+const twoLiftBoard=rewind(twoLiftTurns.filter(turn=>turn.end<=75.5),story(75.5).cube);
+const twoLiftCuts=[[40,2.5],[40.5,1],[72.25,3],[73.75,2.5]];
 const focusCuts=[[33,1.5],[49,5],[66.25,1],[94.5,2],[95.5,2],[96,1.5]];
 const reviewAt=53.5;
 const skipSetup=3; // Enter the split screen after the setup turn has landed.
@@ -30,12 +35,12 @@ const question=1.5;
 const insertAt=5.5;
 
 export function withDecisions(base,trial="H"){
-  const focus=trial==="M";
+  const twice=trial==="N",focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
   const cuts=trial==="H"?original:guided([slotAt,review?6:8]);
   if(trial==="K" || trial==="L"){
-    cuts.push(...setupCuts,...(trial==="L"?directCuts:[[72.25,3]]));
+    cuts.push(...setupCuts,...(twice?twoLiftCuts:trial==="L"?directCuts:[[72.25,3]]));
     if(focus)cuts.push(...focusCuts);
     cuts.sort((a,b)=>a[0]-b[0]);
   }
@@ -46,7 +51,7 @@ export function withDecisions(base,trial="H"){
   const recap=79+delay(79),exchange=87+delay(87);
   return {
     duration:base.duration+shift,
-    turns:trial==="L"?directTurns:storyTurns,
+    turns:twice?twoLiftTurns:trial==="L"?directTurns:storyTurns,
     cues:base.cues.map(c=>({...c,time:c.time+shift})),
     landing:t=>base.landing(t)+delay(t),
     addedTurns:[
@@ -71,8 +76,9 @@ export function withDecisions(base,trial="H"){
 // Build the opposite example backwards from the same complete yellow cross.
 const cross=story(84.5).cube;
 const examples=[story(75.75).cube,cross.apply(inverse(IS))];
-export function liftExample(left,age){
-  const moves=left?MIRIS:IS,initial=examples[left?0:1];
+export function liftExample(left,age,trial){
+  const moves=left?MIRIS:IS;
+  const initial=left?examples[0]:trial==="N"?twoLiftBoard(story(72.75).cube):examples[1];
   return {...fourMoves(initial,moves,age-2),camera:[left?-31:31,36],
     target:initial.piece(left?"LF":"FR"),yellow:true,count:3};
 }
@@ -87,7 +93,7 @@ function fourMoves(initial,moves,elapsed){
 const inserts=[story(50).cube,story(57.75).cube];
 export function slotExample(left,age,trial){
   const board=inserts[Number(left)],side=left?"L":"R";
-  const ready=trial==="L"?directBoard(board):board;
+  const ready=trial==="N"?twoLiftBoard(board):trial==="L"?directBoard(board):board;
   const turn=left?"U":"U'",corner=left?"ULF":"UFR";
   const pair=[ready.piece(corner),ready.piece("U"+side)];
   const state=age<3?
@@ -191,16 +197,18 @@ function teachInsertion(s,t,age,review){
 }
 
 export function guideDecision(s,t,age,trial="H"){
-  const focus=trial==="M";
+  const twice=trial==="N",focus=trial==="M" || twice;
   if(focus)trial="L";
   const extended=trial==="K" || trial==="L";
   const setup=extended && (setupCuts.some(([at])=>at===t) || t===72.25 || directCuts.some(([at])=>at===t));
-  if(trial==="L" && (t<72.75 || t>=126))s.cube=directBoard(s.cube);
-  const hold=focus && focusCuts.some(([at])=>at===t);
+  if(twice && (t<75.5 || t>=126))s.cube=twoLiftBoard(s.cube);
+  else if(!twice && trial==="L" && (t<72.75 || t>=126))s.cube=directBoard(s.cube);
+  const hold=focus && focusCuts.some(([at])=>at===t) || twice && t===73.75;
   decisions(s,t,setup || hold?undefined:age,trial);
   if(extended)guideSetup(s,t,age);
   if(trial==="L")guideDirect(s,t,age);
   if(focus)guideFocus(s,t,age);
+  if(twice)guideGoals(s,t,age);
 }
 
 function decisions(s,t,age,trial){
@@ -363,9 +371,10 @@ function guideDirect(s,t,age){
 
 // The two real examples share an orange center and differ in the side
 // of the white corner. Follow both orange stickers as the pair forms.
-const pairStarts=[directBoard(story(56.25).cube),directBoard(story(42).cube)];
-export function pairExample(left,age){
-  const cube=pairStarts[Number(left)],corner=left?"DLF":"DFR";
+const pairStarts=[story(56.25).cube,story(42).cube];
+export function pairExample(left,age,trial){
+  const board=pairStarts[Number(left)],corner=left?"DLF":"DFR";
+  const cube=trial==="N"?twoLiftBoard(board):directBoard(board);
   const state=fourMoves(cube,left?MIRIS:IS,age-2.5);
   const pieces=[cube.piece(corner),cube.piece("UF")];
   const bright=pieces.map(piece=>{
@@ -450,4 +459,60 @@ function guideFocus(s,t,age){
     s.title="黄色が下を向くまで";
     s.hand={...s.hand,repeats:1};
   }
+}
+
+// Name the task before showing a hand. The pair and insertion recaps
+// point to the visible cues, without asking about the hidden white face.
+function guideGoals(s,t,age){
+  if(t>=31.5 && t<70.25){
+    // Recaps belong to the action that just finished.
+    const [make,insert]=t<reviewAt || t===reviewAt && age!=null?[40,49]:
+      t<60.5?[56.25,57.25]:[65.75,68];
+    s.task=t<make?"角を下へ":t<insert || s.pairs?"ペアを作る":"ペアを入れる";
+  }
+  if(t>=33 && t<38.5)s.title=t<33.75?"角の白を下へ":"右の４手で下へ";
+  if(t>=42 && t<48)s.title=t<43.25?"下の角は左":"左の４手";
+  if(t===49 && age!=null)s.title=age<1.5?"上の辺と下の角":age<3.5?"下の角と同じ側":"ペアができた！";
+  if(t>=49 && t<50 && age==null){
+    s.title="ペアを入れる";
+    s.hint="白を手前に";
+  }
+  if(t>=50 && t<52.5)s.title="ペアを点線の中へ";
+  if(t===reviewAt && age!=null)s.title=age<1.5?"ペアが入った！":age<3?"手前の白に注目":"手前の白と同じ側";
+  if(t>=55.25 && t<56.25)s.title="角の白を下へ";
+  if(t>=56.25 && t<57.25)s.title=s.choice.progress?"下の角と同じ側":"上の辺と下の角";
+  if(t>=57.75 && t<59.5 || t>=68.5 && t<70.25)
+    s.title=s.choice.progress?"手前の白と同じ側":"手前の白に注目";
+  if(t>=66.25 && t<68)s.title="上段にペアを作る";
+
+  if(t>=71.25 && t<73.75){
+    const pan=ease(t-71.25);
+    s.camera=[-20+36*pan,24+9*pan];
+    s.target=null;
+    if(t<72.25 || age!=null && age<.5)return;
+    s.target="GY";
+    s.hint=null;
+    s.inSlot=false;
+    s.title=age!=null && age<1.75?"中段の黄色を上へ":"黄色が右なら右の４手";
+    s.choice={left:false,progress:age==null?1:ease((age-1.45)/.35)};
+  }
+  if(t>=73.75 && t<74.5){
+    const landed=age!=null && age<1.25;
+    s.target=landed?"GY":"BY";
+    s.inSlot=!landed;
+    s.title=landed?"あと１枚！":"次の黄色を手前に";
+    const pan=ease((age??2.5)-1.25);
+    s.camera=[16+29*pan,33-10*pan];
+  }
+  if(t>=74.5 && t<75)s.title="次の黄色を手前に";
+  if(t>=75 && t<75.5){
+    s.token="U";
+    s.title=age!=null && age<1?"真上も黄色！":"上段を回してよける";
+    s.cue=age==null?ease((t-75)/.1)*ease((75.5-t)/.1):0;
+  }
+  if(t>=75.5 && t<77.5){
+    s.ring=null;
+    s.title=t<75.75 || !s.choice.progress?"真上が空いた！":"黄色が左なら左の４手";
+  }
+  if(t===79 && age!=null)s.title=age<2?"中段の黄色を上へ":"黄色と同じ側";
 }

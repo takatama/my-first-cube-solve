@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,7 +804,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203"})[trial]??"129");
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208"})[trial]??"129");
       assert.equal(info.clips,trial==="B"?0:1);
       tracks.push(info.pcm);
     }
@@ -1009,10 +1009,10 @@ test("choice badges stay paired and keep the selected hand highlighted during tu
   }
 });
 
-test("slot pans in I through M arrive once and stay still through the decision",async()=>{
+test("slot pans in I through N arrive once and stay still through the decision",async()=>{
   const {endingTiming}=await import("../src/reel/narration.js");
   const {guideDecision}=await import("../src/reel/decisions.js");
-  for(const trial of ["I","J","K","L","M"]){
+  for(const trial of ["I","J","K","L","M","N"]){
     const cut=endingTiming(trial);
     for(const [start,end,travel] of [[53.5,57.25,90],[57.25,59.5,50],[60.5,68,40],[68,70.25,50]]){
       const from=cut.landing(start),until=cut.landing(end);
@@ -1145,4 +1145,48 @@ test("M explains the target change and demonstrates both real pair formations",a
   assert.equal(marked(150.25),"GO");
   assert.equal(marked(151.8),"Y");
   for(const {end} of cut.turns)assert.equal(cut.frame(cut.landing(end)).t,end);
+});
+
+test("N shows the purpose of each set and lifts an open yellow edge before a blocked one",async()=>{
+  const {endingTiming}=await import("../src/reel/narration.js");
+  const {guideDecision,liftExample,pairExample,slotExample}=await import("../src/reel/decisions.js");
+  const cut=endingTiming("N");
+  function frame(time){
+    const {t,lesson}=cut.frame(time),s=story(t);
+    guideDecision(s,t,lesson,"N");
+    return s;
+  }
+  assert.equal(cut.duration,208);
+  assert.equal(cut.frame(208).t,storyDuration);
+  for(const time of [39,76.5,95]){
+    const s=frame(time);
+    assert.equal(s.task,"角を下へ");
+    assert.ok(!s.choice);
+    assert.equal(s.hand.left,false);
+  }
+  for(const time of [54,60,78,100])assert.equal(frame(time).task,"ペアを作る");
+  for(const time of [65,68,71,83,104])assert.equal(frame(time).task,"ペアを入れる");
+  for(let time=35;time<126;time+=.125)assert.doesNotMatch(frame(time).title,/どっち|なぜ/);
+  for(const left of [true,false]){
+    assert.equal(pairExample(left,0,"N").cube.key,frame(cut.landing(left?42:56.25)).cube.key);
+    assert.equal(slotExample(left,3,"N").cube.key,frame(cut.landing(left?57.75:50)).cube.key);
+    assert.equal(liftExample(left,0,"N").cube.key,frame(cut.landing(left?76.5:72.75)).cube.key);
+  }
+  const yellows=c=>Array.from("FRBL").filter(f=>c.sticker("U"+f,"U")==="Y").length;
+  const first=frame(108),second=frame(115);
+  assert.equal(first.cube.sticker("FR","F"),"Y");
+  assert.notEqual(first.cube.sticker("UR","U"),"Y");
+  assert.equal(second.cube.sticker("LF","F"),"Y");
+  assert.equal(second.cube.sticker("UL","U"),"Y");
+  assert.equal(frame(116.75).token,"U");
+  assert.notEqual(frame(117).cube.sticker("UL","U"),"Y");
+  assert.deepEqual([108,111,115,117,121].map(t=>yellows(frame(t).cube)),[2,3,3,3,4]);
+  let cube=frame(0).cube;
+  for(const {end,token} of cut.turns){
+    const time=cut.landing(end);
+    assert.equal(frame(time-.01).token,token);
+    cube=cube.turn(token);
+    assert.equal(frame(time).cube.key,cube.key,"landing at "+time);
+  }
+  for(const {position,face} of stickerGeometry)assert.equal(cube.sticker(position,face),cube.center(face));
 });

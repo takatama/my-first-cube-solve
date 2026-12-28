@@ -267,13 +267,13 @@ function drawMainBackground(c){
 
 
 
-function drawProgress(c,step,count,compact){
+function drawProgress(c,step,count,compact,task){
   if(compact){
     box(c,186,115,168,32,16,ink);
     for(let i=0;i<7;i++)box(c,202+20*i,127,16,8,4,i<count?lemon:"#67c9ca");
     return;
   }
-  storyLabel(c,"STEP "+step+"　"+chapters[step-1],203,130,23,cream,246);
+  storyLabel(c,"STEP "+step+"　"+(task??chapters[step-1]),203,130,23,cream,246);
   const gap=17;
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
@@ -289,7 +289,7 @@ function startFrame(canvas,compact){
 export function drawStory(canvas,time,trial){
   const timing=endingTiming(trial);
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
-  const decisions=["H","I","J","K","L","M"].includes(trial);
+  const decisions=["H","I","J","K","L","M","N"].includes(trial);
   const compact=(trial==="G" || decisions) && t>=106 && t<124.5;
   const state=story(t),c=startFrame(canvas,compact);
   if(decisions)guideDecision(state,t,lesson,trial);
@@ -310,7 +310,7 @@ export function drawStory(canvas,time,trial){
     }
   }
   if(t<1.5)storyLabel(c,"MirIS   /   7 STEPS",270,129,25,cream);
-  else drawProgress(c,state.step,state.count,compact);
+  else drawProgress(c,state.step,state.count,compact,state.task);
   if(state.title){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
@@ -426,12 +426,12 @@ function drawExamples(c,{examples:age,slots,pairs},trial){
   for(const left of [true,false]){
     const x=left?142:398;
     c.save();c.translate(x,472);c.scale(.63,.63);
-    if(pairs)drawCube(c,pairExample(left,age),0);
+    if(pairs)drawCube(c,pairExample(left,age,trial),0);
     else if(slots){
       const state=slotExample(left,age,trial==="M"?"L":trial);
       drawCube(c,state,0);
       if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
-    }else drawCube(c,liftExample(left,age),ease((age-3)/.3));
+    }else drawCube(c,liftExample(left,age,trial),ease((age-3)/.3));
     c.restore();
     if(pairs && age<1.5 || slots && age<(review?4.5:5))continue;
     box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");

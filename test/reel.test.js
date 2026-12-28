@@ -502,7 +502,7 @@ test("main playback follows audible time across pauses, resume and seeking",asyn
       AudioContext.prototype.getOutputTimestamp=()=>({contextTime:audible,performanceTime:performance.now()});
     `});
     await navigate("ja/?t=101.5","canvas");
-    assert.equal(await evaluate('document.querySelector("input").max'),"311.5");
+    assert.equal(await evaluate('document.querySelector("input").max'),"307.5");
     await until(()=>evaluate('!!document.querySelector("#play").onclick'),"main player ready");
     const position=()=>evaluate('Number(document.querySelector("input").value)');
     await tap("#play");
@@ -1685,7 +1685,7 @@ test("the web lesson offers help for the current chapter and the short cut ends 
 test("the default lesson removes only the six-second preview and its audio",async()=>{
   const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
   const main=endingTiming("main"),ae=endingTiming("AE");
-  assert.equal(main.duration,311.5);
+  assert.equal(main.duration,307.5);
   for(let t=0;t<=main.duration;t+=.25)assert.deepEqual(main.source(t),ae.source(t+6));
   assert.deepEqual(main.goals,ae.goals.slice(1).map(t=>t-6));
   assert.equal(main.addedTurns.length,ae.addedTurns.length-4);
@@ -1696,4 +1696,20 @@ test("the default lesson removes only the six-second preview and its audio",asyn
     assert.ok(Math.abs(time+6-expected[i].time)<1e-6);
     assert.deepEqual([from,to],[expected[i].from,expected[i].to]);
   });
+});
+
+test("the corner check starts during the tilt and finishes before the first set",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const cut=endingTiming("main");
+  const check=voiceTracks(cut)[0][1].cues.find(c=>c.from===55.15);
+  const first=cut.landing(96.25)-.25;
+  assert.ok(check.time>cut.landing(96));
+  assert.ok(check.time+check.to-check.from<first);
+  assert.equal(cut.frame(check.time).t,96);
+  assert.ok(cut.frame(check.time).lesson<1.75);
+  for(let n=1;n<=4;n++){
+    const end=cut.landing(96+n);
+    assert.ok(cut.source(end+.49).paused);
+    assert.ok(!cut.source(end+.51).paused);
+  }
 });

@@ -4,9 +4,9 @@ import {storyGoals} from "./story.js";
 // before its pause, while the next move starts after it.
 const checks=[108.25,109.25,212.5,213.5,214.5,215.5,246,247,248,260];
 const pauses=[
-  [18.75,1],[22.5,2.5],[30.5,3],[32.5,2.5],[33.9,3],
-  [91.5,2],[107.25,3.5],[147.65,4],
-  [171.5,2.5],[172.5,2.5],[173,2],[183,.5],[211.25,5],
+  [18.75,1],[22.5,2.5],[30.5,2.5],[32.5,2.5],[33.9,2.5],
+  [91.5,1.5],[107.25,3.5],[147.65,3.5],
+  [171.5,2.5],[172.5,2.5],[173,2],[183,.5],[211.49,3],
   ...checks.map(at=>[at,.5])
 ].sort(([a],[b])=>a-b);
 export function practiceCut(ad,version){
@@ -52,7 +52,7 @@ export function practiceTracks(cut,tracks){
     [at(101.65),36.65,39.28],[at(106.55),39.88,43.5],
     [at(147.65),44,47.56],
     [at(171.5),48.1,50.13],[at(172.5)+.1,50.4,52.55],[at(173)+.1,52.8,54.64],
-    [at(211.25),55.15,60.09],[at(269)+.67,60.62,62.47]
+    [at(209.25),55.15,60.09],[at(269)+.67,60.62,62.47]
   ];
   const cues=lines.filter(([time])=>time<duration).map(([time,from,to])=>({time,from,to}));
   const result=[[new URL("./practice-ja.wav",import.meta.url),{cues}]];
@@ -105,7 +105,7 @@ export function guidePractice(s,{time:t,paused,hook},elapsed){
   if(!paused)return;
   s.token=s.hand=null;
   s.cue=0;
-  if(t===107.25 || t===211.25)s.title="４手ごとに確認";
+  if(t===107.25 || t===211.49)s.title="４手ごとに確認";
   if(checks.includes(t)){
     s.title=t<110?"白は下？":"黄色は下？";
     s.choice=null;

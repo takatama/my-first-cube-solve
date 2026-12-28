@@ -12,14 +12,16 @@ function synthesize(duration,turns,clears,{lead=0,breaks=[8.5+lead,26+lead],acce
     }
   }
   const pluck=(at,f,g)=>note(at,.85,g,t=>wave(f*t+.09*wave(f*2*t)*Math.exp(-18*t))+.2*wave(f*3*t));
+  // Leave the four pitched taps clear of competing percussion.
+  const taps=new Set(turns.filter(turn=>turn.hand).map(turn=>turn.end));
   for(let i=0;i<duration*2;i++){
     const t=i/2,f=[130.81,110,87.31,98,130.81,87.31,130.81][(i>>2)%7];
     // Leave room for the prediction, the underside reveal and the last turn.
     if(breaks.includes(t) || t===clears.at(-1)-.5)continue;
-    note(t,.42,.38,x=>wave(51*x+2.9*(1-Math.exp(-35*x))));
+    if(!taps.has(t))note(t,.42,.38,x=>wave(51*x+2.9*(1-Math.exp(-35*x))));
     note(t+.04,.65,.21,x=>wave(f*x)+.34*wave(2*f*x));
-    note(t+.25,.08,.075,noise);
-    if(i%2)note(t,.17,.12,noise);
+    if(!taps.has(t+.25))note(t+.25,.08,.075,noise);
+    if(i%2 && !taps.has(t))note(t,.17,.12,noise);
     const beat=t-lead;
     if((beat<7.5 && beat!==5) || (beat>=9 && beat<11))pluck(t+.25,f*[4,6,8,6][i%4],.103);
   }
@@ -60,7 +62,7 @@ export function mixEnding(track,voice,timing){
     for(const {time,from,to} of timing.cues){
       const start=Math.round(time*rate);
       const length=Math.round((to-from)*rate);
-      const ramp=rate*.5;
+      const ramp=rate*.1;
       for(let i=-ramp;i<length+ramp;i++){
         const level=.28+.72*Math.max(0,-i,i-length)/ramp;
         gain[start+i-startAt]=Math.min(gain[start+i-startAt],level);

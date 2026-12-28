@@ -379,7 +379,10 @@ function drawPairCue(c,cut,elapsed){
     drawChecks(c,i+1,age);
     return true;
   }
-  const hit=elapsed-cut.landing(join);
+  drawPairColors(c,i,colors,age,elapsed-cut.landing(join));
+}
+
+function drawPairColors(c,i,colors,age,hit){
   const gap=32-12*ease((hit+.16)/.16);
   const pulse=ease(hit/.08)-ease((hit-.08)/.16);
   // Shrink into the position of the new check on the last turn.
@@ -616,16 +619,7 @@ export function drawStory(canvas,time,trial){
   if(state.exchange!=null)return drawExchange(c,state.exchange,align,night);
   if(timing?.intro?time>=13 && t<3.6:t<1.5){
     // Foreshadow the first goal without cutting away from the scramble.
-    c.save();c.translate(270,758);
-    for(let i=0;i<4;i++){
-      c.rotate(Math.PI/2);
-      const distance=42+24*(1-ease(((timing?.intro?time-13:t)-i*.12)/.32));
-      box(c,-20,distance-20,40,40,9,ink);
-      box(c,-17,distance-17,34,34,6,cream);
-    }
-    box(c,-20,-20,40,40,9,ink);
-    box(c,-17,-17,34,34,6,palette.Y);
-    c.restore();
+    drawFlower(c,timing?.intro?time-13:t);
   }else if(state.countIn || state.teaching){
     drawBeats(c,state);
   }else if(state.clearAge!=null && state.clearAge<1.6){
@@ -835,4 +829,59 @@ function drawLimit(c,mode,paced,preview){
     if(active)box(c,x-102,718,204,62,12,color);
     storyLabel(c,label,x,747,34,active?ink:cream);
   }
+}
+
+function drawFlower(c,age){
+    c.save();c.translate(270,758);
+    for(let i=0;i<4;i++){
+      c.rotate(Math.PI/2);
+      const distance=42+24*(1-ease((age-i*.12)/.32));
+      box(c,-20,distance-20,40,40,9,ink);
+      box(c,-17,distance-17,34,34,6,cream);
+    }
+    box(c,-20,-20,40,40,9,ink);
+    box(c,-17,-17,34,34,6,palette.Y);
+    c.restore();
+}
+
+// A second timeline can share Midnight's art direction without mapping its
+// moves or its soundtrack to the original demonstration's timestamps.
+export function drawMidnightFrame(canvas,state,goals,time){
+  const c=startFrame(canvas,false,false,true);
+  state.theme=midnight;
+  state.matte="D1d";
+  if(state.review){
+    const {task,title,sides}=state.review;
+    matteHeader(c,{...state,task,title},true,goals,time);
+    sides.forEach((side,index)=>{
+      const x=index?398:142;
+      c.save();c.translate(x,472);c.scale(.63,.63);
+      drawCube(c,{...side,matte:state.matte},0);
+      c.restore();
+      matteHand(c,side.left,x,674,1,midnight);
+    });
+    return;
+  }
+  matteHeader(c,state,false,goals,time);
+  drawFramedCube(c,state,0);
+  if(state.overhead)return drawDestinations(c,true);
+  if(state.flower!=null)return drawFlower(c,state.flower);
+  if(state.clearAge!=null){
+    if(state.step===3)return drawChecks(c,state.pair.index+1,state.clearAge);
+    if(state.clearAge<1.2 || state.step===7)return midnightClear(c,state.clearAge,state.step===7);
+    return;
+  }
+  if(state.pair){
+    const {index,join}=state.pair;
+    drawPairColors(c,index,pairCues[index].colors,time-goals[index+2],time-join);
+  }
+  if(state.rhythm!=null)return drawRhythm(c,state.rhythm,state.left);
+  if(state.exchange!=null)return drawExchange(c,state.exchange,true,true);
+  if(state.limit)return midnightLimit(c,state.limit);
+  if(state.choice){
+    for(const left of [true,false]){
+      const selected=state.choice==="both"?null:Number(state.choice===(left?"left":"right"));
+      matteHand(c,left,left?150:390,state.pair?788:749,selected,midnight);
+    }
+  }else if(state.hint)storyLabel(c,state.hint,270,state.pair?786:749,30,midnight.text);
 }

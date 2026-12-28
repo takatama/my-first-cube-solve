@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MirIS｜デイジーから６面完成まで</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06172b;color:white;font:14px system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(100%,(100svh - 136px)*.5625,540px)}canvas{display:block;width:100%;cursor:pointer}
+nav{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px}
+button{font:inherit;background:#143755;color:white;border:0;border-radius:18px;padding:8px 7px;cursor:pointer}
+output{font-size:clamp(10px,3.3vw,12px);white-space:nowrap;font-variant-numeric:tabular-nums}button{white-space:nowrap}
+#play{background:#62f5d5;color:#032141;font-weight:bold}input{width:96%;display:block;margin:10px auto;accent-color:#61f4d4}
+dialog{width:min(92%,420px);max-height:85svh;border:0;border-radius:20px;padding:20px;background:#fffcea;color:#071d42;font-size:16px}dialog::backdrop{background:#06172bbf}dialog h2{font-size:20px;margin:0}dialog p{white-space:pre-line;line-height:1.7}dialog button{width:100%}
+nav:has(button:nth-of-type(4)){flex-wrap:wrap;justify-content:center}nav:has(button:nth-of-type(4)) button{font-size:12px;padding:8px 5px}main:has(dialog){width:min(100%,(100svh - 112px)*.5625,540px)}
+select,a{margin:12px 0;color:#9ee7f5;font:inherit}select{width:70%;padding:6px;border:0;background:#143755;border-radius:8px}a{float:right;padding:6px}</style>
+<main>
+<canvas width="1080" height="1920" aria-label="デイジーから６面完成までの360.7秒の動画"></canvas>
+<input type="range" min="0" max="360.7" step=".01" value="0" aria-label="再生位置">
+<nav><button id="play">再生</button><button id="reset">最初へ</button><output>0.0 / 360.7秒</output><button id="mute">音あり</button></nav>
+<select aria-label="場面へ移動"><option value="0">１　お花</option><option value="33.23">２　白十字</option><option value="57.23">３　３組のペア</option><option value="102">　　辺と角の取り出し</option><option value="175.06">４　黄色十字</option><option value="206.3">５　横の色</option><option value="245.23">６　角の位置</option><option value="276.5">　　同じ角を追う</option><option value="310.06">７　角の向き</option></select> <a href="/ja/">301秒版</a></main>
+<script type="module" src="./player.js"></script>
+</html>

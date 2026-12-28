@@ -330,7 +330,7 @@ function drawProgress(c,step,count,compact,task){
   for(let i=0;i<7;i++)box(c,455-(7-i)*gap,128,gap-4,7,4,i<count?lemon:"#67c9ca");
 }
 
-const midnight={background:"#101829",text:"#fafafa",accent:"#52edff",right:"#ffad66",track:"#3b465c",muted:"#a7b2c3"};
+const midnight={background:"#101829",text:"#fafafa",accent:"#52edff",right:"#ffad66",track:"#3b465c",muted:"#a7b2c3",inactive:"#a7b2c34d"};
 const handColor=(theme,left)=>left ? theme.accent : theme.right??theme.accent;
 
 // The four notes sound at the ends of turns, one second apart. Use story
@@ -803,9 +803,9 @@ function drawExchange(c,time,align,night){
 }
 
 function midnightCue(c,label,x,active,accent,{width=198,y=749}={}){
-  const color=active==null?midnight.text:active?accent:midnight.muted;
+  const color=active==null?midnight.text:active?accent:midnight.inactive;
   storyLabel(c,label,x,y,35,color,width-4);
-  box(c,x-width/2,y+36,width,5,2,active?accent:midnight.track);
+  if(active || active==null)box(c,x-width/2,y+36,width,5,2,active?accent:midnight.track);
 }
 
 function midnightLimit(c,mode,preview){

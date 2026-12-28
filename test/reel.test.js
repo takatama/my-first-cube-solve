@@ -1919,10 +1919,13 @@ test("Midnight distinguishes destinations and keeps both move labels fixed witho
   assert.deepEqual(overhead.get("左"),[54,"#52edff"]);
   assert.deepEqual(overhead.get("奥"),[270,"#52edff"]);
   assert.deepEqual(overhead.get("手前"),[270,"#a7b2c3"]);
+  assert.deepEqual(frame(107).get("左の４手"),[150,"#fafafa"]);
+  assert.deepEqual(frame(108).get("左の４手"),[150,"#a7b2c34d"]);
+  assert.deepEqual(frame(197).get("右の４手"),[430,"#a7b2c34d"]);
   for(const t of [243,270,279]){
     const labels=frame(t);
-    assert.deepEqual(labels.get("下段だけ"),[150,t===270?"#fafafa":"#a7b2c3"]);
-    assert.deepEqual(labels.get("右の４手"),[390,t===270?"#a7b2c3":"#ffad66"]);
+    assert.deepEqual(labels.get("下段だけ"),[150,t===270?"#fafafa":"#a7b2c34d"]);
+    assert.deepEqual(labels.get("右の４手"),[390,t===270?"#a7b2c34d":"#ffad66"]);
   }
 });
 

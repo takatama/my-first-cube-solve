@@ -208,3 +208,11 @@ Gemini 3.8 Flash TTS（Aoede）の収録を `src/reel/rule-ja.wav` に保存。Q
 `/ja/?t=56&trial=W` から２つの比較。「ペアを作るときは、下の角と同じ側」「入れるときは、手前の白と同じ側」をそれぞれの左右比較で伝える。２組目以降の映像と音声は V と共通。
 
 Gemini 3.8 Flash TTS（Aoede）の収録を `src/reel/slot-ja.wav` に保存し、等速で使用。再生と書き出しは `voiceTracks()` で同じ音声と時刻を参照する。全長241秒、151操作。書き出しは `npm run export:reel -- /tmp/miris-w.mp4 --spoken-ending=W`。
+
+### X　黄色十字の左右の選び方と横の色合わせを声で案内する版
+
+- `/ja/?t=104&trial=X` から中段の黄色と同じ側の４手を選ぶ。左右の比較でもう一度目印を伝える。
+- `/ja/?t=117&trial=X` から真上の黄色をよけて、左の４手で十字を作る。
+- `/ja/?t=126&trial=X` から横の色がセンターと合う２辺を探す。向かい合う場合は一度交換して探し直す。隣り合う場合は上段だけで左と奥に移す。交換中は声を入れない。
+
+Gemini 3.8 Flash TTS（Aoede）の収録を `src/reel/cross-ja.wav` に保存し、等速で使用。映像は W と共通で全長241秒、151操作。書き出しは `npm run export:reel -- /tmp/miris-x.mp4 --spoken-ending=X`。

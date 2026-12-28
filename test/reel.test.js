@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241"})[trial]??"129");
-      assert.equal(info.clips,trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241"})[trial]??"129");
+      assert.equal(info.clips,trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1492,4 +1492,24 @@ test("W explains the two slot choices while leaving both slow sets clear",async(
   assert.ok(labels(53.25).has("1"));
   assert.ok(labels(60).has("下の角と同じ側"));
   assert.ok(labels(71).has("手前の白と同じ側"));
+});
+
+test("X explains yellow edges without speaking over the lifts or exchanges",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const x=endingTiming("X"),w=endingTiming("W");
+  assert.equal(x.frame,w.frame);
+  assert.equal(x.duration,w.duration);
+  const [[url,cross],...rest]=voiceTracks(x);
+  assert.match(url.pathname,/cross-ja\.wav$/);
+  assert.deepEqual(rest,voiceTracks(w));
+  let end=105;
+  for(const {time,from,to} of cross.cues){
+    assert.ok(time>=end && to>from);
+    end=time+to-from;
+    for(const [start,stop] of [[109.75,110.75],[124,125],[135.5,138],[146,148.5]]){
+      assert.ok(end<=start || time>=stop);
+    }
+  }
+  assert.ok(end<=151.25);
+  for(const time of [113,119,132,143])assert.ok(cross.cues.some(c=>c.time<=time && time<c.time+c.to-c.from));
 });

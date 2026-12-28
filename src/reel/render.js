@@ -313,8 +313,8 @@ function startFrame(canvas,compact){
 }
 
 export function drawStory(canvas,time,trial){
-  const finish=trial==="V" || trial==="W",align=finish || trial==="T" || trial==="U",matches=align || trial==="S",simple=trial==="R" || matches;
   const timing=endingTiming(trial);
+  const finish=!!timing?.finish,align=!!timing?.align,matches=align || trial==="S",simple=trial==="R" || matches;
   const {t,title,holding,progress,lesson}=timing?.frame(time)??{t:time};
   if(timing?.rule)trial="P";
   const decisions=["H","I","J","K","L","M","N","O","P"].includes(trial);

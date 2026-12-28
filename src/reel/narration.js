@@ -100,10 +100,24 @@ const firstSlot={...guidedFinish,slot:{cues:[
   [66.7,30.4,31.9], [69.3,32.75,35.5] // compare both insertions
 ].map(([time,from,to])=>({time,from,to}))}};
 
+// Name the decision before each set, then let the four beats play.
+const yellowCross={...firstSlot,cross:{cues:[
+  [105.18,.68,1.85], [106.38,2.46,5.82], // right lift
+  [112,6.45,8.75],                     // mirrored examples
+  [116,9.5,11.43], [118.25,12.14,14.32], // clear the blocked edge
+  [122.04,14.88,16.78], [125.1,17.43,18.62], // left lift
+  [126.75,19.18,23.2],                 // match side colors
+  [130.9,23.7,25.7], [132.95,26.27,28.82], // opposite
+  [138.1,29.5,30.83],                 // look again
+  [139.65,31.32,35.76], [144.23,37.32,39], // adjacent
+  [148.55,39.47,41.56]
+].map(([time,from,to])=>({time,from,to}))}};
+
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
   if(!timing)return [[new URL("./last-corners.wav",import.meta.url),null]];
   const tracks=[];
+  if(timing.cross)tracks.push([new URL("./cross-ja.wav",import.meta.url),timing.cross]);
   if(timing.slot)tracks.push([new URL("./slot-ja.wav",import.meta.url),timing.slot]);
   if(timing.rule)tracks.push([new URL("./rule-ja.wav",import.meta.url),timing.rule]);
   if(timing.align)tracks.push([new URL("./align-ja.wav",import.meta.url),timing.align]);
@@ -113,6 +127,7 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
+  if(trial==="X")return yellowCross;
   if(trial==="W")return firstSlot;
   if(trial==="V")return guidedFinish;
   if(trial==="U")return early;

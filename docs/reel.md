@@ -216,3 +216,11 @@ Gemini 3.8 Flash TTS（Aoede）の収録を `src/reel/slot-ja.wav` に保存し�
 - `/ja/?t=126&trial=X` から横の色がセンターと合う２辺を探す。向かい合う場合は一度交換して探し直す。隣り合う場合は上段だけで左と奥に移す。交換中は声を入れない。
 
 Gemini 3.8 Flash TTS（Aoede）の収録を `src/reel/cross-ja.wav` に保存し、等速で使用。映像は W と共通で全長241秒、151操作。書き出しは `npm run export:reel -- /tmp/miris-x.mp4 --spoken-ending=X`。
+
+### Y　３組を入れたあと、空きスロットを使って黄色十字を作る版
+
+`/ja/?t=103&trial=Y` から３組目の完成を見る。残した１か所を点線で囲み、中段の黄色に丸を付ける。点線は作業する場所、丸は動くシールを示す。
+
+`/ja/?t=119&trial=Y` から右の４手の結果と左右比較を見る。同じスロットに来た次の黄色を手前に向けると、今度は左になる。`/ja/?t=139&trial=Y` から横の色を確認し、交換前に同じ点線を右手前に示す。最初から中段に黄色がない配置は [判断ルール](rules.md) を参照。
+
+X の最初の持ち替えに９秒を追加。全長250秒、151操作。追加音声は Gemini 3.8 Flash TTS（Aoede）の `src/reel/spare-ja.wav`。書き出しは `npm run export:reel -- /tmp/miris-y.mp4 --spoken-ending=Y`。

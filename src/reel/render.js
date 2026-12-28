@@ -1,4 +1,4 @@
-import {guideDecision,liftExample,slotExample,pairExample} from "./decisions.js";
+import {guideDecision,guideSpare,liftExample,slotExample,pairExample} from "./decisions.js";
 import {chapters,handName,endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {faceNormals,moveGeometry,stickerGeometry} from "../engine/cube.js";
 import {lessonConeHeight,rotatePoint,pieceTrace} from "../engine/geometry.js";
@@ -58,7 +58,7 @@ function drawFramedCube(c,state,focus){
     outlineSlot(c,state.camera,true);
   }
   else if(state.slot?.preview!=null){
-    c.globalAlpha=state.slot.preview;
+    c.globalAlpha=state.inSlot ? 1 : state.slot.preview;
     // The outline is projected in the local quadrant of the visible slot.
     outlineSlot(c,[state.camera[0]%90,state.camera[1]],true);
   }
@@ -322,6 +322,7 @@ export function drawStory(canvas,time,trial){
   const state=story(t),c=startFrame(canvas,compact);
   const rule=timing?.rule && t===94.5 && lesson!=null;
   if(decisions)guideDecision(state,t,rule?Math.max(0,lesson-timing.rule.extra):lesson,finish?"V":align?"T":matches?"S":trial);
+  if(timing?.spare)guideSpare(state,t,lesson,timing.spareSeconds);
   if(timing?.slot && t>=42 && t<43.25){
     // Show the decision before the four beat markers take over.
     const elapsed=lesson??1+t-42;

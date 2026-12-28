@@ -795,7 +795,7 @@ test("narrated trials load one local clip and mix into the seekable track",async
       };
     `});
     const tracks=[];
-    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X"]){
+    for(const trial of ["B","C","D","E","F","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y"]){
       await navigate("ja/?t=106&trial="+trial,"canvas");
       await until(()=>evaluate('!!document.querySelector("canvas").onclick'),"voice ready");
       await tap("#play");
@@ -804,8 +804,8 @@ test("narrated trials load one local clip and mix into the seekable track",async
         clips:performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".wav")).length
       })`);
       assert.equal(info.offset,106);
-      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241"})[trial]??"129");
-      assert.equal(info.clips,trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
+      assert.equal(await evaluate('document.querySelector("input").max'),({E:"150",F:"147",H:"166",I:"177",J:"175",K:"189",L:"190",M:"203",N:"208",O:"210.5",P:"210.5",Q:"214.5",R:"214.5",S:"216.5",T:"226.5",U:"226.5",V:"241",W:"241",X:"241",Y:"250"})[trial]??"129");
+      assert.equal(info.clips,trial==="Y"?7:trial==="X"?6:trial==="B"?0:trial==="W"?5:trial==="V"?4:["T","U"].includes(trial)?3:["Q","R","S"].includes(trial)?2:1);
       tracks.push(info.pcm);
     }
     assert.notDeepEqual(tracks[0],tracks[1]);
@@ -1512,4 +1512,38 @@ test("X explains yellow edges without speaking over the lifts or exchanges",asyn
   }
   assert.ok(end<=151.25);
   for(const time of [113,119,132,143])assert.ok(cross.cues.some(c=>c.time<=time && time<c.time+c.to-c.from));
+});
+
+test("Y follows the spare slot through both lifts and exchanges",async()=>{
+  const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
+  const {guideDecision,guideSpare}=await import("../src/reel/decisions.js");
+  const x=endingTiming("X"),y=endingTiming("Y");
+  function scene(time){
+    const {t,lesson}=y.frame(time),s=story(t);
+    guideDecision(s,t,lesson,"V");
+    guideSpare(s,t,lesson,y.spareSeconds);
+    return s;
+  }
+  const intro=scene(108);
+  assert.equal(intro.slot.edge,"FR");
+  assert.equal(intro.target,null);
+  assert.equal(intro.choice,null);
+  for(const [time,edge,color] of [[113,"FR","GY"],[126,"FR","BY"],[132,"LF","BY"]]){
+    const s=scene(time);
+    assert.ok(s.inSlot);
+    assert.equal(s.cube.piece(edge),color);
+    assert.equal(s.target,color);
+  }
+  assert.equal(scene(122).title,"中段の黄色と同じ側");
+  for(const time of [143.5,154.5])assert.ok(scene(time).inSlot);
+  for(const {end} of x.turns)assert.equal(y.landing(end),x.landing(end)+(end>72.25?9:0));
+  for(const key of ["rule","align","ending","finish"]){
+    assert.deepEqual(y[key].cues,x[key].cues.map(c=>({...c,time:c.time+9})));
+  }
+  const voices=voiceTracks(y).flatMap(([,track])=>track.cues).sort((a,b)=>a.time-b.time);
+  let end=0;
+  for(const c of voices){
+    assert.ok(c.time>=end,"overlap at "+c.time);
+    end=c.time+c.to-c.from;
+  }
 });

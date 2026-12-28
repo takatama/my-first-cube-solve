@@ -34,7 +34,7 @@ const skipSetup=3; // Enter the split screen after the setup turn has landed.
 const question=1.5;
 const insertAt=5.5;
 
-export function withDecisions(base,trial="H",ruleSeconds=2.5){
+export function withDecisions(base,trial="H",ruleSeconds=2.5,spareSeconds=0){
   const finish=trial==="V",align=finish || trial==="T",sides=align || trial==="S",fixed=sides || trial==="O",twice=trial==="N" || fixed,focus=trial==="M" || twice;
   if(focus)trial="L";
   const review=["J","K","L"].includes(trial),slotAt=review?reviewAt:50;
@@ -48,6 +48,7 @@ export function withDecisions(base,trial="H",ruleSeconds=2.5){
     if(fixed){
       // Move the four-second comparison into the first lift's landing.
       for(const [i,[at,length]] of cuts.entries()){
+        if(at===72.25)cuts[i]=[at,length+spareSeconds];
         if(at===73.75)cuts[i]=[at,length+4];
         if(at===94.5)cuts[i]=[at,ruleSeconds+(align?4.5:length)];
         if(align && at===95.5)cuts[i]=[at,5];
@@ -728,4 +729,26 @@ function guideFinish(s,t,age){
       s.emphasis=.9*(1-ease((t-121)/.85));
     }
   }
+}
+
+// Show the same unfinished column before each lift and both exchanges.
+// The column stays put when the edge inside it changes.
+export function guideSpare(s,t,age,extra){
+  if(t>=71.25 && t<72.25){
+    const pan=ease(t-71.25);
+    s.camera=[-20+65*pan,24-pan];
+  }
+  if(t===72.25 && age!=null && age<extra+.5){
+    const front=ease((age-6)/1.6);
+    s.camera=[45-29*front,23+10*front];
+    s.slot={edge:"FR",preview:ease(age/.35)*(1-front)};
+    s.title=age<2.75?"空きスロット":age<5.75?"ここから黄色を上へ":"中段の黄色を手前に";
+    s.hint=null;
+    s.target=age<5.75?null:s.cube.piece("FR");
+    s.choice=null;
+    if(front===1)s.slot=null;
+  }
+  if(t>=72.25 && t<72.75 || t>=75 && t<76.5)s.inSlot=true;
+  if(t>=83 && t<84 && s.hint)s.hint="空きスロットを右手前に";
+  if(t===84.5 && age!=null || t===87 && age>=7.25)s.inSlot=true;
 }

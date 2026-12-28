@@ -55,8 +55,8 @@ const goals=withDecisions(overlappingEnding,"N");
 const fixed=withDecisions(overlappingEnding,"O");
 // Q lets the Japanese rule finish at natural speed before finding the corner.
 const ruleSeconds=6.5;
-function withRule(trial,base=overlappingEnding){
-  const timing=withDecisions(base,trial,ruleSeconds);
+function withRule(trial,base=overlappingEnding,spareSeconds=0){
+  const timing=withDecisions(base,trial,ruleSeconds,spareSeconds);
   timing.rule={
     cues:[{time:timing.landing(94.5)+.1,from:0,to:6.32}],
     extra:ruleSeconds-2.5
@@ -78,15 +78,19 @@ finishLines[7]=[18.55,23.78,"辺とセンターを合わせる"];
 const schedule=overlap.slice();
 schedule[0]=[105,110];
 schedule[7]=[119,120];
-const guidedFinish=withRule("V",narrationTiming(finishLines,schedule));
-guidedFinish.align=alignment.align;
-guidedFinish.cues[3].time=firstSet;
-guidedFinish.ending={cues:guidedFinish.cues.slice(1,7)};
-guidedFinish.finish={cues:[
-  {time:guidedFinish.landing(101)+.1,from:0,to:7.65},
-  {time:guidedFinish.landing(102)+.05,from:8.3,to:12.85},
-  guidedFinish.cues[0],guidedFinish.cues[7]
-]};
+function finishRecording(extra=0){
+  const timing=withRule("V",narrationTiming(finishLines,schedule),extra);
+  timing.align={cues:[{...alignment.align.cues[0],time:alignment.align.cues[0].time+extra}]};
+  timing.cues[3].time=firstSet+extra;
+  timing.ending={cues:timing.cues.slice(1,7)};
+  timing.finish={cues:[
+    {time:timing.landing(101)+.1,from:0,to:7.65},
+    {time:timing.landing(102)+.05,from:8.3,to:12.85},
+    timing.cues[0],timing.cues[7]
+  ]};
+  return timing;
+}
+const guidedFinish=finishRecording();
 // First slot only. Cut pauses between phrases, leaving both slow sets
 // clear of speech. All times are seconds on V's unchanged clock.
 const firstSlot={...guidedFinish,slot:{cues:[
@@ -113,10 +117,25 @@ const yellowCross={...firstSlot,cross:{cues:[
   [148.55,39.47,41.56]
 ].map(([time,from,to])=>({time,from,to}))}};
 
+// Y introduces the spare slot on the resting board. Replace “next yellow”
+// with a reminder that the new edge came into that very same slot.
+const spareSeconds=9;
+const spareSlot={...finishRecording(spareSeconds),slot:firstSlot.slot,spareSeconds,
+  cross:{cues:yellowCross.cross.cues.filter(c=>c.time!==116).map(c=>
+    c.time<106.25?c:{...c,time:c.time+spareSeconds})},
+  spare:{cues:[
+    {time:106.55,from:0,to:2.5},
+    {time:109.25,from:2.9,to:5.56},
+    {time:112.1,from:7.04,to:9.97},
+    {time:115.85+spareSeconds,from:10.56,to:12.86}
+  ]}
+};
+
 // Keep browser playback and MP4 export on the same list of local recordings.
 export function voiceTracks(timing){
   if(!timing)return [[new URL("./last-corners.wav",import.meta.url),null]];
   const tracks=[];
+  if(timing.spare)tracks.push([new URL("./spare-ja.wav",import.meta.url),timing.spare]);
   if(timing.cross)tracks.push([new URL("./cross-ja.wav",import.meta.url),timing.cross]);
   if(timing.slot)tracks.push([new URL("./slot-ja.wav",import.meta.url),timing.slot]);
   if(timing.rule)tracks.push([new URL("./rule-ja.wav",import.meta.url),timing.rule]);
@@ -127,6 +146,7 @@ export function voiceTracks(timing){
 }
 
 export function endingTiming(trial){
+  if(trial==="Y")return spareSlot;
   if(trial==="X")return yellowCross;
   if(trial==="W")return firstSlot;
   if(trial==="V")return guidedFinish;

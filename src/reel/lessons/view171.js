@@ -1,3 +1,4 @@
+import {viewAt} from "../timeline.js";
 import {ease} from "../../visual/ease.js";
 export const camera=[[33,27],[-33,27],[33,-27],[-33,-27],[147,27],[-147,27],[147,-27],[-147,-27],[0,45]];
 
@@ -12,8 +13,7 @@ export function initialView({focus,step,tokens,view:fixed},start,moves){
 
 // Visit the back left and back right first. Finish at the first working slot.
 export function tourAngle(t){
-  const first=ease((t-.13)/.27),second=ease((t-.55)/.3);
-  return [-147-66*first-114*second,27];
+  return viewAt([[0,-147,27],[.5,-213,27,-170],[1,-327,27]],t);
 }
 
 // Hold on the result of the first hand, then give the regrip its own beat.
@@ -23,7 +23,10 @@ export function splitPosition(ms){
 }
 
 export function angularDelta(from,to){
-  return [((to[0]-from[0]+540)%360)-180,to[1]-from[1]];
+  // Keep the signed return path at a half turn. Always choosing -180
+  // sends the camera around the back twice and doubles a D2 on screen.
+  const raw=to[0]-from[0],yaw=((raw+540)%360)-180;
+  return [yaw===-180 && raw>0?180:yaw,to[1]-from[1]];
 }
 
 export function shotView(row,start,moves){
@@ -38,7 +41,7 @@ export function shotView(row,start,moves){
       return [33-66*(lookLeft-back),27];
     }
     if(follow){
-      const span=Math.min(3,moves.length);
+      const span=Math.min(4,moves.length);
       return [33,27-54*ease(1+(position-moves.length)/span)];
     }
     if(endView==null)return from;
@@ -46,12 +49,16 @@ export function shotView(row,start,moves){
     return from.map((v,i)=>v+angularDelta(from,camera[endView])[i]*t);
   }
   const moveMs=endView!=null && Math.abs(camera[home][0]-camera[endView][0])>90?1600:moves.length>4?370:680;
-  const motionMs=panOnly?(row.tour?3300:1500):moves.length*moveMs+(row.preview?2400:0);
+  const panMs=row.tour?3300:1500;
+  const pauseMs=row.preview||panOnly?1250:0;
+  const previewMs=pauseMs+(panOnly||row.preview?panMs:0);
+  const motionMs=previewMs+moves.length*moveMs;
+  const panAt=seconds=>Math.max(0,Math.min(1,(seconds*1000-pauseMs)/panMs));
   function sample(ms){
-    const pan=row.preview?Math.max(0,Math.min(1,(ms-850)/1250)):Math.min(1,ms/(row.tour?3300:1500));
-    const elapsed=row.preview?Math.max(0,ms-2400):ms;
+    const pan=panAt(ms/1000);
+    const elapsed=row.preview?Math.max(0,ms-previewMs):ms;
     const position=row.split?splitPosition(ms):Math.min(moves.length,elapsed/moveMs);
     return {position,pan,camera:angleAt(position,pan)};
   }
-  return {home,panOnly,angleAt,moveMs,motionMs,sample};
+  return {home,panOnly,previewMs,panAt,angleAt,moveMs,motionMs,sample};
 }

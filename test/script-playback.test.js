@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {cube171,script171} from "../src/reel/lessons/script171.js";
 import {sequence} from "../src/engine/hands.js";
-import {stickerGeometry} from "../src/engine/cube.js";
+import {moveGeometry,stickerGeometry} from "../src/engine/cube.js";
 import {stage} from "../script/revisions.js";
 import {loadFilm} from "../src/reel/film.js";
 import {withBrowser} from "./harness/browser.js";
@@ -169,4 +169,62 @@ test("local edits change the shared scene without leaking into clean exports",as
   assert.equal(frame.state.title,"確認");
   assert.equal(frame.state.attention.overrides.get("U:U"),"dim");
   assert.notEqual((await loadFilm("171")).frame(t).state.title,"確認");
+});
+
+test("171 gives the eye time to settle between sweeps and tracks rotating layers",async()=>{
+  const film=await loadFilm("171");
+  const fps=24;
+  // Keep runs across scene boundaries. A turn of the whole cube counts
+  // towards apparent yaw, a layer turn only towards that layer's travel.
+  const runs={};
+  function track(axis,delta,i){
+    if(Math.abs(delta)<1e-6)return;
+    const last=runs[axis];
+    if(last && last.end===i-1 && last.distance*delta>0){
+      last.distance+=delta;
+      last.end=i;
+      return;
+    }
+    if(last && Math.abs(last.distance)>=30){
+      const gap=(i-1-last.end)/fps;
+      if(last.distance*delta>0 || gap>0)
+        assert.ok(gap>=1,axis+" restarted after "+gap+"s at "+(i-1)/fps);
+    }
+    runs[axis]={end:i,distance:delta};
+  }
+  let prev=film.frame(0).state;
+  for(let i=1;i<film.duration*fps;i++){
+    const s=film.frame(i/fps).state;
+    const yaw=(s.camera[0]-prev.camera[0]+900)%360-180;
+    const progress=(s.token===prev.token?s.fraction:1)-prev.fraction;
+    const turn=prev.token?moveGeometry(prev.token).turns*90*progress:0;
+    track("yaw",yaw+(prev.token?.startsWith("y")?turn:0),i);
+    track("pitch",s.camera[1]-prev.camera[1],i);
+    if(["D2","U2"].includes(prev.token) && Math.abs(turn)>1e-6)
+      assert.ok(Math.abs(yaw+turn)<=Math.abs(turn)+1e-6,"layer outruns its turn at "+i/fps);
+    prev=s;
+  }
+});
+
+test("a look behind returns along the same arc and lower turns land at the next hand's viewpoint",async()=>{
+  const film=await loadFilm("171");
+  const yaw=t=>film.frame(t).state.camera[0];
+  for(const [i,s] of film.scenes.entries()){
+    const next=film.scenes[i+1];
+    if(!next)break;
+    if(s.tokens[0]?.startsWith("D") && next.moves[0]?.hand){
+      const [x,y]=film.frame(s.landing).state.camera;
+      const [u,v]=film.frame(next.moves[0].at).state.camera;
+      assert.ok((x-u)%360===0 && y===v,
+        "camera reset between bottom turn and hand at "+s.landing);
+    }
+    if(s.shot.panOnly && !s.tour && next.pan){
+      const out=(yaw(next.start-.01)-yaw(s.start)+900)%360-180;
+      if(Math.abs(out)<179)continue;
+      // Sample inside both arcs to distinguish the two paths to the same pose.
+      const away=yaw(s.start+s.shot.previewMs/1000-.4)-yaw(s.start);
+      const back=yaw(next.start+.4)-yaw(next.start);
+      assert.ok(away*back<0,"full orbit on return from "+s.start);
+    }
+  }
 });

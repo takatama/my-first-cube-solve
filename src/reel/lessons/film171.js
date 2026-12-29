@@ -1,5 +1,5 @@
 import {cube171,script171} from "./script171.js";
-import {shotView,angularDelta} from "./view171.js";
+import {camera as views,shotView,angularDelta} from "./view171.js";
 import {stagedCube} from "./stage171.js";
 import {sequence} from "../../engine/hands.js";
 import {ease} from "../../visual/ease.js";
@@ -26,12 +26,12 @@ function score(edits){
     const first=shot.angleAt(0,0);
     const delta=angularDelta(from,first);
     const pan=Math.ceil(Math.max(...delta.map(Math.abs))/23);
-    previous=n===46?[33,27]:shot.angleAt(moves.length,1);
+    previous=views[row.reveal]??shot.angleAt(moves.length,1);
     const slow=moves[0]?.hand && !taught.has(moves[0].hand.left);
     if(slow)taught.add(moves[0].hand.left);
     const reading=Math.ceil((display.voice??row.voice).length*.56);
-    let cursor=pan+(row.preview?10:shot.panOnly?Math.ceil(shot.motionMs/250):0);
-    if(moves.length)cursor+=slow?3:Math.max(2,Math.ceil(reading*.55));
+    let cursor=pan+Math.ceil(shot.previewMs/250);
+    if(moves.length)cursor+=slow?3:Math.max(pan && row.endView!=null?5:2,Math.ceil(reading*.55));
     const times=moves.map(({token,hand},i)=>{
       if(i && /^[xy]/.test(token))cursor+=2;
       const at=cursor;
@@ -41,7 +41,7 @@ function score(edits){
     });
     const comparison=comparisons.find(c=>c.after===n);
     windows.push([tick,...times]);
-    const hold=milestones.includes(n)?7:3;
+    const hold=row.reveal!=null?9:milestones.includes(n)?7:row.follow?5:3;
     tick+=Math.max(cursor+hold,pan+reading+3,Math.ceil((display.title??row.title).length*.52)+2,n===90?16:0);
     const reviewAt=tick/4;
     if(comparison)tick+=10;
@@ -69,11 +69,11 @@ export function film171(edits){
     const fraction=done?0:ease((progress-(s.slow?.22:0))/(s.slow?.78:1));
     const index=done?moves.length:i;
     const position=index+fraction;
-    const pan=s.preview?Math.max(0,(elapsed-.85)/1.25):shot.panOnly?elapsed*1000/shot.motionMs:0;
+    const pan=shot.panAt(elapsed);
     let camera=elapsed<0?s.from.map((v,j)=>v+s.delta[j]*ease(local/s.pan)):
-      shot.angleAt(done?moves.length:i+Math.max(0,progress),Math.min(1,pan));
-    if(n===46 && done)camera=viewAt([[0,-33,27],[1,33,27]],age);
-    if(n===90)camera=viewAt([[0,...s.from],[2,213,-27],[4,393,27]],local);
+      shot.angleAt(done?moves.length:i+Math.max(0,progress),pan);
+    if(s.reveal!=null && done)camera=viewAt([[1.25,...camera],[2.25,...views[s.reveal]]],age);
+    if(n===90)camera=viewAt([[0,...s.from],[2,213,-27,135],[4,393,27]],local);
     const state=stagedCube({...s,start:s.board},position,camera,s.lights,fraction,index);
     Object.assign(state,{id:n,step,title:s.title});
     if(!done && !/^[xyz]/.test(move.token) && (!move.hand || s.slow))
@@ -82,7 +82,7 @@ export function film171(edits){
     if(step===3 && !s.tour){
       const index=n<=32?0:n<=40?1:2;
       state.pair={index,colors:["GO","OB","BR"][index],hit:t-landing([30,38,44][index]),age:t-goals[2+index]};
-      if(n===46 && done)state.attention.destinations=["FR:F","FR:R","DFR:F","DFR:R"];
+      if(s.reveal!=null && done)state.attention.destinations=["FR:F","FR:R","DFR:F","DFR:R"];
     }
 
     if(n===62)state.overhead=true;

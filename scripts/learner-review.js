@@ -8,7 +8,7 @@ export function review(rows,start,shownPair=false){
   const cards=rows.map((row,i)=>{
     const moves=sequence(start,row.tokens),end=moves.at(-1)?.after??start;
     const pitch=camera[initialView(row,start,moves)][1];
-    const card={...row,id:"c"+(i+1),start,end,pitch,findings:[]};
+    const card={...row,id:"c"+(row.number??i+1),start,end,pitch,findings:[]};
     start=end;
     return card;
   });

@@ -8,24 +8,25 @@ import {editor} from "./editor.js";
 
 const main=document.querySelector("main"),scenes=new Map();
 let board=cube171,count=0,chapter=0;
-for(const [index,row] of script171.entries()){
+for(const row of script171){
   const {step,tokens}=row;
   if(chapter!==step){
     chapter=step;
     document.querySelector("#review").insertAdjacentHTML("beforebegin",`<a href="#s${step}">${step}</a>`);
     main.insertAdjacentHTML("beforeend",`<h2 id="s${step}">STEP ${step}　${chapters[step-1]}</h2>`);
   }
-  addCard(row,board,index+1);
+  addCard(row,board,row.number);
   if(row.example){
     const example=row.example(board);
-    addCard({...example,step},example.cube,index+1,true);
+    addCard({...example,step},example.cube,row.number,true);
   }
   board=board.apply(tokens);
   count+=tokens.length;
 }
 const edits=editor(scenes);
 function jump(){
-  const card=document.getElementById(location.hash.slice(1));
+  const id=location.hash.slice(1);
+  const card=document.getElementById(id)??document.querySelector(`[data-alias="${CSS.escape(id)}"]`);
   if(card?.closest("details"))card.closest("details").open=true;
   card?.scrollIntoView();
 }
@@ -38,11 +39,12 @@ function addCard(row,start,number,example=false){
   const moves=sequence(start,tokens);
   const card=document.createElement("article");
   card.id="c"+number+(example?"-example":"");
+  if(row.span)card.dataset.alias="c"+(number+row.span-1);
   const range=example?"別例":moves.length?(moves.length===1?count+1:(count+1)+"–"+(count+moves.length))+"手目":count+"手後";
-  const label=step+" ／ "+number+(example?"　別例":"");
+  const label=step+" ／ "+number+(row.span?"–"+(number+row.span-1):"");
   card.innerHTML=`<figure><canvas width="400" height="400" aria-label="ハイライトを編集"></canvas>
     ${panOnly?'<button>見渡す</button> ':moves.length?'<button>動かす</button> ':''}<button>視点</button></figure>
-    <div><button class="edit">編集</button><a href="#${card.id}"><small>${step} ／ ${number}　·　${range}</small></a>
+    <div><button class="edit">編集</button><a href="#${card.id}"><small>${label}　·　${range}</small></a>
     <h3></h3><p></p><aside></aside><code>${tokens.join(" ")}</code></div>`;
   if(example){
     const panel=document.createElement("details"),summary=document.createElement("summary");
@@ -62,7 +64,7 @@ function addCard(row,start,number,example=false){
     return from.map((v,i)=>v+(camera[endView][i]-v)*t);
   }
   const draw=()=>paint(canvas,scene,position,angle(),lights);
-  const scene={...row,start,moves,label,id:card.id,refresh(change,at){
+  const scene={...row,start,moves,label:label+(example?"　別例":""),id:card.id,refresh(change,at){
     if(at!=null){cancelAnimationFrame(id);position=at}
     const value=k=>change?.fields[k]?.after??row[k];
     card.querySelector("h3").textContent=value("title");

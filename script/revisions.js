@@ -7,11 +7,34 @@ export const labels={title:"見出し",voice:"ナレーション",shot:"演出�
 export const tones={focus:"明るく",built:"中間",dim:"暗く"};
 export const version="miris-script171-v1";
 
+// The center is a cue only while it gives the current edge a destination.
+// For a solved cross arm keep the side center at the same level as its edge.
+function flowerCues(cube,step,focus,move,attention,assembled){
+  const edge=focus[0];
+  if(edge?.length!==2 || !edge.includes("W") || cube.center("U")!=="Y")return;
+  if(step===1){
+    attention.bright.push("U:U");
+    return;
+  }
+  if(step!==2)return;
+  const color=edge.replace("W","");
+  for(const face of "FRBL"){
+    const lower="D"+face,center=cube.center(face);
+    if(cube.isSolved(lower))assembled.add(face+":"+face);
+    if(center!==color)continue;
+    const aligned=cube.sticker("U"+face,"U")==="W" && cube.sticker("U"+face,face)===color;
+    if(!aligned && !move?.token.startsWith("Dw"))continue;
+    attention.bright.push(face+":"+face);
+    if(cube.sticker(lower,face)===color)attention.bright.push(lower+":"+face);
+  }
+}
+
 export function stage(scene,i){
   const {moves,start,step,focus}=scene,move=moves[i];
   const cube=move?.before??moves.at(-1)?.after??start;
   const assembled=progressAt({cube,scene,i,move,done:!move});
   const attention=pieceAttention(cube,focus);
+  if(step<=2)flowerCues(cube,step,focus,move,attention,assembled);
   attention.destinations=scene.destinations;
   // Keep the full-board reveals. During instruction the same completed
   // stickers as in the 168-move lesson stay lit under the current focus.

@@ -6,7 +6,7 @@ import {readPacket,revision,stage,stickerChange,version} from "../script/revisio
 import {withBrowser,until} from "./harness/browser.js";
 
 test("revisions preserve silence, physical stickers and the exact board between four-move sets",()=>{
-  const start=cube171.apply(script171.slice(0,41).flatMap(row=>row.tokens)),row=script171[41];
+  const start=cube171.apply(script171.filter(r=>r.number<42).flatMap(row=>row.tokens)),row=script171.find(r=>r.number===42);
   const scene={...row,start,id:"c42",moves:sequence(start,row.tokens)};
   const scenes=new Map([[scene.id,scene]]);
   assert.equal(revision(scene,scene,[],""),null);
@@ -63,7 +63,7 @@ test("mobile script edits survive reload and JSON import, with reversible sticke
 });
 
 test("centers stay dim unless targeted, and older center edits preserve the script",()=>{
-  const scene={...script171[41],start:cube171,moves:[],id:"c42",focus:["BO"]};
+  const scene={...script171.find(r=>r.number===42),start:cube171,moves:[],id:"c42",focus:["BO"]};
   for(const step of [1,2,3,4,5,6,7]){
     const state=stage({...scene,step},0);
     for(const f of "UDFBRL")assert.equal(state.tone(f,f),"dim");
@@ -75,4 +75,42 @@ test("centers stay dim unless targeted, and older center edits preserve the scri
   const restored=readPacket(JSON.stringify({format:version,changes:[entry]}),new Map([[scene.id,scene]]));
   assert.deepEqual(restored.get(scene.id).highlights,[]);
   assert.equal(restored.get(scene.id).fields.voice.after,"短く");
+});
+
+test("reviewed flower and cross cues follow colors through turns and regrips",()=>{
+  let start=cube171;
+  const expected={
+    11:["F"],12:["F"],13:["","F"],14:["R","L"],15:["F","B"],
+    16:["R","FB"],17:["F","LR"],18:["","FLR"],19:["R","FBL"],20:["F","RBL"]
+  };
+  for(const row of script171.filter(r=>r.step<=2)){
+    const scene={...row,start,moves:sequence(start,row.tokens)};
+    const {tone}=stage(scene,0);
+    if(row.step===1 && row.number>1){
+      assert.equal(tone("U","U"),"focus");
+      assert.equal(stage(scene,scene.moves.length).tone("U","U"),"focus");
+    }
+    if(row.step===2){
+      const [bright,built=""]=expected[row.number];
+      for(const f of "FRBLUD")
+        assert.equal(tone(f,f),bright.includes(f)?"focus":built.includes(f)?"built":"dim",row.number+f);
+      if([19,20].includes(row.number)){
+        const p=row.number===19?"DR":"DF";
+        assert.equal(tone(p,p[1]),"focus");
+        assert.equal(tone(p,"D"),"dim");
+      }
+    }
+    start=start.apply(row.tokens);
+  }
+});
+
+test("a different grip moves the green cue and the completed arms with their centers",()=>{
+  const start=cube171.apply(script171.filter(r=>r.number<19).flatMap(r=>r.tokens)).turn("y");
+  const row=script171.find(r=>r.number===19);
+  const {tone}=stage({...row,start,moves:sequence(start,row.tokens)},0);
+  assert.equal(start.center("F"),"G");
+  assert.equal(tone("F","F"),"focus");
+  assert.equal(tone("DF","F"),"focus");
+  assert.equal(tone("DF","D"),"dim");
+  for(const face of "RBL")assert.equal(tone(face,face),"built");
 });

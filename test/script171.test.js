@@ -69,7 +69,7 @@ test("read-through opens at the false finish and replays the four turns on a pho
 });
 
 test("the split pair comes out one column at a time without changing the first pair",()=>{
-  const {cube,tokens}=script171[33].example(boards[32]);
+  const {cube,tokens}=script171.find(r=>r.number===34).example(boards[32]);
   const locations=b=>["BO","BOW"].map(p=>b.locate(p));
   assert.deepEqual(locations(cube),["FR","DLF"]);
   const first=cube.apply(tokens.slice(0,4));
@@ -82,7 +82,7 @@ test("the split pair comes out one column at a time without changing the first p
 });
 
 test("the third pair stops only when the tracked white sticker faces down at a four-turn boundary",()=>{
-  const row=script171[41];
+  const row=script171.find(r=>r.number===42);
   assert.equal(row.follow,"W");
   assert.match(row.voice,/白が下を向くまで/);
   assert.doesNotMatch(row.title+row.voice,/[0-9０-９一二三四]+[回組]/);
@@ -95,7 +95,7 @@ test("the third pair stops only when the tracked white sticker faces down at a f
 test("the second petal stays in view until it lands and the separate underside example rejoins the flower",async()=>{
   const {review}=await import("../scripts/learner-review.js");
   const cards=review(script171,cube171);
-  for(const c of cards.slice(3,6)){
+  for(const c of cards.slice(3,5)){
     assert.deepEqual(c.focus,["BW"]);
     assert.equal(c.ring,"W");
     assert.equal(c.view,1);
@@ -103,26 +103,26 @@ test("the second petal stays in view until it lands and the separate underside e
   }
   assert.equal(cards[3].start.sticker("DF","F"),"W");
   assert.equal(cards[4].start.sticker("LF","F"),"W");
-  assert.equal(cards[5].end.sticker("UL","U"),"W");
-  const {cube,tokens}=cards[9].example(cards[9].start);
+  assert.equal(cards[4].end.sticker("UL","U"),"W");
+  const {cube,tokens}=cards[8].example(cards[8].start);
   assert.equal(cube.sticker("DL","D"),"W");
   assert.notEqual(cube.sticker("UL","U"),"W");
   assert.equal(cube.turn(tokens[0]).sticker("LF","F"),"W");
-  assert.equal(cube.apply(tokens).key,cards[10].start.key);
+  assert.equal(cube.apply(tokens).key,cards[9].start.key);
 });
 
 test("the first pair is taught before exceptions, and alternatives use real boards",async()=>{
   const {review}=await import("../scripts/learner-review.js");
   const cards=review(script171,cube171);
-  assert.deepEqual(cards[20].focus,["G","O"]);
-  assert.deepEqual(cards[21].focus,["GOW"]);
-  const c=cards[31],example=c.example(c.start);
+  assert.deepEqual(cards.find(c=>c.number===21).focus,["G","O"]);
+  assert.deepEqual(cards.find(c=>c.number===22).focus,["GOW"]);
+  const c=cards.find(c=>c.number===32),example=c.example(c.start);
   assert.equal(c.shownPair,true);
   assert.ok(example.cube.isSolved("DLF"));
   assert.equal(example.cube.locate("GO"),"UF");
-  assert.equal(example.cube.apply(example.tokens).key,cards[30].start.key);
+  assert.equal(example.cube.apply(example.tokens).key,cards.find(c=>c.number===31).start.key);
   assert.deepEqual(review([{...example,step:3}],example.cube,c.shownPair)[0].findings,[]);
-  const last=cards[82].example();
+  const last=cards.find(c=>c.number===83).example();
   assert.deepEqual(CORNERS.filter(p=>!last.cube.isSolved(p)).sort(),["DFR","DLF"]);
   for(const p of last.focus)assert.ok(last.cube.locate(p).includes("D"));
   assert.deepEqual(cards.flatMap(c=>c.findings).filter(([r])=>["action","branch","prerequisite"].includes(r)),[]);
@@ -136,7 +136,10 @@ test("a phone can follow the second petal and look around a stationary board",as
     await tap("#c4 figure button");
     await advance(6,1000);
     assert.ok(await pixels(4)===await pixels(5));
-    assert.ok(await pixels(5)===await pixels(6));
+    assert.equal(await evaluate('document.querySelector("#c6")'),null);
+    await tap("#c5 figure button");
+    await advance(6,1000);
+    assert.ok(await pixels(4)!==await pixels(5));
     assert.equal(await evaluate('document.querySelector("#c10-example").closest("details").open'),false);
     await navigate("script/?demo#c10-example","#c90");
     assert.equal(await evaluate('document.querySelector("#c10-example").closest("details").open'),true);

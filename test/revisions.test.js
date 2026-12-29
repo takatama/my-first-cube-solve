@@ -142,3 +142,30 @@ test("pair instruction keeps the two side columns, hides incidental matches and 
     start=start.apply(row.tokens);
   }
 });
+
+test("the corner stays visible during alignment and both bordering whites follow each pair",()=>{
+  let start=cube171;
+  for(const row of script171){
+    const scene={...row,start,moves:sequence(start,row.tokens)};
+    if(row.number===28){
+      for(const at of [0,1]){
+        const {cube,tone}=stage(scene,at);
+        const corner=cube.locate("GOW");
+        for(const face of corner)assert.equal(tone(corner,face),"focus");
+        for(const face of "FRBL")assert.equal(tone("D"+face,"D"),"dim");
+      }
+    }
+    if([29,30,31,32,38,39,40,44,45,46].includes(row.number)){
+      const colors=row.number<=32?"GO":row.number<=40?"BO":"BR";
+      for(let at=0;at<=scene.moves.length;at++){
+        const {cube,tone}=stage(scene,at);
+        for(const color of "GOBR"){
+          const p=cube.locate(color+"W");
+          const white=[...p].find(f=>cube.sticker(p,f)==="W");
+          assert.equal(tone(p,white),colors.includes(color)?"focus":"dim",row.number+" at "+at);
+        }
+      }
+    }
+    start=start.apply(row.tokens);
+  }
+});

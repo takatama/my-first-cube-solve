@@ -168,7 +168,7 @@ test("the three destinations lead to the selected slot without moving the cube o
   assert.deepEqual(intro.tokens,[]);
   assert.deepEqual([0,.5,1].map(t=>(tourAngle(t)[0]+360)%360),[213,147,33]);
   const first=script171.find(r=>r.step===3 && /ペア/.test(r.title+r.voice));
-  assert.equal(first.number,28);
+  assert.equal(first.number,29);
   assert.ok(boards[21].isSolved("DFR"));
   assert.equal(boards[21].locate("GO"),"UR");
 });

@@ -51,8 +51,12 @@ function pairCues(cube,scene,reference,attention,assembled){
   }
   for(const f of target.edge){
     const color=cube.center(f),p=cube.locate(color+"W");
-    const side=[...p].find(face=>cube.sticker(p,face)===color);
-    attention.bright.push(f+":"+f,p+":"+side);
+    attention.bright.push(f+":"+f);
+    // When building or inserting the pair, include both white stickers
+    // bordering its destination, following the physical edges through turns.
+    for(const face of p){
+      if(scene.pairing || cube.sticker(p,face)===color)attention.bright.push(p+":"+face);
+    }
   }
   if(destination)attention.destinations=outlines(target.edge,destination==="above");
 }

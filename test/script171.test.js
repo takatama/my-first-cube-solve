@@ -163,7 +163,7 @@ test("a phone can follow the second petal and look around a stationary board",as
 });
 
 test("the three destinations lead to the selected slot without moving the cube or naming pairs early",async()=>{
-  const {tourAngle}=await import("../script/view.js");
+  const {tourAngle}=await import("../src/reel/lessons/view171.js");
   const intro=script171.find(r=>r.tour);
   assert.deepEqual(intro.tokens,[]);
   assert.deepEqual([0,.5,1].map(t=>(tourAngle(t)[0]+360)%360),[213,147,33]);
@@ -202,7 +202,7 @@ test("show where the pair belongs before pointing to its actual pieces, and keep
 });
 
 test("the split demonstration pauses on each side of the regrip",async()=>{
-  const {splitPosition}=await import("../script/view.js");
+  const {splitPosition}=await import("../src/reel/lessons/view171.js");
   assert.deepEqual([0,1480,2000,2380,2830,3280,3800,3950,5430,6000].map(splitPosition),
     [0,4,4,4,4.5,5,5,5,9,9]);
 });

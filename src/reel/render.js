@@ -124,6 +124,10 @@ export function drawLessonFrame(canvas,frame){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
+  if(frame.subtitle){
+    const lines=frame.subtitle.match(/.{1,18}[、。]?/gu)??[];
+    lines.forEach((line,i)=>storyLabel(c,line,270,880+(i-(lines.length-1)/2)*31,25,midnight.text));
+  }
   if(state.review)return drawExamples(c,state);
   if(aside){
     // Keep labels and hand choices at full size on small screens.

@@ -3,7 +3,7 @@ import {ease} from "../visual/ease.js";
 
 // Accept either measured in/out points or a duration rule in local ticks.
 function timedMoves(cube,tokens,origin,times,limit,fps,id){
-  if(!tokens.length || (typeof times!=="function" && times.length!==tokens.length))
+  if(typeof times!=="function" && times.length!==tokens.length)
     throw Error("Turn count in scene "+id);
   let cursor=0;
   return sequence(cube,tokens).map((move,i)=>{
@@ -25,12 +25,14 @@ export function timeline(start,actions,edit,duration,fps=30){
     const [origin,...windows]=edit[index],limit=edit[index+1]?.[0]??duration*fps;
     const times=typeof windows[0]==="function"?windows[0]:windows;
     const moves=timedMoves(cube,action.tokens,origin,times,limit,fps,index+1);
-    cube=moves.at(-1).after;
-    return {...action,id:index+1,start:origin/fps,moves,landing:moves.at(-1).end};
+    const board=cube;
+    cube=moves.at(-1)?.after??board;
+    return {...action,id:index+1,board,start:origin/fps,moves,landing:moves.at(-1)?.end??origin/fps};
   });
   function at(time){
     const t=Math.max(0,Math.min(duration,time));
     const scene=scenes.findLast(s=>s.start<=t);
+    if(!scene.moves.length)return {t,scene,i:0,done:true,age:t-scene.start,cube:scene.board,token:null,progress:0};
     const i=scene.moves.findIndex(m=>t<m.end),done=i<0;
     const move=done?scene.moves.at(-1):scene.moves[i];
     const progress=(t-move.at)/(move.end-move.at);

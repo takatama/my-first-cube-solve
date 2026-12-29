@@ -5,7 +5,8 @@ import {storyMusic,mixEnding} from "./music.js";
 
 // Browser and encoder use the same frame clock, recording order and mix.
 // Only load the alternative choreography when it is actually requested.
-export async function loadFilm(trial=defaultTrial){
+export async function loadFilm(trial=defaultTrial,edits){
+  if(trial==="171")return (await import("./lessons/film171.js")).film171(edits);
   if(trial==="168")return (await import("./lessons/film168.js")).film168;
   const timing=endingTiming(trial);
   const tracks=timing || trial==="C" || trial==="D"?voiceTracks(timing):[];

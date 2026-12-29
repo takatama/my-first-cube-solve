@@ -1,0 +1,123 @@
+import {cube171,script171} from "./script171.js";
+import {shotView,angularDelta} from "./view171.js";
+import {stagedCube} from "./stage171.js";
+import {sequence} from "../../engine/hands.js";
+import {ease} from "../../visual/ease.js";
+import {timeline,viewAt} from "../timeline.js";
+import {storyMusic} from "../music.js";
+
+const milestones=[10,20,32,40,46,54,64,80,89];
+const comparisons=[
+  {after:38,sides:[30,38],task:"ペアを作るとき",title:"下の角と同じ側"},
+  {after:40,sides:[40,32],task:"ペアを入れるとき",title:"手前の白と同じ側"},
+  {after:54,sides:[54,49],task:"中段の黄色を上げるとき",title:"黄色と同じ側"}
+];
+
+// One tick per quarter second. Keep spoken placeholders independent of the
+// turns so measured voice lengths can replace the reading estimates later.
+function score(edits){
+  const taught=new Set(),windows=[];
+  let board=cube171,tick=0,previous;
+  const actions=script171.map(row=>{
+    const {number:n,tokens}=row;
+    const moves=sequence(board,tokens),shot=shotView(row,board,moves);
+    const display=edits?.get("c"+n)?.display??{};
+    const from=previous??shot.angleAt(0,0);
+    const first=shot.angleAt(0,0);
+    const delta=angularDelta(from,first);
+    const pan=Math.ceil(Math.max(...delta.map(Math.abs))/23);
+    previous=n===46?[33,27]:shot.angleAt(moves.length,1);
+    const slow=moves[0]?.hand && !taught.has(moves[0].hand.left);
+    if(slow)taught.add(moves[0].hand.left);
+    const reading=Math.ceil((display.voice??row.voice).length*.56);
+    let cursor=pan+(row.preview?10:shot.panOnly?Math.ceil(shot.motionMs/250):0);
+    if(moves.length)cursor+=slow?3:Math.max(2,Math.ceil(reading*.55));
+    const times=moves.map(({token,hand},i)=>{
+      if(i && /^[xy]/.test(token))cursor+=2;
+      const at=cursor;
+      const turn=token.endsWith("2")?4:3;
+      cursor+=hand?(slow?4:1):n===63?2:Math.max(turn,Math.ceil(shot.moveMs/250));
+      return [at,cursor];
+    });
+    const comparison=comparisons.find(c=>c.after===n);
+    windows.push([tick,...times]);
+    const hold=milestones.includes(n)?7:3;
+    tick+=Math.max(cursor+hold,pan+reading+3,Math.ceil((display.title??row.title).length*.52)+2,n===90?16:0);
+    const reviewAt=tick/4;
+    if(comparison)tick+=10;
+    board=moves.at(-1)?.after??board;
+    return {...row,...display,from,delta,pan:pan/4,shot,slow,comparison,reviewAt};
+  });
+  return timeline(cube171,actions,windows,tick/4,4);
+}
+
+export function film171(edits){
+  const {scenes,at,duration}=score(edits);
+  const byNumber=new Map(scenes.map(s=>[s.number,s]));
+  const landing=n=>byNumber.get(n).landing;
+  const goals=milestones.map(landing);
+  const turns=scenes.flatMap(s=>{
+    if(!s.comparison)return s.moves;
+    // Both windows land together. Sound the four beats just once.
+    const replay=byNumber.get(s.comparison.sides[0]).moves;
+    return [...s.moves,...replay.map((m,i)=>({...m,end:s.reviewAt+.75+(i+1)/4}))];
+  });
+  function main(point){
+    const {t,scene:s,i,move,progress,done,age,lead}=point;
+    const {number:n,step,moves,shot}=s;
+    const local=t-s.start,elapsed=local-s.pan;
+    const fraction=done?0:ease((progress-(s.slow?.22:0))/(s.slow?.78:1));
+    const index=done?moves.length:i;
+    const position=index+fraction;
+    const pan=s.preview?Math.max(0,(elapsed-.85)/1.25):shot.panOnly?elapsed*1000/shot.motionMs:0;
+    let camera=elapsed<0?s.from.map((v,j)=>v+s.delta[j]*ease(local/s.pan)):
+      shot.angleAt(done?moves.length:i+Math.max(0,progress),Math.min(1,pan));
+    if(n===46 && done)camera=viewAt([[0,-33,27],[1,33,27]],age);
+    if(n===90)camera=viewAt([[0,...s.from],[2,213,-27],[4,393,27]],local);
+    const state=stagedCube({...s,start:s.board},position,camera,s.lights,fraction,index);
+    Object.assign(state,{id:n,step,title:s.title});
+    if(!done && !/^[xyz]/.test(move.token) && (!move.hand || s.slow))
+      state.cue=ease(((t-move.at)*30+8)/6)*ease((move.end-t)*30/4);
+    if(done && milestones.includes(n))state.clearAge=age;
+    if(step===3 && !s.tour){
+      const index=n<=32?0:n<=40?1:2;
+      state.pair={index,colors:["GO","OB","BR"][index],hit:t-landing([30,38,44][index]),age:t-goals[2+index]};
+      if(n===46 && done)state.attention.destinations=["FR:F","FR:R","DFR:F","DFR:R"];
+    }
+
+    if(n===62)state.overhead=true;
+    if(n>=58 && n<=60)state.exchange=[0,1,1.5][n-58];
+    if(n===63)state.exchange=done?-1:i<4?0:i===4?1:1.5;
+    if(s.slow && lead>=-.75 && age<.46)state.rhythm={age:lead,left:moves[0].hand.left};
+    else if(step<5 && !done && move.hand && lead>=-1.75)
+      state.choice={left:move.hand.left,progress:lead<-.85?0:1};
+    if(n===25)state.choice={left:false,progress:local<1?0:1};
+    if(n===66)state.limit="both";
+    if(step>=6 && !done && (move.hand || move.token.startsWith("D")))
+      state.limit=lead<-.85?"both":move.hand?"right":"bottom";
+    return state;
+  }
+  function frame(elapsed){
+    const point=at(elapsed),{scene:s,t}=point,state=main(point);
+    const age=t-s.reviewAt;
+    if(s.comparison && age>=0){
+      const {task,title,sides}=s.comparison;
+      state.task=task;
+      state.title=title;
+      state.review={task,title,sides:sides.map((number,index)=>{
+        const example=byNumber.get(number),start=example.moves[0].at;
+        const pos=Math.min(1,Math.max(0,age-.75));
+        return {...main(at(start+(example.landing-start)*pos)),camera:[index?34:-34,21],cue:0};
+      })};
+    }
+    let subtitle=state.review?"":s.voice;
+    if(s.slow){
+      const phrases=subtitle.match(/[^。]+。?/gu);
+      if(phrases?.length===4)subtitle=phrases[Math.max(0,Math.min(3,Math.floor(t-s.moves[0].at)))];
+    }
+    return {state,night:true,elapsed:t,goals,aside:!!state.review,flower:s.number<=2?t:null,
+      pickup:s.number===51,subtitle};
+  }
+  const timing={duration,turns,goals,landing:t=>t,breaks:[],accents:[30,38,44].map(landing)};
+  return {duration,scenes,frame,recordings:[],mix:()=>storyMusic(timing)};
+}

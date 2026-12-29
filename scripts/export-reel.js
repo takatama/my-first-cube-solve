@@ -12,7 +12,7 @@ import {filmAudio} from "./film-audio.mjs";
 
 const spokenFlag=process.argv.find(arg=>arg.startsWith("--spoken-ending"));
 const trial=process.argv.find(a=>a.startsWith("--film="))?.slice(7)??spokenFlag?.split("=")[1]??(spokenFlag?"E":process.argv.includes("--classic")?"classic":undefined);
-if(trial && !["classic","168"].includes(trial) && !endingTiming(trial))throw Error("Unknown film "+trial);
+if(trial && !["classic","168","171"].includes(trial) && !endingTiming(trial))throw Error("Unknown film "+trial);
 const film=await loadFilm(trial);
 const {duration}=film;
 const fps=30;

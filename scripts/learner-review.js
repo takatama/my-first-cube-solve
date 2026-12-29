@@ -1,6 +1,6 @@
 import {sequence} from "../src/engine/hands.js";
 import {workSlots} from "../src/engine/conditions.js";
-import {camera,initialView} from "../script/view.js";
+import {camera,initialView} from "../src/reel/lessons/view171.js";
 
 // Only use information exposed so far for prerequisites. A single card of
 // lookahead detects a return to an earlier target or the opposite view.

@@ -9,7 +9,7 @@ export function progressStickers(board,step){
     const color=board.sticker(p,f);
     const petal=step<=2 && p.length===2 && color==="W" && board.center(f)==="Y";
     const cross=step===2 && p.length===2 && board.piece(p).includes("W") && board.isSolved(p);
-    const match=step>=3 && color===board.center(f);
+    const match=step>=3 && p!==f && color===board.center(f);
     if(petal || cross || match)lit.add(identity(board,p,f));
   }
   return lit;

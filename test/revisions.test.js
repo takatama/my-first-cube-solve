@@ -61,3 +61,18 @@ test("mobile script edits survive reload and JSON import, with reversible sticke
     assert.equal(await evaluate('document.querySelector("#editor").open && !document.querySelector("#lights").hidden'),true);
   });
 });
+
+test("centers stay dim unless targeted, and older center edits preserve the script",()=>{
+  const scene={...script171[41],start:cube171,moves:[],id:"c42",focus:["BO"]};
+  for(const step of [1,2,3,4,5,6,7]){
+    const state=stage({...scene,step},0);
+    for(const f of "UDFBRL")assert.equal(state.tone(f,f),"dim");
+  }
+  assert.equal(stage({...scene,focus:[cube171.center("F")]},0).tone("F","F"),"focus");
+  const h=stickerChange(scene,0,"F","F","dim",[33,27]);
+  h.before="built";
+  const entry=revision(scene,{...scene,voice:"短く"},[h],"");
+  const restored=readPacket(JSON.stringify({format:version,changes:[entry]}),new Map([[scene.id,scene]]));
+  assert.deepEqual(restored.get(scene.id).highlights,[]);
+  assert.equal(restored.get(scene.id).fields.voice.after,"短く");
+});

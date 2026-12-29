@@ -18,7 +18,7 @@ export function stage(scene,i){
   function tone(position,face){
     const key=position+":"+face;
     if(attention.bright.includes(key))return "focus";
-    return position===face || assembled.has(key)?"built":"dim";
+    return assembled.has(key)?"built":"dim";
   }
   return {cube,move,attention,assembled,tone};
 }
@@ -68,9 +68,17 @@ export function readPacket(raw,scenes){
       text[key]=entry.fields[key].after;
     }
     const highlights=entry.highlights.map(h=>stickerChange(scene,h.at,h.position,h.face,h.after,h.camera));
+    // Older drafts kept every center at built. Rebase only that default,
+    // still checking the original board, sticker and all edited text.
+    highlights.forEach((h,i)=>{
+      const saved=entry.highlights[i];
+      if(h.position===h.face && h.before==="dim" && saved.before==="built")saved.before=h.before;
+    });
     const check=revision(scene,text,highlights,entry.note);
     if(!check||JSON.stringify(check)!==JSON.stringify(entry))throw Error("Original changed");
-    out.set(entry.id,check);
+    const remaining=highlights.filter(h=>h.before!==h.after);
+    const change=revision(scene,text,remaining,entry.note);
+    if(change)out.set(entry.id,change);
   }
   return out;
 }

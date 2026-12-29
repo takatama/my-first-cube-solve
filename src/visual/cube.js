@@ -167,7 +167,7 @@ function drawCube(c,{matte,dimOthers,keepMatches,assembled,onSticker,camera:[yaw
         if(cue && !ringHere && !position.includes(token[0]) && !(attention?.keepRingsLit && attention.pairRings.includes(position+":"+face)))shade+=(1-shade)*.41*cue;
         // The current target stays brightest. Keep the built area readable
         // behind it, including during the lead-in arrows of the next move.
-        if(assembled && (position===face || assembled.has(position+":"+face))){
+        if(assembled?.has(position+":"+face)){
           shade=Math.min(shade,lighting+.085);
         }
         if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);

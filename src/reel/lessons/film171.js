@@ -8,9 +8,9 @@ import {storyMusic} from "../music.js";
 
 const milestones=[10,20,32,40,46,54,64,80,89];
 const comparisons=[
-  {after:38,sides:[30,38],task:"ペアを作るとき",title:"下の角と同じ側"},
-  {after:40,sides:[40,32],task:"ペアを入れるとき",title:"手前の白と同じ側"},
-  {after:54,sides:[54,49],task:"中段の黄色を上げるとき",title:"黄色と同じ側"}
+  {sides:[30,38],task:"ペアを作るとき",title:"下の角と同じ側"},
+  {sides:[40,32],task:"ペアを入れるとき",title:"手前の白と同じ側"},
+  {sides:[54,49],task:"中段の黄色を上げるとき",title:"黄色と同じ側"}
 ];
 
 // One tick per quarter second. Keep spoken placeholders independent of the
@@ -18,7 +18,8 @@ const comparisons=[
 function score(edits){
   const taught=new Set(),windows=[];
   let board=cube171,tick=0,previous;
-  const actions=script171.map(row=>{
+  const pending=new Set(comparisons);
+  const actions=script171.map((row,index)=>{
     const {number:n,tokens}=row;
     const moves=sequence(board,tokens),shot=shotView(row,board,moves);
     const display=edits?.get("c"+n)?.display??{};
@@ -39,7 +40,10 @@ function score(edits){
       cursor+=hand?(slow?4:1):n===63?2:Math.max(turn,Math.ceil(shot.moveMs/250));
       return [at,cursor];
     });
-    const comparison=comparisons.find(c=>c.after===n);
+    // Freeze the prepared board just before the first example of each choice.
+    const next=script171[index+1];
+    const comparison=[...pending].find(c=>c.sides.includes(next?.number));
+    if(comparison)pending.delete(comparison);
     windows.push([tick,...times]);
     const hold=row.reveal!=null?9:milestones.includes(n)?7:row.follow?5:3;
     tick+=Math.max(cursor+hold,pan+reading+3,Math.ceil((display.title??row.title).length*.52)+2,n===90?16:0);

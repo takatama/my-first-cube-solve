@@ -106,8 +106,16 @@ test("171 inherits Midnight on every landing, comparison, beat and finish",async
       assert.equal(state.rhythm.age,m.hand.beat+.5);
     }
   }
-  for(const n of [38,40,54]){
-    const t=scene(n).reviewAt;
+  const guides=film.scenes.filter(s=>s.comparison);
+  assert.deepEqual(guides.map(s=>s.comparison.task),["ペアを作るとき","ペアを入れるとき","中段の黄色を上げるとき"]);
+  for(const guide of guides){
+    const t=guide.reviewAt;
+    const first=film.scenes.find(s=>guide.comparison.sides.includes(s.number));
+    assert.ok(t>=guide.landing);
+    assert.equal(t+2.5,first.start);
+    assert.ok(first.start<first.moves[0].at);
+    assert.equal(at(t).cube.key,first.board.key);
+    assert.equal(film.frame(first.start).aside,false);
     assert.ok(film.frame(t).aside);
     const sides=at(t+1.1).review.sides;
     assert.deepEqual(sides.map(s=>s.camera[0]),[-34,34]);

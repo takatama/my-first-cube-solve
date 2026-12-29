@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {cube171,script171} from "../src/reel/lessons/script171.js";
 import {sequence} from "../src/engine/hands.js";
-import {moveGeometry,stickerGeometry} from "../src/engine/cube.js";
+import {IS,MIRIS,moveGeometry,stickerGeometry} from "../src/engine/cube.js";
 import {stage} from "../script/revisions.js";
 import {loadFilm} from "../src/reel/film.js";
 import {withBrowser} from "./harness/browser.js";
@@ -119,6 +119,12 @@ test("171 inherits Midnight on every landing, comparison, beat and finish",async
     assert.ok(film.frame(t).aside);
     const sides=at(t+1.1).review.sides;
     assert.deepEqual(sides.map(s=>s.camera[0]),[-34,34]);
+    // Sample the actual left and right windows at the midpoint of each beat.
+    for(let beat=0;beat<4;beat++){
+      const windows=at(t+.75+(beat+.5)/4).review.sides;
+      assert.deepEqual(windows.map(side=>side.token),[MIRIS[beat],IS[beat]],
+        guide.comparison.task+" beat "+(beat+1));
+    }
     assert.ok(sides.every(s=>s.fraction>0 && s.fraction<1));
     assert.equal(at(t).cube.key,at(t+2.3).cube.key);
   }

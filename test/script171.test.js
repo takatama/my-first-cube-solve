@@ -12,7 +12,7 @@ test("the read-through reaches seven real milestones and keeps one grip after wh
   let n=0;
   for(const [i,step] of STEPS.entries()){
     for(const row of script171.filter(r=>r.step===i+1)){
-      assert.doesNotMatch(row.title+row.voice,/です|ます|ピース|スロット|エッジ|コーナー|センタ(?!ー)/);
+      assert.doesNotMatch(row.title+row.voice,/です|ます|ピース|スロット|エッジ|コーナー|センタ(?!ー)|組/);
       for(const p of row.focus)assert.ok(boards[n].locate(p),p);
       n+=row.tokens.length;
     }
@@ -66,4 +66,28 @@ test("read-through opens at the false finish and replays the four turns on a pho
     await advance(6,3200);
     assert.notEqual(await pixels(),before);
   });
+});
+
+test("the split pair comes out one column at a time without changing the first pair",()=>{
+  const {cube,tokens}=script171[33].example(boards[32]);
+  const locations=b=>["BO","BOW"].map(p=>b.locate(p));
+  assert.deepEqual(locations(cube),["FR","DLF"]);
+  const first=cube.apply(tokens.slice(0,4));
+  assert.deepEqual(locations(first),["UB","DLF"]);
+  assert.deepEqual(locations(first.turn(tokens[4])),["UL","DFR"]);
+  const both=cube.apply(tokens);
+  assert.deepEqual(locations(both),["UL","UFR"]);
+  assert.ok(workSlots(both).find(s=>s.id==="GO").solved);
+  assert.deepEqual(locations(boards[36]),["UB","UFR"]);
+});
+
+test("the third pair stops only when the tracked white sticker faces down at a four-turn boundary",()=>{
+  const row=script171[41];
+  assert.equal(row.follow,"W");
+  assert.match(row.voice,/白が下を向くまで/);
+  assert.doesNotMatch(row.title+row.voice,/[0-9０-９一二三四]+[回組]/);
+  for(let n=4;n<=row.tokens.length;n+=4){
+    const b=boards[53+n],p=b.locate("BRW");
+    assert.equal(p.includes("D") && b.sticker(p,"D")==="W",n===row.tokens.length);
+  }
 });

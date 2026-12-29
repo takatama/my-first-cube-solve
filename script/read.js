@@ -1,3 +1,4 @@
+import {camera,initialView} from "./view.js";
 import {script171,cube171} from "../src/reel/lessons/script171.js";
 import {sequence} from "../src/engine/hands.js";
 import {ease} from "../src/visual/ease.js";
@@ -38,11 +39,7 @@ function addCard(row,start,number,example=false){
     <h3></h3><p></p><aside></aside><code>${tokens.join(" ")}</code></div>`;
   main.append(card);
   const canvas=card.querySelector("canvas");
-  const camera=[[33,27],[-33,27],[33,-27],[-33,-27],[147,27],[-147,27],[147,-27],[-147,-27]];
-  const pos=focus.length?start.locate(focus[0]):"";
-  let view=(pos.includes("B")?4:0)+(pos.includes("L")?1:0)+(pos.includes("D")?2:0);
-  if(moves[0]?.hand)view=(moves[0].hand.left?1:0)+(step>=6?2:0);
-  if(step===5 || tokens[0]==="F2")view=0;
+  let view=initialView(row,start,moves);
   let id,position=0,manual=false,lights=[];
   const angle=()=>follow&&!manual?[33,27-54*ease(position-moves.length+1)]:camera[view];
   const draw=()=>paint(canvas,scene,position,angle(),lights);

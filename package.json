@@ -13,7 +13,8 @@
     "test": "node --test test/*.test.js",
     "test:reel": "node --test test/reel.test.js",
     "check:midnight": "node scripts/check-midnight.mjs",
-    "harness": "npm test && npm run build",
+    "review:script": "node scripts/review-script.mjs",
+    "harness": "npm test && npm run review:script && npm run build",
     "export:reel": "node scripts/export-reel.js"
   },
   "devDependencies": {

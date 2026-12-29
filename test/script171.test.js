@@ -13,7 +13,7 @@ test("the read-through reaches seven real milestones and keeps one grip after wh
   for(const [i,step] of STEPS.entries()){
     for(const row of script171.filter(r=>r.step===i+1)){
       assert.doesNotMatch(row.title+row.voice,/です|ます|ピース|スロット|エッジ|コーナー|センタ(?!ー)|組/);
-      for(const p of row.focus)assert.ok(boards[n].locate(p),p);
+      for(const p of row.focus)assert.ok(p.length===1?"UDFBRL".split("").some(f=>boards[n].center(f)===p):boards[n].locate(p),p);
       n+=row.tokens.length;
     }
     assert.ok(step.end(boards[n],"GR"),step.id);
@@ -90,4 +90,67 @@ test("the third pair stops only when the tracked white sticker faces down at a f
     const b=boards[53+n],p=b.locate("BRW");
     assert.equal(p.includes("D") && b.sticker(p,"D")==="W",n===row.tokens.length);
   }
+});
+
+test("the second petal stays in view until it lands and the separate underside example rejoins the flower",async()=>{
+  const {review}=await import("../scripts/learner-review.js");
+  const cards=review(script171,cube171);
+  for(const c of cards.slice(3,6)){
+    assert.deepEqual(c.focus,["BW"]);
+    assert.equal(c.ring,"W");
+    assert.equal(c.view,1);
+    assert.deepEqual(c.findings,[]);
+  }
+  assert.equal(cards[3].start.sticker("DF","F"),"W");
+  assert.equal(cards[4].start.sticker("LF","F"),"W");
+  assert.equal(cards[5].end.sticker("UL","U"),"W");
+  const {cube,tokens}=cards[9].example(cards[9].start);
+  assert.equal(cube.sticker("DL","D"),"W");
+  assert.notEqual(cube.sticker("UL","U"),"W");
+  assert.equal(cube.turn(tokens[0]).sticker("LF","F"),"W");
+  assert.equal(cube.apply(tokens).key,cards[10].start.key);
+});
+
+test("the first pair is taught before exceptions, and alternatives use real boards",async()=>{
+  const {review}=await import("../scripts/learner-review.js");
+  const cards=review(script171,cube171);
+  assert.deepEqual(cards[20].focus,["G","O"]);
+  assert.deepEqual(cards[21].focus,["GOW"]);
+  const c=cards[31],example=c.example(c.start);
+  assert.equal(c.shownPair,true);
+  assert.ok(example.cube.isSolved("DLF"));
+  assert.equal(example.cube.locate("GO"),"UF");
+  assert.equal(example.cube.apply(example.tokens).key,cards[30].start.key);
+  assert.deepEqual(review([{...example,step:3}],example.cube,c.shownPair)[0].findings,[]);
+  const last=cards[82].example();
+  assert.deepEqual(CORNERS.filter(p=>!last.cube.isSolved(p)).sort(),["DFR","DLF"]);
+  for(const p of last.focus)assert.ok(last.cube.locate(p).includes("D"));
+  assert.deepEqual(cards.flatMap(c=>c.findings).filter(([r])=>["action","branch","prerequisite"].includes(r)),[]);
+});
+
+test("a phone can follow the second petal and look around a stationary board",async()=>{
+  await withBrowser(async({cdp,navigate,evaluate,tap,advance})=>{
+    await cdp.send("Emulation.setDeviceMetricsOverride",{width:375,height:774,deviceScaleFactor:1,mobile:true});
+    await navigate("script/#c4","#c90");
+    const pixels=id=>evaluate(`document.querySelector("#c${id} canvas").toDataURL()`);
+    await tap("#c4 figure button");
+    await advance(6,1000);
+    assert.ok(await pixels(4)===await pixels(5));
+    assert.ok(await pixels(5)===await pixels(6));
+    assert.equal(await evaluate('document.querySelector("#c10-example").closest("details").open'),false);
+    await navigate("script/?demo#c10-example","#c90");
+    assert.equal(await evaluate('document.querySelector("#c10-example").closest("details").open'),true);
+    for(const n of [56,81]){
+      await evaluate(`document.querySelector("#c${n}").scrollIntoView()`);
+      const before=await pixels(n);
+      await tap("#c"+n+" figure button:last-child");
+      await tap("#c"+n+" figure button");
+      await advance(8,1800);
+      const after=await pixels(n);
+      assert.ok(after!==before);
+      await tap("#c"+n+" figure button");
+      await advance(8,1800);
+      assert.ok(await pixels(n)===after);
+    }
+  });
 });

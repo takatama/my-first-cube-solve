@@ -4,7 +4,7 @@ import {camera,initialView} from "../script/view.js";
 
 // Only use information exposed so far for prerequisites. A single card of
 // lookahead detects a return to an earlier target or the opposite view.
-export function review(rows,start){
+export function review(rows,start,shownPair=false){
   const cards=rows.map((row,i)=>{
     const moves=sequence(start,row.tokens),end=moves.at(-1)?.after??start;
     const pitch=camera[initialView(row,start,moves)][1];
@@ -12,7 +12,6 @@ export function review(rows,start){
     start=end;
     return card;
   });
-  let shownPair=false;
   for(const [i,c] of cards.entries()){
     const prev=cards[i-1],next=cards[i+1];
     const {step,title,voice,tokens,focus,findings,start,end}=c;
@@ -31,6 +30,7 @@ export function review(rows,start){
       const before=workSlots(start).filter(s=>s.solved).map(s=>s.id);
       if(workSlots(end).some(s=>s.solved&&!before.includes(s.id)))shownPair=true;
     }
+    c.shownPair=shownPair;
     if(step===6 && /上の角に黄色があれ/.test(text) && !start.piece("UFR").includes("Y"))
       findings.push(["branch","右手前の上の角に黄色がない。見本の判断を先にできる？"]);
     if(step===7 && /同じ面にあれ/.test(text)){

@@ -19,7 +19,7 @@ article:target{border-top:2px solid #ffad66}
 canvas{width:100%;display:block;max-width:196px}
 button{background:#263750;color:white;font:inherit;font-size:13px;border:0;border-radius:18px;padding:6px 12px;cursor:pointer}
 figure{margin:0;text-align:center}code{display:block;color:#ffbd85;white-space:normal;font-size:13px;line-height:1.55;margin-top:6px}
-summary{cursor:pointer;margin:14px 0}em{color:#a7b2c3;font-style:normal}
+details:has(article)>summary{color:#ffbd85}summary{cursor:pointer;margin:14px 0}em{color:#a7b2c3;font-style:normal}
 @media(max-width:600px){article{grid-template-columns:105px 1fr;gap:10px}button{font-size:12px;padding:5px 8px}main{padding:12px}h3{font-size:17px}p{font-size:15px}figure button{margin-bottom:4px}nav{gap:0}}
 @media print{body,aside,small,a,code,em{background:white;color:black}nav,button{display:none}article{break-inside:avoid;grid-template-columns:125px 1fr}h2{break-after:avoid}}
 article>div{min-width:0;overflow-wrap:anywhere}article :is(h3,p,aside){white-space:pre-line}figure canvas{cursor:pointer}

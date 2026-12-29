@@ -16,7 +16,7 @@ for(const c of cards){
   print(c,c.id);
   if(c.example){
     const example=c.example(c.start);
-    print(review([{...example,step:c.step}],example.cube)[0],c.id+"-example");
+    print(review([{...example,step:c.step}],example.cube,c.shownPair)[0],c.id+"-example");
   }
 }
 console.log(`本編${cards.length}場面、別例${cards.filter(c=>c.example).length}場面。初心者レビューの確認候補 ${count}件（自動判定の合否とは別）`);

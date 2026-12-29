@@ -147,6 +147,8 @@ export function editor(scenes){
       jump.textContent=s.label+"　"+s.title;
       const visit=h=>{
         share.close();
+        const panel=$(s.id).closest("details");
+        if(panel)panel.open=true;
         $(s.id).scrollIntoView();
         open(s,!!h,h?.at,h?.camera);
       };

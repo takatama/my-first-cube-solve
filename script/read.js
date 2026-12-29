@@ -24,29 +24,49 @@ for(const [index,row] of script171.entries()){
   count+=tokens.length;
 }
 const edits=editor(scenes);
-if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
+function jump(){
+  const card=document.getElementById(location.hash.slice(1));
+  if(card?.closest("details"))card.closest("details").open=true;
+  card?.scrollIntoView();
+}
+if(location.hash)jump();
+window.addEventListener("hashchange",jump);
 
 function addCard(row,start,number,example=false){
-  const {step,tokens,focus,follow}=row;
+  const {step,tokens,follow,endView}=row;
+  const panOnly=!tokens.length && endView!=null;
   const moves=sequence(start,tokens);
   const card=document.createElement("article");
   card.id="c"+number+(example?"-example":"");
   const range=example?"別例":moves.length?(moves.length===1?count+1:(count+1)+"–"+(count+moves.length))+"手目":count+"手後";
   const label=step+" ／ "+number+(example?"　別例":"");
   card.innerHTML=`<figure><canvas width="400" height="400" aria-label="ハイライトを編集"></canvas>
-    ${moves.length?'<button>動かす</button> ':''}<button>視点</button></figure>
+    ${panOnly?'<button>見渡す</button> ':moves.length?'<button>動かす</button> ':''}<button>視点</button></figure>
     <div><button class="edit">編集</button><a href="#${card.id}"><small>${step} ／ ${number}　·　${range}</small></a>
     <h3></h3><p></p><aside></aside><code>${tokens.join(" ")}</code></div>`;
-  main.append(card);
+  if(example){
+    const panel=document.createElement("details"),summary=document.createElement("summary");
+    panel.append(summary,card);
+    main.append(panel);
+  }else main.append(card);
   const canvas=card.querySelector("canvas");
   let view=initialView(row,start,moves);
   let id,position=0,manual=false,lights=[];
-  const angle=()=>follow&&!manual?[33,27-54*ease(position-moves.length+1)]:camera[view];
+  let pan=0;
+  function angle(){
+    const from=camera[view];
+    if(manual)return from;
+    if(follow)return [33,27-54*ease(position-moves.length+1)];
+    if(endView==null)return from;
+    const t=ease(panOnly?pan:position/moves.length);
+    return from.map((v,i)=>v+(camera[endView][i]-v)*t);
+  }
   const draw=()=>paint(canvas,scene,position,angle(),lights);
   const scene={...row,start,moves,label,id:card.id,refresh(change,at){
     if(at!=null){cancelAnimationFrame(id);position=at}
     const value=k=>change?.fields[k]?.after??row[k];
     card.querySelector("h3").textContent=value("title");
+    if(example)card.previousElementSibling.textContent="別例　"+value("title");
     const speech=card.querySelector("p");
     speech.textContent=value("voice")||"声を休む";
     speech.style.color=value("voice")?"":"#a7b2c3";
@@ -66,13 +86,16 @@ function addCard(row,start,number,example=false){
   card.querySelector(".edit").onclick=()=>open(false);
   const buttons=card.querySelectorAll("figure button");
   buttons[buttons.length-1].onclick=()=>{manual=true;view=(view+1)%camera.length;draw()};
-  if(moves.length)buttons[0].onclick=()=>{
+  const moveMs=endView!=null && Math.abs(camera[view][0]-camera[endView][0])>90?1600:moves.length>4?370:680;
+  if(moves.length||panOnly)buttons[0].onclick=()=>{
     cancelAnimationFrame(id);
+    if(panOnly){manual=false;view=initialView(row,start,moves)}
     const begin=performance.now();
     function tick(now){
-      position=Math.min(moves.length,Math.max(0,(now-begin)/(moves.length>4?370:680)));
+      pan=Math.min(1,Math.max(0,(now-begin)/1500));
+      position=Math.min(moves.length,Math.max(0,(now-begin)/moveMs));
       draw();
-      if(position<moves.length)id=requestAnimationFrame(tick);
+      if(panOnly?pan<1:position<moves.length)id=requestAnimationFrame(tick);
     }
     tick(begin);
   };

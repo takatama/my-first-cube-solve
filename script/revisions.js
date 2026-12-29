@@ -12,6 +12,7 @@ export function stage(scene,i){
   const cube=move?.before??moves.at(-1)?.after??start;
   const assembled=progressAt({cube,scene,i,move,done:!move});
   const attention=pieceAttention(cube,focus);
+  attention.destinations=scene.destinations;
   // Keep the full-board reveals. During instruction the same completed
   // stickers as in the 168-move lesson stay lit under the current focus.
   if(!focus.length)attention.bright=stickerGeometry.map(s=>s.position+":"+s.face);
@@ -29,9 +30,10 @@ export function paint(canvas,scene,position,camera,edits,onSticker){
   const ctx=canvas.getContext("2d"),half=canvas.width/2;
   ctx.setTransform(half/235,0,0,half/235,half,half);
   ctx.clearRect(-240,-240,480,480);
-  drawCube(ctx,{cube,camera,matte:"D1d",token:move?.token,assembled,attention,emphasis:.88,
-    fraction:ease((position%1-.15)/.8),onSticker,
-    ring:scene.follow?{pieces:scene.focus,color:scene.follow}:null},0);
+  const fraction=ease((position%1-.15)/.8);
+  drawCube(ctx,{cube,camera,matte:"D1d",token:fraction?move?.token:undefined,assembled,attention,emphasis:.88,
+    fraction,onSticker,
+    ring:scene.follow||scene.ring?{pieces:scene.ringAll?scene.focus:scene.focus.slice(0,1),color:scene.follow||scene.ring}:null},0);
 }
 
 export function stickerChange(scene,at,position,face,after,camera){

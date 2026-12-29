@@ -15,3 +15,9 @@ export function tourAngle(t){
   const first=ease((t-.13)/.27),second=ease((t-.55)/.3);
   return [-147-66*first-114*second,27];
 }
+
+// Hold on the result of the first hand, then give the regrip its own beat.
+export function splitPosition(ms){
+  const hand=t=>Math.max(0,Math.min(4,t/370));
+  return hand(ms)+Math.max(0,Math.min(1,(ms-2380)/900))+hand(ms-3950);
+}

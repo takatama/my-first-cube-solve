@@ -61,11 +61,12 @@ function pairCues(cube,scene,reference,attention,assembled){
   if(destination)attention.destinations=outlines(target.edge,destination==="above");
 }
 
-export function stage(scene,i){
+export function stage(scene,i,preview=scene.preview && i===0){
   const {moves,start,step,focus}=scene,move=moves[i];
   const cube=move?.before??moves.at(-1)?.after??start;
   const assembled=progressAt({cube,scene,i,move,done:!move});
-  const attention=pieceAttention(cube,focus);
+  const active=preview?[]:scene.split && move?[focus[i<4?0:1]]:focus;
+  const attention=pieceAttention(cube,active);
   if(step<=2)flowerCues(cube,step,focus,move,attention,assembled);
   attention.destinations=scene.destinations;
   if(scene.tour)assembled.clear();
@@ -79,12 +80,14 @@ export function stage(scene,i){
     if(attention.bright.includes(key))return "focus";
     return assembled.has(key)?"built":"dim";
   }
+  if(scene.preview && !preview)attention.destinations=[];
   return {cube,move,attention,assembled,tone};
 }
 
 export function paint(canvas,scene,position,camera,edits,onSticker){
-  const i=Math.floor(position),{cube,move,attention,assembled}=stage(scene,i);
+  const i=Math.floor(position),{cube,move,attention,assembled}=stage(scene,i,scene.preview && position===0);
   if(scene.destination==="above" && position>0)attention.destinations=[];
+  if(scene.preview && camera[0]<90)attention.destinations=[];
   if(scene.tour){
     const yaw=(camera[0]%360+360)%360;
     const edge=["FR","RB","BL"][Math.floor(yaw/90)];
@@ -95,9 +98,10 @@ export function paint(canvas,scene,position,camera,edits,onSticker){
   ctx.setTransform(half/235,0,0,half/235,half,half);
   ctx.clearRect(-240,-240,480,480);
   const fraction=ease((position%1-.15)/.8);
+  const ring=scene.split && i>=4?{pieces:[scene.focus[1]],color:"W"}:
+    scene.follow||scene.ring?{pieces:scene.ringAll?scene.focus:scene.focus.slice(0,1),color:scene.follow||scene.ring}:null;
   drawCube(ctx,{cube,camera,matte:"D1d",token:fraction?move?.token:undefined,assembled,attention,emphasis:.88,
-    fraction,onSticker,
-    ring:scene.follow||scene.ring?{pieces:scene.ringAll?scene.focus:scene.focus.slice(0,1),color:scene.follow||scene.ring}:null},0);
+    fraction,onSticker,ring},0);
 }
 
 export function stickerChange(scene,at,position,face,after,camera){

@@ -1,4 +1,4 @@
-import {camera,initialView,tourAngle} from "./view.js";
+import {camera,initialView,tourAngle,splitPosition} from "./view.js";
 import {script171,cube171} from "../src/reel/lessons/script171.js";
 import {sequence} from "../src/engine/hands.js";
 import {ease} from "../src/visual/ease.js";
@@ -59,14 +59,24 @@ function addCard(row,start,number,example=false){
     const from=camera[view];
     if(manual)return from;
     if(row.tour)return tourAngle(pan);
+    if(row.split){
+      const lookLeft=ease(position-3),back=ease(position-5);
+      return [33-66*(lookLeft-back),27];
+    }
     if(follow)return [33,27-54*ease(position-moves.length+1)];
     if(endView==null)return from;
-    const t=ease(panOnly?pan:position/moves.length);
+    const t=ease(panOnly||row.preview?pan:position/moves.length);
     return from.map((v,i)=>v+(camera[endView][i]-v)*t);
   }
-  const draw=()=>paint(canvas,scene,position,angle(),lights);
+  const cue=document.createElement("small");
+  if(row.preview||row.split)card.querySelector("figure").append(cue);
+  function draw(){
+    if(row.preview)cue.textContent=position===0?(pan<.5?"行き先":"正面に戻る"):position<1?"持ち替え":"取り出す場所";
+    if(row.split)cue.textContent=position<4?"辺を上げる":position<5?"角を右手前へ":position<9?"角を上げる":"２つとも上段";
+    paint(canvas,scene,position,angle(),lights);
+  }
   const scene={...row,start,moves,label:label+(example?"　別例":""),id:card.id,refresh(change,at){
-    if(at!=null){cancelAnimationFrame(id);position=at}
+    if(at!=null){cancelAnimationFrame(id);position=at;if(row.preview)pan=at}
     const value=k=>change?.fields[k]?.after??row[k];
     card.querySelector("h3").textContent=value("title");
     if(example)card.previousElementSibling.textContent="別例　"+value("title");
@@ -92,11 +102,13 @@ function addCard(row,start,number,example=false){
   const moveMs=endView!=null && Math.abs(camera[view][0]-camera[endView][0])>90?1600:moves.length>4?370:680;
   if(moves.length||panOnly)buttons[0].onclick=()=>{
     cancelAnimationFrame(id);
-    if(panOnly){manual=false;view=initialView(row,start,moves)}
+    if(panOnly||row.preview||row.split){manual=false;view=initialView(row,start,moves)}
     const begin=performance.now();
     function tick(now){
-      pan=Math.min(1,Math.max(0,(now-begin)/(row.tour?3300:1500)));
-      position=Math.min(moves.length,Math.max(0,(now-begin)/moveMs));
+      const ms=Math.max(0,now-begin);
+      pan=row.preview?Math.max(0,Math.min(1,(ms-850)/1250)):Math.min(1,ms/(row.tour?3300:1500));
+      const elapsed=row.preview?Math.max(0,ms-2400):ms;
+      position=row.split?splitPosition(ms):Math.min(moves.length,elapsed/moveMs);
       draw();
       if(panOnly?pan<1:position<moves.length)id=requestAnimationFrame(tick);
     }

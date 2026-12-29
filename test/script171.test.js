@@ -172,3 +172,37 @@ test("the three destinations lead to the selected slot without moving the cube o
   assert.ok(boards[21].isSolved("DFR"));
   assert.equal(boards[21].locate("GO"),"UR");
 });
+
+test("show where the pair belongs before pointing to its actual pieces, and keep the extra hand in the example",async()=>{
+  const {stage}=await import("../script/revisions.js");
+  const {review}=await import("../scripts/learner-review.js");
+  const cards=review(script171,cube171);
+  const prep=cards.find(c=>c.number===33),lift=cards.find(c=>c.number===34);
+  const {sequence}=await import("../src/engine/hands.js");
+  prep.moves=sequence(prep.start,prep.tokens);
+  const target=stage(prep,0);
+  assert.deepEqual(target.attention.destinations,["RB:R","DRB:R","RB:B","DRB:B"]);
+  assert.equal(target.tone("BL","B"),"dim");
+  assert.equal(target.tone("DBL","L"),"dim");
+  const ready=stage(prep,1);
+  assert.deepEqual(ready.attention.destinations,[]);
+  assert.equal(ready.tone("FR","F"),"focus");
+  assert.equal(ready.tone("DFR","R"),"focus");
+  assert.equal(ready.cube.key,lift.start.key);
+  assert.equal(lift.tokens.length,4);
+  assert.doesNotMatch(lift.title+lift.voice+lift.shot,/別の列|ずつ|もう一度/);
+  assert.doesNotMatch(script171.map(r=>r.voice).join(""),/[１1一][か箇ヶ]所ずつ/);
+  const alt=lift.example(lift.start);
+  assert.match(alt.voice,/辺.*角.*持ち替え.*もう一度.*右の４手/);
+  const demo={...alt,step:3,start:alt.cube,moves:sequence(alt.cube,alt.tokens)};
+  assert.equal(stage(demo,0).tone("DLF","L"),"dim");
+  assert.equal(stage(demo,4).tone("DLF","L"),"focus");
+  assert.equal(stage(demo,5).tone("DFR","F"),"focus");
+  assert.equal(stage(demo,9).tone("UL","U"),"focus");
+});
+
+test("the split demonstration pauses on each side of the regrip",async()=>{
+  const {splitPosition}=await import("../script/view.js");
+  assert.deepEqual([0,1480,2000,2380,2830,3280,3800,3950,5430,6000].map(splitPosition),
+    [0,4,4,4,4.5,5,5,5,9,9]);
+});

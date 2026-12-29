@@ -22,14 +22,72 @@ figure{margin:0;text-align:center}code{display:block;color:#ffbd85;white-space:n
 summary{cursor:pointer;margin:14px 0}em{color:#a7b2c3;font-style:normal}
 @media(max-width:600px){article{grid-template-columns:105px 1fr;gap:10px}button{font-size:12px;padding:5px 8px}main{padding:12px}h3{font-size:17px}p{font-size:15px}figure button{margin-bottom:4px}nav{gap:0}}
 @media print{body,aside,small,a,code,em{background:white;color:black}nav,button{display:none}article{break-inside:avoid;grid-template-columns:125px 1fr}h2{break-after:avoid}}
+article>div{min-width:0;overflow-wrap:anywhere}article :is(h3,p,aside){white-space:pre-line}figure canvas{cursor:pointer}
+article>div>a{display:inline-block}
+article>div>button{float:right;margin-left:6px}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],button.primary{background:#52edff;color:#101829;font-weight:bold}
+button.changed,.changed small,#review{color:#ffbd85}
+dialog{background:#172337;color:inherit;border:1px solid #3c516e;border-radius:20px;width:min(480px,96%);padding:0;max-height:94dvh}
+dialog::backdrop{background:#030a17c9}
+body:has(dialog[open]){overflow:hidden}
+dialog section{padding:0 16px 16px}
+.bar{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.topbar{padding:12px 16px;background:#172337;position:sticky;top:0;z-index:1}
+dialog button{font-size:14px;padding:8px 12px;min-height:40px}
+.tabs{margin-bottom:10px}
+.tabs button,.tools button{flex:1}
+label{display:block;font-size:14px;color:#b8c7dc;margin-top:8px}
+[hidden]{display:none!important}
+textarea{display:block;width:100%;resize:vertical;background:#0e192b;color:white;border:1px solid #44546d;border-radius:9px;font:16px/1.5 system-ui;padding:9px}
+textarea:focus{outline:2px solid #52edff}
+.before,.delta{color:#ffbd85;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#board{max-width:min(100%,36dvh);margin:auto;touch-action:manipulation}
+#pos,#feedback,#save{font-size:13px;text-align:center}
+#feedback{color:#ffbd85;min-height:24px}
+#scrub{width:100%;accent-color:#52edff}
+#diff{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+#diff>div{border-top:1px solid #44546d;padding:12px 0}
+#diff button{margin-bottom:5px}
+#save{color:#bdd0ea}
+#save.error,#status{color:#ffbd85}
+#share .bar{flex-wrap:wrap}
+@media(max-width:390px){dialog section{padding:0 10px 12px}dialog button{padding:7px 9px;font-size:13px}.tools{gap:3px}}
 </style>
-<nav aria-label="ステップ"><a href="#top">MirIS</a></nav>
+<nav aria-label="ステップ"><a href="#top">MirIS</a><button id="review">変更 0</button></nav>
 <main>
 <header id="top"><small>MirIS　/　日本語　・　読み合わせ用</small>
 <h1>６面完成までの台本</h1>
 <p>171操作の見本。太字は画面の見出し、本文はナレーション、薄い文字は演出メモ。音声は収録前。</p>
-<aside>「動かす」でその場面だけを再生。「視点」で右・左・奥を上と下から確認できる。3/34 の別例は本編とは独立して再生できる。</aside>
+<aside>「編集」で文章を、キューブをタップすると明暗を直せる。変更はこのブラウザに自動保存。上の「変更」から書き出してチャットに添付しよう。</aside>
 <details><summary>操作記号の読み方</summary>U は上段、D は下段、Dw は下の２段。R・L・F は右・左・手前の面。各面を正面から見て時計回りに90度、' は逆向き、2 は半回転。x と y はキューブ全体の持ち替え。</details></header>
 </main>
+<dialog id="editor" aria-labelledby="sceneLabel">
+<div class="bar topbar"><b id="sceneLabel"></b><span id="save" role="status"></span><button id="close">完了</button></div>
+<section>
+<div class="bar tabs"><button id="textTab">台本</button><button id="lightTab">ハイライト</button></div>
+<div id="words"></div>
+<div id="lights" hidden>
+<div class="bar"><button id="turnView">左右に回す</button><button id="tilt">上下切替</button><button id="original">原案を見る</button></div>
+<canvas width="640" height="640" id="board" aria-label="タップでシールの明暗を修正"></canvas>
+<div id="steps"><div class="bar"><button id="prev">−１手</button><span id="pos"></span><button id="next">＋１手</button></div>
+<input id="scrub" type="range" min="0" aria-label="場面の操作位置"></div>
+<div class="bar tools"><button data-tone="focus">明るく</button><button data-tone="built">中間</button><button data-tone="dim">暗く</button><button data-tone="auto">自動</button></div>
+<div id="feedback" role="status"></div>
+<aside>明暗を選び、シールをタップ。この場面の選んだ手だけに反映。同じ指定を再タップすると自動に戻る。</aside>
+</div>
+<label>意図・共通ルールの提案（任意）<textarea id="note" rows="2" placeholder="例　完成したペアは次の場面でも明るく残したい"></textarea></label>
+<div class="bar"><button id="undo">１つ戻す</button><button id="reset">この場面を原案に戻す</button></div>
+</section></dialog>
+<dialog id="share" aria-labelledby="shareLabel">
+<div class="bar topbar"><b id="shareLabel">変更内容</b><button id="back">閉じる</button></div>
+<section>
+<aside>この端末のこのURLでのみ保存。修正を伝えるには、JSONをチャットに添付するか、コピーした内容を貼り付けてね。新しいURLへ移る前に書き出しておこう。</aside>
+<div class="bar"><button id="download" class="primary">JSON保存</button><button id="copy">コピー</button><button id="load">読み込み</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<p id="status" role="status"></p>
+<textarea hidden id="fallback" readonly aria-label="変更内容のコピー"></textarea>
+<div id="diff"></div>
+</section></dialog>
 <script type="module" src="./read.js"></script>
 </html>

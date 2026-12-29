@@ -1,0 +1,76 @@
+import {pieceAttention,drawCube} from "../src/visual/cube.js";
+import {progressAt} from "../src/visual/progress.js";
+import {ease} from "../src/visual/ease.js";
+import {stickerGeometry} from "../src/engine/cube.js";
+
+export const labels={title:"見出し",voice:"ナレーション",shot:"演出メモ"};
+export const tones={focus:"明るく",built:"中間",dim:"暗く"};
+export const version="miris-script171-v1";
+
+export function stage(scene,i){
+  const {moves,start,step,focus}=scene,move=moves[i];
+  const cube=move?.before??moves.at(-1)?.after??start;
+  const assembled=progressAt({cube,scene,i,move,done:!move});
+  const attention=pieceAttention(cube,focus);
+  // Keep the full-board reveals. During instruction the same completed
+  // stickers as in the 168-move lesson stay lit under the current focus.
+  if(!focus.length)attention.bright=stickerGeometry.map(s=>s.position+":"+s.face);
+  function tone(position,face){
+    const key=position+":"+face;
+    if(attention.bright.includes(key))return "focus";
+    return position===face || assembled.has(key)?"built":"dim";
+  }
+  return {cube,move,attention,assembled,tone};
+}
+
+export function paint(canvas,scene,position,camera,edits,onSticker){
+  const i=Math.floor(position),{cube,move,attention,assembled}=stage(scene,i);
+  attention.overrides=new Map(edits.filter(e=>e.at===i).map(e=>[e.position+":"+e.face,e.after]));
+  const ctx=canvas.getContext("2d"),half=canvas.width/2;
+  ctx.setTransform(half/235,0,0,half/235,half,half);
+  ctx.clearRect(-240,-240,480,480);
+  drawCube(ctx,{cube,camera,matte:"D1d",token:move?.token,assembled,attention,emphasis:.88,
+    fraction:ease((position%1-.15)/.8),onSticker,
+    ring:scene.follow?{pieces:scene.focus,color:scene.follow}:null},0);
+}
+
+export function stickerChange(scene,at,position,face,after,camera){
+  if(!Number.isInteger(at)||at<0||at>scene.moves.length ||
+    !stickerGeometry.some(s=>s.position===position && s.face===face) ||
+    !Object.hasOwn(tones,after) || !Array.isArray(camera)||camera.length!==2||!camera.every(Number.isFinite))
+    throw Error("Invalid sticker");
+  const {cube,tone}=stage(scene,at);
+  return {at,position,face,piece:cube.piece(position),color:cube.sticker(position,face),
+    center:cube.center(face),before:tone(position,face),after,camera,board:cube.key};
+}
+
+export function revision(scene,text,highlights,note){
+  const fields={};
+  for(const name of Object.keys(labels)){
+    if(typeof text[name]!=="string")throw Error("Invalid field");
+    if(text[name]!==scene[name])fields[name]={before:scene[name],after:text[name]};
+  }
+  if(!Object.keys(fields).length&&!highlights.length&&!note)return null;
+  return {id:scene.id,step:scene.step,originalTitle:scene.title,start:scene.start.key,
+    tokens:scene.tokens,focus:scene.focus,fields,highlights,note};
+}
+
+// Never apply an old correction to a different board or a changed source line.
+export function readPacket(raw,scenes){
+  const data=JSON.parse(raw),out=new Map();
+  if(data.format!==version||!Array.isArray(data.changes))throw Error("Invalid format");
+  for(const entry of data.changes){
+    const scene=scenes.get(entry.id);
+    if(!scene||out.has(entry.id)||typeof entry.note!=="string")throw Error("Invalid scene");
+    const text={...scene};
+    for(const key of Object.keys(entry.fields)){
+      if(!Object.hasOwn(labels,key))throw Error("Unknown field");
+      text[key]=entry.fields[key].after;
+    }
+    const highlights=entry.highlights.map(h=>stickerChange(scene,h.at,h.position,h.face,h.after,h.camera));
+    const check=revision(scene,text,highlights,entry.note);
+    if(!check||JSON.stringify(check)!==JSON.stringify(entry))throw Error("Original changed");
+    out.set(entry.id,check);
+  }
+  return out;
+}

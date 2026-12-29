@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {cube171,script171} from "../src/reel/lessons/script171.js";
+import {sequence} from "../src/engine/hands.js";
+import {readPacket,revision,stage,stickerChange,version} from "../script/revisions.js";
+import {withBrowser,until} from "./harness/browser.js";
+
+test("revisions preserve silence, physical stickers and the exact board between four-move sets",()=>{
+  const start=cube171.apply(script171.slice(0,41).flatMap(row=>row.tokens)),row=script171[41];
+  const scene={...row,start,id:"c42",moves:sequence(start,row.tokens)};
+  const scenes=new Map([[scene.id,scene]]);
+  assert.equal(revision(scene,scene,[],""),null);
+  const board=start.apply(row.tokens.slice(0,4));
+  const h=stickerChange(scene,4,"UFR","F","dim",[33,27]);
+  assert.equal(h.board,board.key);
+  assert.equal(h.piece,board.piece("UFR"));
+  assert.equal(h.before,stage(scene,4).tone("UFR","F"));
+  const edit=revision(scene,{...scene,voice:""},[h],"白が下を向くまで");
+  assert.deepEqual(edit.fields.voice,{before:scene.voice,after:""});
+  const read=()=>readPacket(JSON.stringify({format:version,changes:[edit]}),scenes);
+  assert.deepEqual(read().get("c42"),edit);
+  h.board=start.key;
+  assert.throws(read,/Original changed/);
+  h.board=board.key;
+  edit.fields.voice.before="別の文";
+  assert.throws(read,/Original changed/);
+});
+
+test("mobile script edits survive reload and JSON import, with reversible sticker taps",async()=>{
+  await withBrowser(async({cdp,navigate,evaluate,tap})=>{
+    await cdp.send("Emulation.setDeviceMetricsOverride",{width:375,height:774,deviceScaleFactor:1,mobile:true});
+    await navigate("script/#c42","#c90");
+    await tap("#c42 .edit");
+    await evaluate(`for(const [key,v] of [["voice","<短く>"],["note","意図"]]){
+      const el=document.getElementById(key);el.value=v;el.dispatchEvent(new Event("input"))
+    }`);
+    await tap("#lightTab");
+    await tap("[data-tone=dim]");
+    await tap("#board");
+    const saved=()=>evaluate(`localStorage.getItem("${version}")`);
+    const raw=await saved(),edit=JSON.parse(raw).changes[0];
+    assert.equal(edit.note,"意図");
+    assert.equal(edit.fields.voice.after,"<短く>");
+    assert.equal(edit.highlights[0].after,"dim");
+    await tap("#board");
+    assert.equal(JSON.parse(await saved()).changes[0].highlights.length,0);
+    await evaluate('document.querySelector("#undo").click()');
+    assert.equal(await saved(),raw);
+    await navigate("script/?reload#c42","#c90");
+    assert.equal(await evaluate('document.querySelector("#c42 p").textContent'),"<短く>");
+    await evaluate("localStorage.clear()");
+    await navigate("script/?restore#c42","#c90");
+    await tap("#review");
+    await evaluate(`{
+      const file=document.querySelector("#file"),dt=new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(raw)}],"edit.json"));
+      file.files=dt.files;file.dispatchEvent(new Event("change"));
+    }`);
+    await until(async()=>await saved()===raw,"read revision");
+    await tap("#diff button:last-of-type");
+    assert.equal(await evaluate('document.querySelector("#editor").open && !document.querySelector("#lights").hidden'),true);
+  });
+});

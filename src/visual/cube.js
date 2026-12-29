@@ -95,7 +95,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{matte,dimOthers,keepMatches,assembled,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{matte,dimOthers,keepMatches,assembled,onSticker,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const finish=matte?null:stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
@@ -171,6 +171,10 @@ function drawCube(c,{matte,dimOthers,keepMatches,assembled,camera:[yaw,pitch],gu
           shade=Math.min(shade,lighting+.085);
         }
         if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
+        // The script editor picks the same transformed sticker we paint.
+        if(onSticker)onSticker(position,face,c.getTransform());
+        const override=attention?.overrides?.get(position+":"+face);
+        if(override)shade=override==="focus" ? 0 : override==="built" ? lighting+.085 : .62;
         const circled=marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face));
         if(matte && matte!=="D1d"){
           // Follow the same sticker as the ring, even while it turns out of view.

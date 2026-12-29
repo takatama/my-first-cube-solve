@@ -1,14 +1,13 @@
-import {FACES} from "../engine/cube.js";
-import {drawCube,drawRhythm,matteColors} from "../reel/render.js";
+import {drawMove} from "./render.js";
+import {advance} from "./clock.js";
 import {chapters} from "../locales/ja.js";
 import {names} from "./board.js";
-import {describe,plan} from "./plan.js";
+import {describe} from "./plan.js";
 
 const $=id=>document.getElementById(id);
-const ease=x=>x*x*(3-2*x);
 
 export function player(exit,save){
-  const canvas=$("cube"),c=canvas.getContext("2d");
+  const canvas=$("cube");
   let moves,start,index,frame,progress,previous,mode,drag,audio,muted=false,demo;
   function tap(beat,finished){
     if(!audio||muted)return;
@@ -24,39 +23,17 @@ export function player(exit,save){
     else play([392,494,587,784][beat]||330,audio.currentTime);
   }
 
-  function draw(view=[32,24]){
-    const m=moves[index],cube=m?.cube||moves.at(-1)?.after||start;
-    const fraction=ease(Math.max(0,Math.min(1,(progress-.28)/.62)));
-    const bright=[];
-    for(const p of m?.pieces||[]){
-      const location=p.length===1?FACES.find(f=>cube.center(f)===p):cube.locate(p);
-      for(const f of location)bright.push(location+":"+f);
-    }
-    c.setTransform(canvas.width/540,0,0,canvas.height/540,0,0);
-    c.clearRect(0,0,540,540);
-    c.save();
-    c.translate(270,235);
-    drawCube(c,{cube,matte:"D1d",camera:view,token:m?.token,fraction,
-      cue:m&&!drag&&!m.regrip?1-fraction:0,emphasis:drag||m?.regrip?0:.46,
-      attention:bright.length?{bright,columnsOnly:true}:null},0);
-    c.restore();
-    if(m?.hand){
-      c.save();c.translate(0,-318);
-      drawRhythm(c,m.hand.beat+Math.min(1.08,progress*1.1),m.hand.left);
-      c.restore();
-    }else if(m?.regrip){
-      c.font="bold 25px system-ui";
-      c.textAlign="center";
-      c.fillStyle="#ffad66";
-      c.fillText("持ち替え後　上は"+names[m.after.center("U")]+"　手前は"+names[m.after.center("F")],270,501);
-    }else if(!m){
-      Object.values(matteColors).forEach((color,i)=>{
-        c.fillStyle=color;c.beginPath();c.roundRect(159+i*38,474,30,30,6);c.fill();
-      });
-    }
+  const board=()=>moves[index]?.cube||moves.at(-1)?.after||start;
+  function draw(view){
+    drawMove(canvas,board(),moves[index],progress,view);
+  }
+  function celebrate(now){
+    const age=(now-previous)/1000;
+    drawMove(canvas,board(),null,0,undefined,age);
+    if(age<.8)frame=requestAnimationFrame(celebrate);
   }
   function display(){
-    const m=moves[index],cube=m?.cube||moves.at(-1)?.after||start;
+    const m=moves[index],cube=board();
     $("instruction").textContent=m?describe(m.token):"６面そろった！";
     $("grip").textContent="上は"+names[cube.center("U")]+"　手前は"+names[cube.center("F")]+
       (m?.hand?"　／　"+(m.hand.left?"左":"右")+"の４手":"");
@@ -89,15 +66,18 @@ export function player(exit,save){
   }
   function tick(now){
     const m=moves[index];
-    const length=(m.first?1700:1050)+(m.token.endsWith("2")?270:0);
-    progress+=Math.min(100,now-previous)*Number($("speed").value)/length;
+    const next=advance(m,mode,progress,now-previous,Number($("speed").value));
+    progress=next.progress;
     previous=now;
-    if(progress>=1){
-      progress=0;
+    if(next.landed){
       index++;
       tap(m.hand?.beat,index===moves.length);
       if(!demo)save(index);
-      if(mode==="one" || (mode==="group" && m.hand.beat===3) || index===moves.length)return pause();
+      if(index===moves.length){
+        pause();
+        return celebrate(now);
+      }
+      if(next.stop)return pause();
       display();
     }else draw();
     frame=requestAnimationFrame(tick);
@@ -129,6 +109,7 @@ export function player(exit,save){
   };
   canvas.onpointerdown=e=>{
     if(mode)return pause();
+    cancelAnimationFrame(frame);
     canvas.setPointerCapture(e.pointerId);
     drag=[e.clientX,e.clientY];
   };
@@ -137,10 +118,10 @@ export function player(exit,save){
   };
   canvas.onlostpointercapture=()=>{drag=null;draw()};
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode)pause()});
-  return (cube,n,example=false)=>{
+  return (cube,steps,n,example)=>{
     start=cube;
     demo=example;
-    moves=plan(cube);
+    moves=steps;
     $("position").max=moves.length;
     const select=$("chapters");
     select.replaceChildren();
@@ -153,6 +134,6 @@ export function player(exit,save){
       if(id!==moves[i-1]?.chapter)chapter(id,"STEP "+(id+1)+"　"+chapters[id],i);
     });
     chapter(7,"６面完成",moves.length);
-    seek(n==="hand"?moves.findIndex(m=>m.hand):n);
+    seek(n);
   };
 }

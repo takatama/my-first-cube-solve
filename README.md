@@ -12,7 +12,7 @@
 ## 開発
 
 Node.js 22.12以上と Chromium を用意し、`npm ci`、`npm run dev` の順に実行する。
-変更後は `npm run harness` でテストと本番ビルドを実行する。
+変更後は `npm run harness` でテストと本番ビルドを実行する。301秒版を維持する変更では `npm run check:midnight` も実行する（[比較環境](docs/reel.md)）。
 Chromium の場所は環境変数 `CHROMIUM` で指定できる。
 
 [映像の構成と編集方法](docs/reel.md) · [開発とプレビューのルール](AGENTS.md)

@@ -1,4 +1,4 @@
-import {handGroups} from "../engine/hands.js";
+import {sequence} from "../engine/hands.js";
 import {solve} from "../engine/solver.js";
 import {STEPS,finalCornersDone} from "../engine/conditions.js";
 
@@ -18,19 +18,24 @@ export function describe(token){
 
 // Build from physical pieces and action boundaries, independent of the film clock.
 export function plan(start){
+  return compile(start,solve(start).history.map(action=>({
+    chapter:Math.max(0,STEPS.findIndex(s=>s.id===action.step)),
+    reason:action.reason,
+    pieces:action.focus.map(f=>f.piece),
+    tokens:action.operations.map(o=>o.token)
+  })));
+}
+
+export function compile(start,actions){
   const moves=[];
   let cube=start;
-  for(const action of solve(start).history){
-    const {step,reason,operations,focus}=action;
-    const chapter=Math.max(0,STEPS.findIndex(s=>s.id===step));
-    const hands=handGroups(operations.map(o=>o.token));
-    operations.forEach(({token},i)=>{
-      const hand=hands[i];
-      const after=cube.turn(token);
-      moves.push({chapter,reason,token,cube,after,hand,first:i===0,regrip:operations[i].kind==="regrip",
-        pieces:focus.map(f=>f.piece)});
+  for(const {chapter,reason,pieces,tokens} of actions){
+    const turns=sequence(cube,tokens);
+    for(const [i,{before,after,hand,token}] of turns.entries()){
+      moves.push({chapter,reason,token,cube:before,after,hand,first:i===0,
+        regrip:"xyz".includes(token[0]),pieces});
       cube=after;
-    });
+    }
   }
   if(!finalCornersDone(cube))throw Error("完成を確認できませんでした。");
   return moves;

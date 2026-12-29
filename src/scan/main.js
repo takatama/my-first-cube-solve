@@ -1,5 +1,6 @@
+import {plan} from "./plan.js";
 import {Cube} from "../engine/cube.js";
-import {matteColors} from "../reel/render.js";
+import {matteColors} from "../visual/cube.js";
 import {names,colors,tops,readBoard} from "./board.js";
 import {classify} from "./color.js";
 import {camera} from "./camera.js";
@@ -77,10 +78,11 @@ function update(changed=false){
   save();
 }
 const start=player(()=>{$("playback").hidden=true;$("editor").hidden=$("demo").hidden=false;update()},n=>{saved=n;save()});
-function show(cube,index=0,example=false){
+function show(cube,index=0,example=false,prepared){
   close();
   try{
-    start(cube,index,example);
+    const moves=prepared??plan(cube);
+    start(cube,moves,index==="hand"?moves.findIndex(m=>m.hand):index,example);
     $("editor").hidden=$("demo").hidden=true;
     $("playback").hidden=false;
     window.scrollTo(0,0);
@@ -107,4 +109,10 @@ $("reset").onclick=()=>{
   manual=blank();samples=colors.map(()=>null);side=0;paint="G";update(true);
 };
 update();
-if(new URLSearchParams(location.search).get("demo")==="hand")demo("hand");
+const params=new URLSearchParams(location.search);
+if(params.get("demo")==="hand")demo("hand");
+if(params.get("demo")==="168"){
+  const {example168}=await import("./example168.js");
+  const {cube,moves}=example168();
+  show(cube,Number.parseInt(params.get("move"),10)||0,true,moves);
+}

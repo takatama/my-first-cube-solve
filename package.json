@@ -12,6 +12,7 @@
     "build": "vite build",
     "test": "node --test test/*.test.js",
     "test:reel": "node --test test/reel.test.js",
+    "check:midnight": "node scripts/check-midnight.mjs",
     "harness": "npm test && npm run build",
     "export:reel": "node scripts/export-reel.js"
   },

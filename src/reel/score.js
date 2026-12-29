@@ -1,4 +1,6 @@
-import {handGroups} from "../engine/hands.js";
+import {handGroups,sequence} from "../engine/hands.js";
+import {clamp,ease} from "../visual/ease.js";
+export {ease};
 import {Cube} from "../engine/cube.js";
 import {scramble,steps} from "./solution.js";
 
@@ -10,8 +12,6 @@ export const shots=steps[0].concat(steps[1]).map(token=>{
   return {token,cube};
 });
 export const cross=board;
-const clamp=x=>Math.max(0,Math.min(1,x));
-export const ease=x=>clamp(x)**2*(3-2*clamp(x));
 function enterStep(state,from,elapsed,length){
   const mix=ease(elapsed/length);
   state.camera=from.camera.map((v,i)=>v+(state.camera[i]-v)*mix);
@@ -40,14 +40,10 @@ for(const [at,from,to] of [[22,0,16],[32,16,30],[37,30,continuation.length]]){
   sections.push({at,base:cross.apply(continuation.slice(0,from)),moves:continuation.slice(from,to)});
 }
 const beats=sections.flatMap(({at,base,moves})=>{
-  const hands=handGroups(moves);
-  return moves.map((token,i)=>{
-    const hand=hands[i];
-    const before=base;
+  return sequence(base,moves).map(({before,after,token,hand},i)=>{
     const length=at<32 ? .5 : at<37 || [0,13,18].includes(i) ? .25 : .1875;
     const end=at+length;
-    base=base.turn(token);
-    const shot={at,end,token,hand,before,after:base};
+    const shot={at,end,token,hand,before,after};
     at=end;
     return shot;
   });

@@ -1,3 +1,4 @@
+import {editClock} from "./clock.js";
 import {storyGoals} from "./story.js";
 
 // Source seconds in AD. Insert only on a settled board. A turn lands
@@ -16,19 +17,12 @@ function pauses(midnight){
 export function practiceCut(ad,version){
   const midnight=version==="Midnight",short=version==="AF",hook=version==="main" || midnight?0:6;
   const edits=pauses(midnight);
-  const at=t=>edits.reduce((sum,[start,len])=>sum+(start<t?Math.max(start-t,len):0),hook+t);
-  const duration=at(short?26.5:272.5);
+  const {at,source:body,duration}=editClock(short?26.5:272.5,edits,hook);
   function source(time){
     if(hook && time<2)return {time:53,hook:true};
     if(hook && time<3)return {time:53+(time-2)*4,hook:true};
     if(time<hook)return {time:269+time-3,hook:true};
-    let t=time-hook;
-    for(const [start,len] of edits){
-      if(t<start)break;
-      if(t<start+len)return {time:start,paused:true};
-      t-=len;
-    }
-    return {time:Math.min(Math.round(t*1e6)/1e6,short?26.49:272.49)};
+    return body(time);
   }
   const landing=t=>at(ad.landing(t));
   const turns=ad.turns.filter(turn=>landing(turn.end)<duration);
@@ -42,53 +36,6 @@ export function practiceCut(ad,version){
     goals:[...hook?[3]:[],...storyGoals.map(landing).filter(t=>t<duration)],
     breaks:[...hook?[2,2.5]:[],at(22.5)+2.5,at(40)],
     accents:short?[]:[at(173),at(183.5)]};
-}
-
-// Each line is trimmed independently so the four demonstration beats
-// can play in the gaps. Keep the hook and first challenge in both cuts.
-export function practiceTracks(cut,tracks){
-  const {at,duration}=cut;
-  const lines=[
-    ...cut.hook?[[.05,0,1.96],[3.32,2.26,4.6]]:[],
-    [at(18),5.38,8.12],[at(21.6),8.86,12.9],
-    [at(26.7),13.55,17.28],[at(30.5),17.8,21.06],
-    [at(32.5)+.1,21.63,25.99],[at(33.9)+.75,26.68,29.05],
-    [at(91.5),30.87,33.05],[at(95.8),33.62,36.08],
-    [at(101.65),36.65,39.28],[at(106.55),39.88,43.5],
-    [at(147.65),44,47.56],
-    [at(171.5),48.1,50.13],[at(172.5)+.1,50.4,52.55],[at(173)+.1,52.8,54.64],
-    [at(209.25),55.15,60.09],[at(269)+.67,60.62,62.47]
-  ];
-  const cues=lines.filter(([time])=>time<duration).map(([time,from,to])=>({time,from,to}));
-  const result=[[new URL("./practice-ja.wav",import.meta.url),{cues}]];
-  for(const [url,track] of tracks){
-    let lines=track.cues;
-    if(cut.midnight && track.kind==="bridge"){
-      // Join two complete phrases at the original breaths.
-      const [intro]=lines;
-      lines=[{...intro,to:4.1},{...intro,time:intro.time+4.65,from:7.15}];
-    }
-    if(cut.midnight && track.kind==="cross"){
-      // The title gives the condition. Keep “右の４手” after the breath.
-      const [lift,...rest]=lines;
-      lines=[{...lift,from:4.68},...rest];
-    }
-    if(cut.midnight && track.kind==="pickup")lines=lines.slice(0,2);
-    const shifted=lines.map(c=>({...c,time:at(c.time)})).filter(c=>c.time<duration);
-    if(shifted.length)result.push([url,{cues:shifted}]);
-  }
-  if(!cut.short){
-    const guidance=[
-      [87.55,0,2.22],[89,2.61,4.49],
-      [110.9,5.03,7.9],[112.3,8.43,12.1],
-      [115.55,12.62,16.2],
-      [188.25,16.58,18.8]
-    ];
-    result.push([new URL("./pairs-ja.wav",import.meta.url),{
-      cues:guidance.map(([time,from,to])=>({time:at(time),from,to}))
-    }]);
-  }
-  return result;
 }
 
 function mark(s,face,match){

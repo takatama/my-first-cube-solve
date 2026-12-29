@@ -128,8 +128,12 @@ test("scan shows the top center and stops on beat four even after a seek or a pa
     assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth"));
     await tap("#sound");
     await tap("#group");
-    await advance(65,100);
-    assert.equal(await value(),first+4);
+    for(let beat=0;beat<4;beat++){
+      await advance(4,50);
+      assert.equal(await value(),first+beat);
+      await advance(1,50);
+      assert.equal(await value(),first+beat+1);
+    }
     await tap("#prev");
     assert.equal(await evaluate('document.querySelector("#group").textContent'),"残り1手");
     await tap("#group");
@@ -141,7 +145,7 @@ test("scan shows the top center and stops on beat four even after a seek or a pa
     const seek=i=>evaluate(`{const s=document.querySelector("#position");s.value=${i};s.dispatchEvent(new Event("input"))}`);
     await seek(repeated);
     await tap("#group");
-    await advance(20,100);
+    await advance(7,50);
     await tap("#play");
     await advance(60,100);
     assert.ok(await value()>repeated&&await value()<repeated+4);
@@ -155,5 +159,49 @@ test("scan shows the top center and stops on beat four even after a seek or a pa
       await tap("#faces button:nth-child("+n+")");
       assert.equal(await evaluate('document.querySelector("#topLabel").textContent'),"上面の中央は"+color);
     }
+  });
+});
+
+test("the 168-move script uses the same four-beat clock, exact board and solved finish",async()=>{
+  const {example168}=await import("../src/scan/example168.js");
+  const {drawMove}=await import("../src/scan/render.js");
+  const {advance}=await import("../src/scan/clock.js");
+  const {cube,moves}=example168();
+  assert.equal(cube.key,"WRGYOBWOGWBYGYGORWRGOYYRBOWBBRBRYYRGOYGWBORWBWGORGWYBO");
+  assert.equal(moves.length,168);
+  const ctx=new Proxy({},{get:(o,k)=>o[k]??(()=>{})});
+  const canvas={width:540,height:540,getContext:()=>ctx};
+  let board=cube;
+  for(const m of moves){
+    assert.equal(m.cube.key,board.key);
+    drawMove(canvas,board,m,.5);
+    board=board.turn(m.token);
+    assert.equal(m.after.key,board.key);
+  }
+  assert.equal(board.key,new Cube().key);
+  for(const piece of ["BO","BOW"])assert.match(moves[33].cube.locate(piece),/U/);
+  assert.equal(moves[139].token,"F2");
+  assert.equal(moves[167].token,"F2");
+  for(const speed of [.5,1,1.5,2]){
+    let n=29,progress=0,elapsed=0;
+    for(;n<33;elapsed+=17){
+      const next=advance(moves[n],"group",progress,17,speed);
+      progress=next.progress;
+      if(next.landed)assert.equal(next.stop,++n===33);
+      assert.ok(elapsed<2100);
+    }
+    assert.ok(elapsed>=1000/speed && elapsed<1000/speed+17);
+  }
+});
+
+test("the authored extraction is seekable without replacing the camera input",async()=>{
+  await withBrowser(async({navigate,advance,tap,evaluate})=>{
+    await navigate("scan/?demo=168&move=29","#chapters option");
+    await tap("#sound");
+    await tap("#group");
+    await advance(20,50);
+    assert.equal(await evaluate('document.querySelector("#position").value'),"33");
+    await tap("#edit");
+    assert.equal(await evaluate('document.querySelector("#next").textContent'),"次の面へ");
   });
 });

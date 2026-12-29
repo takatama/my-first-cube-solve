@@ -17,3 +17,15 @@ export function handGroups(moves){
   }
   return hands;
 }
+
+// A single action or uninterrupted shot. Each board is independently seekable.
+export function sequence(start,tokens){
+  const hands=handGroups(tokens);
+  let before=start;
+  return tokens.map((token,index)=>{
+    const after=before.turn(token);
+    const move={before,after,token,hand:hands[index]};
+    before=after;
+    return move;
+  });
+}

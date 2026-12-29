@@ -53,15 +53,47 @@ textarea:focus{outline:2px solid #52edff}
 #save.error,#status{color:#ffbd85}
 #share .bar{flex-wrap:wrap}
 @media(max-width:390px){dialog section{padding:0 10px 12px}dialog button{padding:7px 9px;font-size:13px}.tools{gap:3px}}
+#player{width:min(490px,100vw);max-width:100%;max-height:100dvh;padding:16px 18px;background:#101829;text-align:center}
+#player .bar{gap:5px}
+#player footer button{padding-inline:6px;min-width:35px;white-space:nowrap}
+#player footer select{max-width:23%;padding-inline:3px;font-size:13px}
+#player #earlier,#player #later{font-size:15px}
+#player select{color:#fff;border:1px solid #40536e;background:#172337;border-radius:12px;font:inherit;font-size:14px;padding:8px}
+#player #headline{font-size:clamp(19px,5vw,25px);line-height:1.3;min-height:2.6em;display:grid;align-content:center;margin:5px 0 0;text-wrap:balance;overflow-wrap:anywhere}
+#player #screen{cursor:pointer;margin:auto;max-width:min(100%,41dvh,405px);touch-action:manipulation}
+#player #beat{height:28px;color:#ffbd85;font-weight:bold;letter-spacing:.06em}
+#subtitles{min-height:4.8em;line-height:1.6;font-size:clamp(16px,4.5vw,19px);text-wrap:pretty;overflow-wrap:anywhere;white-space:pre-line}
+#timeline{width:100%;accent-color:#52edff;margin:5px 0 10px;cursor:pointer}
+#player footer{color:#b8c7dc;font-size:13px;font-variant-numeric:tabular-nums}
+#player #toggle{flex:1;white-space:nowrap}
+#player #chapter{font-size:14px}
+#player #cardNo{color:#ffbd85;margin-right:auto}
+@media(max-height:690px){#player{padding:8px 12px}#player #screen{max-width:min(35dvh,calc(100dvh - 358px))}#subtitles{font-size:15px}}
+@media(max-height:510px){#player #screen{max-width:38dvh}}
+@media(max-width:370px){#player button,#player select{padding:5px;font-size:12px}#player{padding-inline:10px}}
 </style>
 <nav aria-label="ステップ"><a href="#top">MirIS</a><button id="review">変更 0</button></nav>
 <main>
 <header id="top"><small>MirIS　/　日本語　・　読み合わせ用</small>
 <h1>６面完成までの台本</h1>
+<button class="primary" data-play="c1">▶ 通し再生　字幕・無音</button>
 <p>171操作の見本。太字は画面の見出し、本文はナレーション、薄い文字は演出メモ。音声は収録前。</p>
 <aside>「編集」で文章を、キューブをタップすると明暗を直せる。変更はこのブラウザに自動保存。上の「変更」から書き出してチャットに添付しよう。</aside>
 <details><summary>操作記号の読み方</summary>U は上段、D は下段、Dw は下の２段。R・L・F は右・左・手前の面。各面を正面から見て時計回りに90度、' は逆向き、2 は半回転。x と y はキューブ全体の持ち替え。</details></header>
 </main>
+<dialog id="player" aria-labelledby="headline">
+<div class="bar"><b id="chapter"></b><small id="cardNo"></small><button id="exitPlayer">台本へ</button></div>
+<h2 id="headline"></h2>
+<canvas id="screen" width="800" height="800" aria-label="キューブの連続再生。タップで再生と一時停止"></canvas>
+<div id="beat"></div><p id="subtitles"></p>
+<footer>
+<div class="bar"><span>字幕版・無音</span><span id="clock"></span></div>
+<input id="timeline" type="range" min="0" step="any" aria-label="再生位置">
+<div class="bar">
+<select id="stepSelect" aria-label="ステップ"><option value="1">STEP 1</option><option value="2">STEP 2</option><option value="3">STEP 3</option><option value="4">STEP 4</option><option value="5">STEP 5</option><option value="6">STEP 6</option><option value="7">STEP 7</option></select>
+<button id="earlier" aria-label="前の場面">◀</button><button id="toggle" class="primary">再生</button><button id="later" aria-label="次の場面">▶</button>
+<select id="rate" aria-label="再生速度"><option value=".5">0.5倍</option><option value=".75">0.75倍</option><option value="1" selected>1倍</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option></select>
+</div></footer></dialog>
 <dialog id="editor" aria-labelledby="sceneLabel">
 <div class="bar topbar"><b id="sceneLabel"></b><span id="save" role="status"></span><button id="close">完了</button></div>
 <section>

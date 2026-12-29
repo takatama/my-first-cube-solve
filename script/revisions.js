@@ -61,19 +61,35 @@ function pairCues(cube,scene,reference,attention,assembled){
   if(destination)attention.destinations=outlines(target.edge,destination==="above");
 }
 
+// Only the yellow sticker of each edge contributes to the cross. Preserve
+// completed work by piece identity throughout a four-turn sequence.
+function yellowCrossCues(cube,reference,attention,assembled){
+  attention.bright=[];
+  assembled.clear();
+  for(const {position:p,face:f} of stickerGeometry){
+    const piece=cube.piece(p);
+    if(piece.includes("Y")){
+      if(p.length<=2 && cube.sticker(p,f)==="Y")attention.bright.push(p+":"+f);
+    }else if(p===f || reference.isSolved(reference.locate(piece))){
+      assembled.add(p+":"+f);
+    }
+  }
+}
+
 export function stage(scene,i,preview=scene.preview && i===0){
   const {moves,start,step,focus}=scene,move=moves[i];
   const cube=move?.before??moves.at(-1)?.after??start;
-  const assembled=progressAt({cube,scene,i,move,done:!move});
+  const assembled=step===4?new Set():progressAt({cube,scene,i,move,done:!move});
+  const reference=move?.hand?moves[i-move.hand.beat].before:cube;
   const active=preview?[]:scene.split && move?[focus[i<4?0:1]]:focus;
   const attention=pieceAttention(cube,active);
   if(step<=2)flowerCues(cube,step,focus,move,attention,assembled);
   attention.destinations=scene.destinations;
   if(scene.tour)assembled.clear();
   else if(step===3 && focus.length && cube.center("D")==="W"){
-    const reference=move?.hand?moves[i-move.hand.beat].before:cube;
     pairCues(cube,scene,reference,attention,assembled);
   }
+  else if(step===4)yellowCrossCues(cube,reference,attention,assembled);
   else if(!focus.length)attention.bright=stickerGeometry.map(s=>s.position+":"+s.face);
   function tone(position,face){
     const key=position+":"+face;

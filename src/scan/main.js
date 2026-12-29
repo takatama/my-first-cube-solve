@@ -49,7 +49,8 @@ function update(changed=false){
     return b;
   }));
   $("face").textContent=(side+1)+" / 6　"+names[colors[side]]+"の面";
-  $("orientation").textContent="↑ "+names[tops[side]]+"の中央を上に、"+names[colors[side]]+"を正面に";
+  $("topColor").style.background=matteColors[tops[side]];
+  $("topLabel").textContent="上面の中央は"+names[tops[side]];
   $("grid").replaceChildren(...guesses[side].map(({color,unsure},i)=>{
     const b=button((Math.floor(i/3)+1)+"行"+(i%3+1)+"列 "+(names[color]||"未入力"),()=>{
       manual[side][i]=paint;
@@ -99,9 +100,11 @@ $("rotate").onclick=()=>{
   update(true);
 };
 $("back").onclick=()=>{side--;update()};
-$("demo").onclick=()=>show(new Cube().apply("R U2 B' D L F' U F2 D2 R' L U2 R2 B F U' D' L' B2 R"),0,true);
+function demo(index=0){show(new Cube().apply("R U2 B' D L F' U F2 D2 R' L U2 R2 B F U' D' L' B2 R"),index,true);}
+$("demo").onclick=()=>demo();
 $("reset").onclick=()=>{
   if(!confirm("６面の入力と再生位置を消去しますか？"))return;
   manual=blank();samples=colors.map(()=>null);side=0;paint="G";update(true);
 };
 update();
+if(new URLSearchParams(location.search).get("demo")==="hand")demo("hand");

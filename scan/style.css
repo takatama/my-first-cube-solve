@@ -20,7 +20,10 @@ p,details{font-size:13px;line-height:1.65;color:#becbe0;margin:8px 0 12px}
 #faces button{flex:1;aspect-ratio:1;padding:6px;gap:2px;min-height:0}
 #faces i{border-radius:2px}
 #faces [aria-pressed=true]{border-color:var(--a);background:#293851}
-#orientation{margin:0 0 10px;color:white;font-weight:600;font-size:15px}
+#orientation{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0;color:white;font-weight:600;font-size:14px}
+#topColor{width:38px;height:17px;transform:perspective(26px) rotateX(32deg);border-radius:4px;box-shadow:0 0 0 1px #ffffff50}
+#controls{display:grid;grid-template-columns:repeat(3,1fr) 1.18fr;gap:5px}
+#controls button{padding:0;font-size:clamp(13px,3.8vw,15px)}
 #square{position:relative;width:min(100%,34svh,310px);aspect-ratio:1;margin:0 auto 16px}
 #square.live{width:min(100%,45svh)}
 #grid,#photo,#guide{width:100%;height:100%;position:absolute;inset:0;touch-action:none;border-radius:14px}

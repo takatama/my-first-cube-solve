@@ -117,3 +117,43 @@ test("camera preview samples the live grid and releases the video track",async()
     await tap("#edit");
   },{virtual:false});
 });
+
+test("scan shows the top center and stops on beat four even after a seek or a pause",async()=>{
+  await withBrowser(async({navigate,evaluate,advance,cdp,tap})=>{
+    await cdp.send("Emulation.setDeviceMetricsOverride",{width:320,height:640,deviceScaleFactor:1,mobile:true});
+    await navigate("scan/?demo=hand","#chapters option");
+    const value=()=>evaluate('Number(document.querySelector("#position").value)');
+    const first=await value();
+    assert.ok(first>0);
+    assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth"));
+    await tap("#sound");
+    await tap("#group");
+    await advance(65,100);
+    assert.equal(await value(),first+4);
+    await tap("#prev");
+    assert.equal(await evaluate('document.querySelector("#group").textContent'),"残り1手");
+    await tap("#group");
+    await advance(20,100);
+    assert.equal(await value(),first+4);
+    const moves=plan(new Cube().apply("R U2 B' D L F' U F2 D2 R' L U2 R2 B F U' D' L' B2 R"));
+    const repeated=moves.findIndex(m=>m.hand?.repeats>1);
+    assert.ok(repeated>0);
+    const seek=i=>evaluate(`{const s=document.querySelector("#position");s.value=${i};s.dispatchEvent(new Event("input"))}`);
+    await seek(repeated);
+    await tap("#group");
+    await advance(20,100);
+    await tap("#play");
+    await advance(60,100);
+    assert.ok(await value()>repeated&&await value()<repeated+4);
+    await tap("#group");
+    await advance(65,100);
+    assert.equal(await value(),repeated+4);
+    await seek(0);
+    assert.ok(await evaluate('document.querySelector("#group").disabled'));
+    await tap("#edit");
+    for(const [n,color] of [[1,"白"],[5,"青"],[6,"緑"]]){
+      await tap("#faces button:nth-child("+n+")");
+      assert.equal(await evaluate('document.querySelector("#topLabel").textContent'),"上面の中央は"+color);
+    }
+  });
+});

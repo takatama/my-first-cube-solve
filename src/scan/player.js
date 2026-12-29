@@ -68,6 +68,10 @@ export function player(exit,save){
     $("chapters").value=m?.chapter??7;
     $("prev").disabled=index===0&&!progress&&!mode;
     $("one").disabled=!m;
+    const hand=m?.hand;
+    $("group").disabled=!hand;
+    $("group").textContent=hand?.beat?"残り"+(4-hand.beat)+"手":"４手進む";
+    $("group").style.color=hand?(hand.left?"var(--a)":"#ffad66"):"";
     $("play").disabled=!moves.length;
     $("play").textContent=mode?"一時停止":m?"連続再生":"最初から";
     draw();
@@ -93,7 +97,7 @@ export function player(exit,save){
       index++;
       tap(m.hand?.beat,index===moves.length);
       if(!demo)save(index);
-      if(mode==="one"||index===moves.length)return pause();
+      if(mode==="one" || (mode==="group" && m.hand.beat===3) || index===moves.length)return pause();
       display();
     }else draw();
     frame=requestAnimationFrame(tick);
@@ -114,6 +118,7 @@ export function player(exit,save){
   }
   $("prev").onclick=()=>seek(progress?index:index-1);
   $("one").onclick=()=>run("one");
+  $("group").onclick=()=>run("group");
   $("play").onclick=()=>run("auto");
   $("edit").onclick=()=>{pause();exit()};
   $("position").oninput=e=>seek(Number(e.target.value));
@@ -148,6 +153,6 @@ export function player(exit,save){
       if(id!==moves[i-1]?.chapter)chapter(id,"STEP "+(id+1)+"　"+chapters[id],i);
     });
     chapter(7,"６面完成",moves.length);
-    seek(n);
+    seek(n==="hand"?moves.findIndex(m=>m.hand):n);
   };
 }

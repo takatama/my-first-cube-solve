@@ -1,4 +1,5 @@
-import {Cube,IS,MIRIS} from "../engine/cube.js";
+import {handGroups} from "../engine/hands.js";
+import {Cube} from "../engine/cube.js";
 import {scramble,steps} from "./solution.js";
 
 const yellowStart=44, yellowEnd=52.5, sidesStart=55, cornersStart=71, finalStart=88.5;
@@ -38,24 +39,6 @@ const sections=[];
 for(const [at,from,to] of [[22,0,16],[32,16,30],[37,30,continuation.length]]){
   sections.push({at,base:cross.apply(continuation.slice(0,from)),moves:continuation.slice(from,to)});
 }
-// Count complete, adjacent sequences only within one uninterrupted section.
-function handGroups(moves){
-  const hands=Array(moves.length).fill(null);
-  for(let i=0;i<moves.length;){
-    const matches=seq=>seq.every((token,k)=>moves[i+k]===token);
-    const seq=[IS,MIRIS].find(matches);
-    if(!seq){i++;continue}
-    const start=i;
-    while(matches(seq))i+=seq.length;
-    const repeats=(i-start)/seq.length;
-    for(let j=start;j<i;j++)hands[j]={
-      left:seq===MIRIS,beat:(j-start)%seq.length,repeats,
-      remaining:repeats-Math.floor((j-start)/seq.length)
-    };
-  }
-  return hands;
-}
-
 const beats=sections.flatMap(({at,base,moves})=>{
   const hands=handGroups(moves);
   return moves.map((token,i)=>{

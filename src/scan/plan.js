@@ -1,4 +1,4 @@
-import {IS,MIRIS} from "../engine/cube.js";
+import {handGroups} from "../engine/hands.js";
 import {solve} from "../engine/solver.js";
 import {STEPS,finalCornersDone} from "../engine/conditions.js";
 
@@ -23,16 +23,12 @@ export function plan(start){
   for(const action of solve(start).history){
     const {step,reason,operations,focus}=action;
     const chapter=Math.max(0,STEPS.findIndex(s=>s.id===step));
-    let hand=null;
+    const hands=handGroups(operations.map(o=>o.token));
     operations.forEach(({token},i)=>{
-      if(!hand){
-        const seq=[IS,MIRIS].find(a=>a.every((v,k)=>operations[i+k]?.token===v));
-        if(seq)hand={left:seq===MIRIS,beat:0};
-      }
+      const hand=hands[i];
       const after=cube.turn(token);
       moves.push({chapter,reason,token,cube,after,hand,first:i===0,regrip:operations[i].kind==="regrip",
         pieces:focus.map(f=>f.piece)});
-      if(hand)hand=hand.beat===3?null:{...hand,beat:hand.beat+1};
       cube=after;
     });
   }

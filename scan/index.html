@@ -10,7 +10,7 @@
 <section id="editor">
 <div id="faces" aria-label="撮影する面"></div>
 <div class="row"><h1 id="face"></h1><button id="rotate">右に90° ↻</button></div>
-<p id="orientation"></p>
+<p id="orientation"><span id="topColor"></span><span id="topLabel"></span></p>
 <div id="square">
 <div id="grid"></div>
 <canvas id="photo" width="540" height="540" hidden></canvas>
@@ -44,7 +44,12 @@
 <p id="purpose"></p>
 <div class="row"><output id="count"></output><button id="sound">音あり</button><select id="speed" aria-label="再生速度"><option value=".5">0.5倍</option><option value="1" selected>1倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select></div>
 <input id="position" type="range" min="0" step="1" value="0" aria-label="完了した手数">
-<div class="row"><button id="prev">１手戻る</button><button class="primary" id="play">連続再生</button><button id="one">１手進む</button></div>
+<div id="controls">
+<button id="prev">１手戻る</button>
+<button id="one">１手進む</button>
+<button id="group">４手進む</button>
+<button class="primary" id="play">連続再生</button>
+</div>
 <p>時計回りは手前から見た向きです。<br>停止中はドラッグで裏側を確認できます。</p>
 </section>
 </main>

@@ -95,7 +95,7 @@ function stickerFinish(c){
   return {gloss,edge};
 }
 
-function drawCube(c,{matte,dimOthers,keepMatches,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
+function drawCube(c,{matte,dimOthers,keepMatches,assembled,camera:[yaw,pitch],guide,daisyFocus,cube,token,fraction,count,cue,slot,yellow,target,ring,compareSides,corner,whiteFaceFocus,showSolvedFaces,showMatchingStickers,matchStrength=1,attention,emphasis=1,transition},focus){
   const finish=matte?null:stickerFinish(c);
   const half=.455,radius=.123;
   const a=yaw*rad,b=pitch*rad;
@@ -143,7 +143,7 @@ function drawCube(c,{matte,dimOthers,keepMatches,camera:[yaw,pitch],guide,daisyF
         }
         if(attention){
           const lit=attention.bright.includes(position+":"+face);
-          const connected=!attention.columnsOnly && attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
+          const connected=!assembled && !attention.columnsOnly && attention.bright.includes(face+":"+face) && alignedSide(cube,position,face);
           shade+=((lit ? 0 : connected ? .10 : .62)-shade)*emphasis;
         }
         if(corner){
@@ -165,6 +165,11 @@ function drawCube(c,{matte,dimOthers,keepMatches,camera:[yaw,pitch],guide,daisyF
           shade=old+(shade-old)*mix;
         }
         if(cue && !ringHere && !position.includes(token[0]) && !(attention?.keepRingsLit && attention.pairRings.includes(position+":"+face)))shade+=(1-shade)*.41*cue;
+        // The current target stays brightest. Keep the built area readable
+        // behind it, including during the lead-in arrows of the next move.
+        if(assembled && (position===face || assembled.has(position+":"+face))){
+          shade=Math.min(shade,lighting+.085);
+        }
         if(keepMatches && cube.sticker(position,face)===cube.center(face))shade=Math.min(shade,lighting);
         const circled=marked || ringHere || (!ring && attention?.pairRings?.includes(position+":"+face));
         if(matte && matte!=="D1d"){

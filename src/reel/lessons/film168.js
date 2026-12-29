@@ -1,4 +1,6 @@
 // Choreography for the authored solve from PR #21, commit 1cf65c3.
+import {progressAt} from "../../visual/progress.js";
+import {readableViews} from "../camera.js";
 import {rate} from "../music.js";
 import {pieceTrace} from "../../engine/geometry.js";
 import {ease} from "../../visual/ease.js";
@@ -15,7 +17,7 @@ const lifts=[pieceTrace({sourceSticker:["RB","R"],moves:["B"]}),
 
 // Unwrapped angles keep the camera on one continuous path through the
 // back of the cube. Hold the front fixed once Step 6 establishes the grip.
-const views=[
+const views=readableViews([
  [0,32,28],[3,32,28],[5.8,-31,34],[10,-31,34],[11.8,54,-23],[13,54,-23],
  [15.2,39,21],[17.8,39,21],[19.8,128,32],[25,134,44],[31,134,44],[32,91,81],
  [34.1,8,27],[39,8,27],[40.9,79,24],[45.3,79,24],[47,164,25],[49.3,164,25],
@@ -31,7 +33,7 @@ const views=[
  [168.27,393,26],[169.1,327,26],[173,327,26],[175.7,403,18],[180.7,403,18],
  [182.5,428,32],[184.43,428,32],[185.27,324,32],[193.83,324,32],[194.67,399,38],
  [204.2,399,38],[205.2,401,76],[206.3,401,76],[207.8,442,16],[209,442,16],
- [211.2,283,21],[212.75,358,72],[218,358,72],[220,397,22],[223.7,474,24],
+ [210.95,283,21],[212.35,393,29],[218,393,29],[220,397,22],[223.7,474,24],
  [225,474,24],[227,360,88],[230.6,360,88],[233.8,390,28],[238.1,390,28],
  [240.1,356,19],[243.2,356,19],[245,397,33],[249.6,397,33],[250.8,414,47],
  [252.4,397,28],[254,397,28],[256,397,-72],[258.6,397,-28],[262,397,-28],
@@ -43,7 +45,7 @@ const views=[
  [321.8,345,-35],[323.2,350,-72],[325.7,397,-36],[333.3,397,-36],
  [335.4,348,-42],[337.5,397,-42],[347,397,-42],[350.2,397,-20],
  [352.8,382,18],[354.5,382,18],[357,405,32],[360.7,405,32]
-];
+]);
 function highlight(state,scene,t,done){
   const {id,focus,step}=scene,{cube}=state;
   const bright=[],pairRings=[],destinations=[];
@@ -68,14 +70,12 @@ function highlight(state,scene,t,done){
   }
   if(id===1 || state.clearAge!=null)return;
   if(step===1)return;
-  for(const f of "URFDLB")light(f,f);
   if(step===2){
     const [piece]=focus;
     mark(piece,piece.replace("W",""));
     const p=cube.locate(piece);
     const side=[...p].find(f=>"FRBL".includes(f));
     if(side && cube.center(side)===piece.replace("W",""))light(side,side,true);
-    for(const side of "FRBL")if(cube.isSolved("D"+side))light("D"+side,side);
   }
   if(step===3){
     const colors=id<18?"GO":id<26?"BO":"BR";
@@ -102,13 +102,11 @@ function highlight(state,scene,t,done){
     }
   }
   if(step===4){
-    for(const f of "FRBL")light("U"+f,"U");
     mark(id===32?"GY":focus[0],"Y");
     if(id===32)mark("GR","");
     if(id===36&&!done)light("UR","U",true);
   }
   if(step===5){
-    state.compareSides=true;
     for(const piece of focus)mark(piece,t>scene.start+4 || id===40?"Y":piece.replace("Y",""));
   }
   if(step>=6){
@@ -133,7 +131,8 @@ function highlight(state,scene,t,done){
 }
 
 function mainFrame(time){
-  const {t,scene,i,done,move,lead,age,progress,cube,token}=track.at(time);
+  const point=track.at(time);
+  const {t,scene,i,done,move,lead,age,progress,cube,token}=point;
   const {id,step,moves,caption:[title,hint,after]}=scene;
   const slow=id===13 || id===15;
   const fraction=done?0:ease((progress-(slow?.22:0))/(slow?.78:1));
@@ -183,6 +182,7 @@ function mainFrame(time){
     if(lead>=-1.5 || !state.hint)state.limit=lead<-.85?"both":isHand?"right":"bottom";
   }
   highlight(state,scene,t,done);
+  if(state.attention)state.assembled=progressAt(point);
   return state;
 }
 // Replay the corresponding moments of this very solve while the narration

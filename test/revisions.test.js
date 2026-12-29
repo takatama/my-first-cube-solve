@@ -6,7 +6,7 @@ import {readPacket,revision,stage,stickerChange,version} from "../script/revisio
 import {withBrowser,until} from "./harness/browser.js";
 
 test("revisions preserve silence, physical stickers and the exact board between four-move sets",()=>{
-  const start=cube171.apply(script171.filter(r=>r.number<42).flatMap(row=>row.tokens)),row=script171.find(r=>r.number===42);
+  const start=cube171.apply(script171.slice(0,script171.findIndex(r=>r.number===42)).flatMap(row=>row.tokens)),row=script171.find(r=>r.number===42);
   const scene={...row,start,id:"c42",moves:sequence(start,row.tokens)};
   const scenes=new Map([[scene.id,scene]]);
   assert.equal(revision(scene,scene,[],""),null);

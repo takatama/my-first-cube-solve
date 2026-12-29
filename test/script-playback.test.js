@@ -83,7 +83,7 @@ test("171 inherits Midnight on every landing, comparison, beat and finish",async
   const at=t=>film.frame(t).state;
   const scene=n=>film.scenes.find(s=>s.number===n);
   const moves=film.scenes.flatMap(s=>s.moves);
-  assert.equal(moves.length,171);
+  assert.equal(moves.length,172);
   let board=cube171;
   for(const m of moves){
     const frame=film.frame((m.at+m.end)/2);
@@ -227,4 +227,24 @@ test("a look behind returns along the same arc and lower turns land at the next 
       assert.ok(away*back<0,"full orbit on return from "+s.start);
     }
   }
+});
+
+test("the first pair shows a real mismatch, aligns the edge, then changes grip",async()=>{
+  const film=await loadFilm("171");
+  const pair=film.scenes.filter(s=>s.step===3 && !s.tour);
+  const [corner,hand,align,grip]=pair.filter(s=>s.moves.length);
+  const camera=t=>film.frame(t).state.camera;
+  assert.deepEqual(corner.tokens,["U'"]);
+  assert.deepEqual(camera(corner.moves[0].at),camera(hand.start));
+  assert.deepEqual(camera(corner.landing),camera(hand.start));
+  assert.ok(camera(hand.moves[2].end)[1]>0 && camera(hand.landing)[1]<0);
+  assert.ok(align.board.isSolved("DFR"));
+  assert.equal(align.board.locate("GO"),"UF");
+  assert.notEqual(align.board.sticker("UF","F"),align.board.center("F"));
+  assert.deepEqual(align.tokens,["U'"]);
+  assert.equal(grip.board.locate("GO"),"UR");
+  assert.equal(grip.board.sticker("UR","R"),grip.board.center("R"));
+  assert.deepEqual(grip.tokens,["y"]);
+  assert.equal(grip.moves[0].after.locate("GO"),"UF");
+  assert.equal(film.frame(align.moves[0].at).state.pair.colors,"GO");
 });

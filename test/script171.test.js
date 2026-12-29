@@ -6,7 +6,13 @@ import {cube171,script171} from "../src/reel/lessons/script171.js";
 import {withBrowser} from "./harness/browser.js";
 
 const boards=[cube171];
-for(const row of script171)for(const t of row.tokens)boards.push(boards.at(-1).turn(t));
+const landings=new Map();
+for(const row of script171){
+  for(const t of row.tokens)boards.push(boards.at(-1).turn(t));
+  landings.set(row.number,boards.length-1);
+}
+// A setup turn in an earlier lesson must not shift every subsequent check.
+const after=number=>boards[landings.get(number)];
 
 test("the read-through reaches seven real milestones and keeps one grip after white goes up",()=>{
   let n=0;
@@ -18,9 +24,9 @@ test("the read-through reaches seven real milestones and keeps one grip after wh
     }
     assert.ok(step.end(boards[n],"GR"),step.id);
   }
-  assert.equal(n,171);
+  assert.equal(n,172);
   assert.equal(boards[n].key,new Cube().key);
-  for(const b of boards.slice(113))assert.deepEqual([b.center("U"),b.center("F")],["W","G"]);
+  for(const b of boards.slice(landings.get(65)))assert.deepEqual([b.center("U"),b.center("F")],["W","G"]);
 });
 
 test("the spoken decisions are true on the demonstration board",()=>{
@@ -28,31 +34,31 @@ test("the spoken decisions are true on the demonstration board",()=>{
   assert.equal(boards[4].sticker("UR","U"),"W");
   assert.equal(boards[5].sticker("UR","U"),"O");
   for(const n of [7,10,12,15])assert.ok(boards[n].isPlaced("UF")===false && boards[n].sticker("UF","F")===boards[n].center("F"));
-  assert.deepEqual([16,31,52,75].map(n=>workSlots(boards[n]).filter(s=>s.solved).length),[0,1,2,3]);
-  assert.equal(boards[32].locate("BO"),"FR");
-  assert.equal(boards[32].locate("BOW"),"DFR");
-  assert.equal(boards[53].sticker("UFR","U"),"W");
-  assert.equal(boards[75].sticker("FR","F"),"Y");
-  assert.equal(boards[79].piece("FR"),"GR");
-  assert.equal(boards[84].sticker("LF","F"),"Y");
-  assert.equal(boards[84].sticker("UL","U"),"Y");
-  assert.notEqual(boards[85].sticker("UL","U"),"Y");
-  const matches=n=>U_EDGES.filter(p=>boards[n].isSolved(p));
-  assert.deepEqual(matches(90),["UF","UB"]);
-  assert.deepEqual(matches(100),["UF","UL"]);
-  assert.equal(boards[101].locate("RY"),"UL");
-  assert.equal(boards[101].locate("BY"),"UB");
-  assert.equal(boards[113].piece("UFR"),"GRW");
-  assert.equal(boards[119].piece("UFR"),"BRY");
-  assert.deepEqual([119,124].map(n=>boards[n].sticker("DF","F")+boards[n].sticker("DR","R")),["RB","OG"]);
-  assert.equal(boards[132].sticker("DFR","D"),"Y");
-  assert.equal(boards[132].piece("DFR"),"BOY");
-  assert.equal(boards[132].piece("UFR"),"GOY");
-  assert.equal(boards[136].piece("DFR"),"GOY");
-  assert.equal(boards[136].sticker("DFR","D"),"Y");
-  assert.deepEqual(CORNERS.filter(p=>!boards[142].isSolved(p)),["UFR","DBL"]);
-  assert.equal(boards[152].sticker("DFR","D"),"W");
-  assert.equal(boards[169].sticker("DFR","D"),"Y");
+  assert.deepEqual([20,32,40,46].map(n=>workSlots(after(n)).filter(s=>s.solved).length),[0,1,2,3]);
+  assert.equal(after(33).locate("BO"),"FR");
+  assert.equal(after(33).locate("BOW"),"DFR");
+  assert.equal(after(41).sticker("UFR","U"),"W");
+  assert.equal(after(46).sticker("FR","F"),"Y");
+  assert.equal(after(49).piece("FR"),"GR");
+  assert.equal(after(52).sticker("LF","F"),"Y");
+  assert.equal(after(52).sticker("UL","U"),"Y");
+  assert.notEqual(after(53).sticker("UL","U"),"Y");
+  const matches=n=>U_EDGES.filter(p=>after(n).isSolved(p));
+  assert.deepEqual(matches(55),["UF","UB"]);
+  assert.deepEqual(matches(61),["UF","UL"]);
+  assert.equal(after(62).locate("RY"),"UL");
+  assert.equal(after(62).locate("BY"),"UB");
+  assert.equal(after(65).piece("UFR"),"GRW");
+  assert.equal(after(71).piece("UFR"),"BRY");
+  assert.deepEqual([71,73].map(n=>after(n).sticker("DF","F")+after(n).sticker("DR","R")),["RB","OG"]);
+  assert.equal(after(75).sticker("DFR","D"),"Y");
+  assert.equal(after(75).piece("DFR"),"BOY");
+  assert.equal(after(75).piece("UFR"),"GOY");
+  assert.equal(after(77).piece("DFR"),"GOY");
+  assert.equal(after(77).sticker("DFR","D"),"Y");
+  assert.deepEqual(CORNERS.filter(p=>!after(80).isSolved(p)),["UFR","DBL"]);
+  assert.equal(after(85).sticker("DFR","D"),"W");
+  assert.equal(after(87).sticker("DFR","D"),"Y");
 });
 
 test("read-through opens at the false finish and replays the four turns on a phone",async()=>{
@@ -69,7 +75,7 @@ test("read-through opens at the false finish and replays the four turns on a pho
 });
 
 test("the split pair comes out one column at a time without changing the first pair",()=>{
-  const {cube,tokens}=script171.find(r=>r.number===34).example(boards[32]);
+  const {cube,tokens}=script171.find(r=>r.number===34).example(after(33));
   const locations=b=>["BO","BOW"].map(p=>b.locate(p));
   assert.deepEqual(locations(cube),["FR","DLF"]);
   const first=cube.apply(tokens.slice(0,4));
@@ -78,7 +84,7 @@ test("the split pair comes out one column at a time without changing the first p
   const both=cube.apply(tokens);
   assert.deepEqual(locations(both),["UL","UFR"]);
   assert.ok(workSlots(both).find(s=>s.id==="GO").solved);
-  assert.deepEqual(locations(boards[36]),["UB","UFR"]);
+  assert.deepEqual(locations(after(34)),["UB","UFR"]);
 });
 
 test("the third pair stops only when the tracked white sticker faces down at a four-turn boundary",()=>{
@@ -87,7 +93,7 @@ test("the third pair stops only when the tracked white sticker faces down at a f
   assert.match(row.voice,/白が下を向くまで/);
   assert.doesNotMatch(row.title+row.voice,/[0-9０-９一二三四]+[回組]/);
   for(let n=4;n<=row.tokens.length;n+=4){
-    const b=boards[53+n],p=b.locate("BRW");
+    const b=boards[landings.get(41)+n],p=b.locate("BRW");
     assert.equal(p.includes("D") && b.sticker(p,"D")==="W",n===row.tokens.length);
   }
 });
@@ -169,8 +175,8 @@ test("the three destinations lead to the selected slot without moving the cube o
   assert.deepEqual([0,.5,1].map(t=>(tourAngle(t)[0]+360)%360),[213,147,33]);
   const first=script171.find(r=>r.step===3 && /ペア/.test(r.title+r.voice));
   assert.equal(first.number,29);
-  assert.ok(boards[21].isSolved("DFR"));
-  assert.equal(boards[21].locate("GO"),"UR");
+  assert.ok(after(26).isSolved("DFR"));
+  assert.equal(after(26).locate("GO"),"UF");
 });
 
 test("show where the pair belongs before pointing to its actual pieces, and keep the extra hand in the example",async()=>{

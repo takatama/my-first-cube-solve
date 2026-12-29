@@ -41,7 +41,7 @@ export function shotView(row,start,moves){
       return [33-66*(lookLeft-back),27];
     }
     if(follow){
-      const span=Math.min(4,moves.length);
+      const span=Math.min(row.followTurns??4,moves.length);
       return [33,27-54*ease(1+(position-moves.length)/span)];
     }
     if(endView==null)return from;

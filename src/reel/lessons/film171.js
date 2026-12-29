@@ -80,7 +80,7 @@ export function film171(edits){
       state.cue=ease(((t-move.at)*30+8)/6)*ease((move.end-t)*30/4);
     if(done && milestones.includes(n))state.clearAge=age;
     if(step===3 && !s.tour){
-      const index=n<=32?0:n<=40?1:2;
+      const index=t<byNumber.get(33).start?0:t<byNumber.get(41).start?1:2;
       state.pair={index,colors:["GO","OB","BR"][index],hit:t-landing([30,38,44][index]),age:t-goals[2+index]};
       if(s.reveal!=null && done)state.attention.destinations=["FR:F","FR:R","DFR:F","DFR:R"];
     }

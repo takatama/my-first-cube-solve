@@ -2,7 +2,7 @@
 // Empty moves hold the board. Empty narration leaves the beats or reveal alone.
 import {Cube,IS,MIRIS} from "../../engine/cube.js";
 
-export const cube171=Cube.fromStickers("WGOYBRRBOGBWWGOBRGOWOYGYRWRYYBYOBGRWBOWRBWYOGWGORBYRYG");
+export const cube171=Cube.fromStickers("WGOYBROYBYBWWGOBRGOWGOGYRWRYRBRBWGYRBOWWGRYOGWGORBYYBO");
 const right=IS.join(" "),left=MIRIS.join(" ");
 const sets=n=>Array(n).fill(right).join(" ");
 const rows=[
@@ -30,13 +30,13 @@ const rows=[
 
 [3,"","","１か所は残す","次は、点線のところを３か所そろえよう。","点線の場所を見渡す。最後の１か所から始める。",{number:"21-intro",span:0,tour:true,view:5}],
 [3,"","G O","選んだ２色の間へ","隣り合うセンターを２色選ぼう。その間が行き先だよ。","選んだ２色の縦の列で行き先を挟む。",{destination:"slot"}],
-[3,"","GOW","３色の部品が角","３色の部品が角。選んだ２色と白の角を探そう。","白を丸で追い、選んだ２色の列は残す。",{ring:"W"}],
-[3,"","GOW","行き先の真上を見る","","角から点線の位置へ視線を移す。",{ring:"W",destination:"above"}],
-[3,"U'","GOW","角を行き先の真上へ","","上段だけを回して、角を点線の位置へ。",{ring:"W",destination:"above",endView:0}],
+[3,"","GOW","３色の部品が角","３色の部品が角。選んだ２色と白の角を探そう。","白を丸で追い、選んだ２色の列は残す。",{ring:"W",span:2}],
+[3,"U'","GOW","角を行き先の真上へ","上段を回して、角を行き先の真上へ。","右手前から点線を見せ、視点を固定して上段だけを回す。",{ring:"W",destination:"above",view:0}],
 [3,"","GOW","手前の白は右","角の白を行き先に入れよう。手前の白は右。右の４手だよ。","上段の白を丸で示す。左右の選択肢から右を残す。",{ring:"W"}],
-[3,right,"GOW","右の４手","上段を左。右の面を上。上段を右。右の面を下。","初回のみ１手１秒以上。各句を予告、４拍の着地を空ける。白が下を向くまで追う。",{ring:"W"}],
-[3,"","GOW","４手ごとに白を見る","白が下を向いたら、次は辺だよ。","下の角を確認。すでに角だけ正しい配置もここから。",{ring:"W"}],
-[3,"y","GO GOW","上段で辺を合わせて手前に","上段の辺はオレンジ。もうセンターと合ってるね。オレンジを手前に持ち替えよう。","右の辺とセンターを合わせたまま持ち替え、下の角も追う。",{endView:1}],
+[3,right,"GOW","右の４手","上段を左。右の面を上。上段を右。右の面を下。","初回のみ１手１秒以上。各句を予告、４拍の着地を空ける。４手目に白を追って下を見る。",{follow:"W",followTurns:1}],
+[3,"","GOW","白が下を向くまで","白が下を向くまで、４手を繰り返そう。","下の角を確認。すでに角だけ正しい配置もここから。",{ring:"W"}],
+[3,"U'","GO GOW","辺の横をセンターに合わせる","次は、選んだ２色の辺を探そう。上段を回して、横の色をセンターに合わせよう。","手前の辺の横を丸で追う。右のセンターと合ったところで止める。",{number:"28-align",span:0,ring:"O"}],
+[3,"y","GO GOW","合った面を手前に","合った面を手前に持ち替えよう。","右の辺とセンターを合わせたまま持ち替え、下の角も追う。",{endView:1}],
 [3,"","GOW GO","上段でペアを作る","下段の角を基本の４手で上段に上げて辺とペアを作る。角は左なので左の４手。","左下の角を丸で示す。",{pairing:true,ring:"W"}],
 [3,left,"GOW GO","左の４手","上段を右。左の面を上。上段を左。左の面を下。","初回は右と同じ速さ。着地後に２色のつながりを見せる。",{pairing:true}],
 [3,"y'","GOW GO","白を手前に持ち替える","ペアはもう行き先の真上。白が手前に来るように持ち替えよう。","左にある白が手前に来るまで追う。",{pairing:true,ring:"W",endView:0}],

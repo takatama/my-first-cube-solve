@@ -836,3 +836,5 @@ function drawLimit(c,mode,paced,preview){
     storyLabel(c,label,x,747,34,active?ink:cream);
   }
 }
+
+export {drawCube, drawRhythm, matteColors};

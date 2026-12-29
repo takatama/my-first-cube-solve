@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MirIS ｜ 171操作版の台本</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101829;color:#fafafa;font:16px/1.75 system-ui,sans-serif}
+main,nav{max-width:900px;margin:auto;padding:18px}
+header{padding:14px 0 0}h1{margin:3px 0;font-size:clamp(23px,5vw,34px)}
+h2{margin:40px 0 12px}h3{margin:3px 0;font-size:20px}
+small,b,a{color:#52edff;font-weight:700;text-decoration:none}
+p{margin:6px 0}aside,details{color:#b8c7dc;font-size:14px}
+nav{position:sticky;top:0;display:flex;gap:10px;justify-content:space-around;padding:9px;background:#101829f5;border-bottom:1px solid #44546d;z-index:2}
+nav a{padding:3px 9px}article,h2{scroll-margin-top:62px}
+article{border-top:1px solid #324058;display:grid;grid-template-columns:196px 1fr;gap:20px;padding:20px 0}
+article:target{border-top:2px solid #ffad66}
+canvas{width:100%;display:block;max-width:196px}
+button{background:#263750;color:white;font:inherit;font-size:13px;border:0;border-radius:18px;padding:6px 12px;cursor:pointer}
+figure{margin:0;text-align:center}code{display:block;color:#ffbd85;white-space:normal;font-size:13px;line-height:1.55;margin-top:6px}
+summary{cursor:pointer;margin:14px 0}em{color:#a7b2c3;font-style:normal}
+@media(max-width:600px){article{grid-template-columns:105px 1fr;gap:10px}button{font-size:12px;padding:5px 8px}main{padding:12px}h3{font-size:17px}p{font-size:15px}figure button{margin-bottom:4px}nav{gap:0}}
+@media print{body,aside,small,a,code,em{background:white;color:black}nav,button{display:none}article{break-inside:avoid;grid-template-columns:125px 1fr}h2{break-after:avoid}}
+</style>
+<nav aria-label="ステップ"><a href="#top">MirIS</a></nav>
+<main>
+<header id="top"><small>MirIS　/　日本語　・　読み合わせ用</small>
+<h1>６面完成までの台本</h1>
+<p>171操作の見本。太字は画面の見出し、本文はナレーション、薄い文字は演出メモ。音声は収録前。</p>
+<aside>「動かす」でその場面だけを再生。「視点」で右・左・奥を上と下から確認できる。別例の演出メモでも盤面は本編のまま。</aside>
+<details><summary>操作記号の読み方</summary>U は上段、D は下段、Dw は下の２段。R・L・F は右・左・手前の面。各面を正面から見て時計回りに90度、' は逆向き、2 は半回転。x と y はキューブ全体の持ち替え。</details></header>
+</main>
+<script type="module" src="./read.js"></script>
+</html>

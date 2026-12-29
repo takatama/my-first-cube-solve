@@ -1,4 +1,4 @@
-import {camera,initialView} from "./view.js";
+import {camera,initialView,tourAngle} from "./view.js";
 import {script171,cube171} from "../src/reel/lessons/script171.js";
 import {sequence} from "../src/engine/hands.js";
 import {ease} from "../src/visual/ease.js";
@@ -13,7 +13,7 @@ for(const row of script171){
   if(chapter!==step){
     chapter=step;
     document.querySelector("#review").insertAdjacentHTML("beforebegin",`<a href="#s${step}">${step}</a>`);
-    main.insertAdjacentHTML("beforeend",`<h2 id="s${step}">STEP ${step}　${chapters[step-1]}</h2>`);
+    main.insertAdjacentHTML("beforeend",`<h2 id="s${step}">STEP ${step}　${step===3?"３か所をそろえる":chapters[step-1]}</h2>`);
   }
   addCard(row,board,row.number);
   if(row.example){
@@ -35,13 +35,13 @@ window.addEventListener("hashchange",jump);
 
 function addCard(row,start,number,example=false){
   const {step,tokens,follow,endView}=row;
-  const panOnly=!tokens.length && endView!=null;
+  const panOnly=row.tour || (!tokens.length && endView!=null);
   const moves=sequence(start,tokens);
   const card=document.createElement("article");
   card.id="c"+number+(example?"-example":"");
   if(row.span)card.dataset.alias="c"+(number+row.span-1);
   const range=example?"別例":moves.length?(moves.length===1?count+1:(count+1)+"–"+(count+moves.length))+"手目":count+"手後";
-  const label=step+" ／ "+number+(row.span?"–"+(number+row.span-1):"");
+  const label=step+" ／ "+(row.tour?"導入":number)+(row.span?"–"+(number+row.span-1):"");
   card.innerHTML=`<figure><canvas width="400" height="400" aria-label="ハイライトを編集"></canvas>
     ${panOnly?'<button>見渡す</button> ':moves.length?'<button>動かす</button> ':''}<button>視点</button></figure>
     <div><button class="edit">編集</button><a href="#${card.id}"><small>${label}　·　${range}</small></a>
@@ -58,6 +58,7 @@ function addCard(row,start,number,example=false){
   function angle(){
     const from=camera[view];
     if(manual)return from;
+    if(row.tour)return tourAngle(pan);
     if(follow)return [33,27-54*ease(position-moves.length+1)];
     if(endView==null)return from;
     const t=ease(panOnly?pan:position/moves.length);
@@ -94,7 +95,7 @@ function addCard(row,start,number,example=false){
     if(panOnly){manual=false;view=initialView(row,start,moves)}
     const begin=performance.now();
     function tick(now){
-      pan=Math.min(1,Math.max(0,(now-begin)/1500));
+      pan=Math.min(1,Math.max(0,(now-begin)/(row.tour?3300:1500)));
       position=Math.min(moves.length,Math.max(0,(now-begin)/moveMs));
       draw();
       if(panOnly?pan<1:position<moves.length)id=requestAnimationFrame(tick);

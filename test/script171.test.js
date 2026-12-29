@@ -143,6 +143,10 @@ test("a phone can follow the second petal and look around a stationary board",as
     assert.equal(await evaluate('document.querySelector("#c10-example").closest("details").open'),false);
     await navigate("script/?demo#c10-example","#c90");
     assert.equal(await evaluate('document.querySelector("#c10-example").closest("details").open'),true);
+    await evaluate('document.querySelector("#c24").scrollIntoView()');
+    await tap("#c24 figure button");
+    await advance(6,1000);
+    assert.ok(await pixels(24)===await pixels(25));
     for(const n of [56,81]){
       await evaluate(`document.querySelector("#c${n}").scrollIntoView()`);
       const before=await pixels(n);
@@ -156,4 +160,15 @@ test("a phone can follow the second petal and look around a stationary board",as
       assert.ok(await pixels(n)===after);
     }
   });
+});
+
+test("the three destinations lead to the selected slot without moving the cube or naming pairs early",async()=>{
+  const {tourAngle}=await import("../script/view.js");
+  const intro=script171.find(r=>r.tour);
+  assert.deepEqual(intro.tokens,[]);
+  assert.deepEqual([0,.5,1].map(t=>(tourAngle(t)[0]+360)%360),[213,147,33]);
+  const first=script171.find(r=>r.step===3 && /ペア/.test(r.title+r.voice));
+  assert.equal(first.number,28);
+  assert.ok(boards[21].isSolved("DFR"));
+  assert.equal(boards[21].locate("GO"),"UR");
 });

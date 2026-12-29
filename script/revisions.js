@@ -1,7 +1,8 @@
 import {pieceAttention,drawCube} from "../src/visual/cube.js";
 import {progressAt} from "../src/visual/progress.js";
 import {ease} from "../src/visual/ease.js";
-import {stickerGeometry} from "../src/engine/cube.js";
+import {workSlots} from "../src/engine/conditions.js";
+import {pieceKey,stickerGeometry} from "../src/engine/cube.js";
 
 export const labels={title:"見出し",voice:"ナレーション",shot:"演出メモ"};
 export const tones={focus:"明るく",built:"中間",dim:"暗く"};
@@ -29,6 +30,33 @@ function flowerCues(cube,step,focus,move,attention,assembled){
   }
 }
 
+function outlines(edge,above=false){
+  return [...edge].flatMap(f=>above?["U"+edge+":"+f]:[edge+":"+f,"D"+edge+":"+f]);
+}
+
+// The selected side colors identify the gap even when the cube is regripped.
+// A sticker matching its center by chance is not a completed pair.
+function pairCues(cube,scene,reference,attention,assembled){
+  const {focus,destination}=scene;
+  const colors=pieceKey((focus[0].length===1?focus.join(""):focus[0]).replace("W",""));
+  const slots=workSlots(cube),target=slots.find(s=>s.id===colors);
+  if(!target)return;
+  assembled.clear();
+  for(const {edge,corner,solved} of workSlots(reference)){
+    if(!solved)continue;
+    for(const pos of [edge,corner]){
+      const p=cube.locate(reference.piece(pos));
+      for(const f of p)assembled.add(p+":"+f);
+    }
+  }
+  for(const f of target.edge){
+    const color=cube.center(f),p=cube.locate(color+"W");
+    const side=[...p].find(face=>cube.sticker(p,face)===color);
+    attention.bright.push(f+":"+f,p+":"+side);
+  }
+  if(destination)attention.destinations=outlines(target.edge,destination==="above");
+}
+
 export function stage(scene,i){
   const {moves,start,step,focus}=scene,move=moves[i];
   const cube=move?.before??moves.at(-1)?.after??start;
@@ -36,9 +64,12 @@ export function stage(scene,i){
   const attention=pieceAttention(cube,focus);
   if(step<=2)flowerCues(cube,step,focus,move,attention,assembled);
   attention.destinations=scene.destinations;
-  // Keep the full-board reveals. During instruction the same completed
-  // stickers as in the 168-move lesson stay lit under the current focus.
-  if(!focus.length)attention.bright=stickerGeometry.map(s=>s.position+":"+s.face);
+  if(scene.tour)assembled.clear();
+  else if(step===3 && focus.length && cube.center("D")==="W"){
+    const reference=move?.hand?moves[i-move.hand.beat].before:cube;
+    pairCues(cube,scene,reference,attention,assembled);
+  }
+  else if(!focus.length)attention.bright=stickerGeometry.map(s=>s.position+":"+s.face);
   function tone(position,face){
     const key=position+":"+face;
     if(attention.bright.includes(key))return "focus";
@@ -49,6 +80,12 @@ export function stage(scene,i){
 
 export function paint(canvas,scene,position,camera,edits,onSticker){
   const i=Math.floor(position),{cube,move,attention,assembled}=stage(scene,i);
+  if(scene.destination==="above" && position>0)attention.destinations=[];
+  if(scene.tour){
+    const yaw=(camera[0]%360+360)%360;
+    const edge=["FR","RB","BL"][Math.floor(yaw/90)];
+    attention.destinations=edge?outlines(edge):[];
+  }
   attention.overrides=new Map(edits.filter(e=>e.at===i).map(e=>[e.position+":"+e.face,e.after]));
   const ctx=canvas.getContext("2d"),half=canvas.width/2;
   ctx.setTransform(half/235,0,0,half/235,half,half);

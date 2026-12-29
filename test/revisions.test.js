@@ -11,7 +11,7 @@ test("revisions preserve silence, physical stickers and the exact board between 
   const scenes=new Map([[scene.id,scene]]);
   assert.equal(revision(scene,scene,[],""),null);
   const board=start.apply(row.tokens.slice(0,4));
-  const h=stickerChange(scene,4,"UFR","F","dim",[33,27]);
+  const h=stickerChange(scene,4,"UFR","F","focus",[33,27]);
   assert.equal(h.board,board.key);
   assert.equal(h.piece,board.piece("UFR"));
   assert.equal(h.before,stage(scene,4).tone("UFR","F"));
@@ -113,4 +113,32 @@ test("a different grip moves the green cue and the completed arms with their cen
   assert.equal(tone("DF","F"),"focus");
   assert.equal(tone("DF","D"),"dim");
   for(const face of "RBL")assert.equal(tone(face,face),"built");
+});
+
+test("pair instruction keeps the two side columns, hides incidental matches and delays the edge",()=>{
+  let start=cube171;
+  for(const row of script171){
+    const scene={...row,start,moves:sequence(start,row.tokens)};
+    if(row.number>=21 && row.number<=24){
+      const {attention,assembled,tone}=stage(scene,0);
+      assert.equal(assembled.size,0);
+      assert.deepEqual(new Set(attention.bright),new Set([
+        "F:F","R:R","DF:F","DR:R",...(row.number===21?[]:["ULF:U","ULF:L","ULF:F"])
+      ]));
+      for(const face of "UR")assert.equal(tone("UR",face),"dim");
+      assert.equal(tone("DF","D"),"dim");
+    }
+    if(row.number===28){
+      const {tone}=stage(scene,1);
+      for(const face of "FL"){
+        assert.equal(tone(face,face),"focus");
+        assert.equal(tone("D"+face,face),"focus");
+      }
+    }
+    if(row.number===33){
+      assert.equal(stage(scene,0).tone("FR","F"),"built");
+      break;
+    }
+    start=start.apply(row.tokens);
+  }
 });

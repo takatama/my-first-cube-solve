@@ -1,4 +1,3 @@
-import {liftExample,slotExample,pairExample} from "./decisions.js";
 import {chapters,handName} from "../locales/ja.js";
 import {ease} from "../visual/ease.js";
 import {drawCube,drawFramedCube,outlineSlot,palette,box,ink,cream,lemon,paper,black,blue} from "../visual/cube.js";
@@ -125,7 +124,7 @@ export function drawLessonFrame(canvas,frame){
     const size=state.title.length<=7?64:state.title.length<=9?51:41;
     for(const dy of [3,0])storyLabel(c,state.title,270,208+dy,size,dy?cream:ink,465);
   }
-  if(state.examples!=null)return drawExamples(c,state,trial);
+  if(state.review)return drawExamples(c,state);
   if(aside){
     // Keep labels and hand choices at full size on small screens.
     c.save();c.translate(270,474);c.scale(.76,.76);c.translate(-270,-474);
@@ -240,21 +239,15 @@ function drawChoice(c,choice,mode){
   }
 }
 
-function drawExamples(c,{examples:age,slots,pairs,matte,dimOthers,theme},trial){
-  const review=trial!=="I";
-  const source=trial==="O" || trial==="P"?"N":trial;
-  for(const left of [true,false]){
-    const offset=theme===midnight?8*(1-ease((age-(slots?3:0))/.24)):0;
-    const x=left?142-offset:398+offset;
+function drawExamples(c,{review,matte,theme}){
+  const {sides,labels=true,offset=0}=review;
+  for(const [index,side] of sides.entries()){
+    const left=index===0,x=left?142-offset:398+offset;
     c.save();c.translate(x,472);c.scale(.63,.63);
-    if(pairs)drawCube(c,{...pairExample(left,age,source),matte,dimOthers},0);
-    else if(slots){
-      const state=slotExample(left,age,source==="M"?"L":source);
-      drawCube(c,{...state,matte,dimOthers},0);
-      if(age<5.5 || age>=6.5)outlineSlot(c,state.camera,age<5.5);
-    }else drawCube(c,{...liftExample(left,age,trial),matte},ease((age-3)/.3));
+    drawCube(c,{...side,matte},side.focus??0);
+    if(side.outline!=null)outlineSlot(c,side.camera,side.outline);
     c.restore();
-    if(pairs && age<1.5 || slots && age<(review?4.5:5))continue;
+    if(!labels)continue;
     if(matte){matteHand(c,left,x,674,1,theme);continue;}
     box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");
     storyLabel(c,handName(left),x,674,34,left?cream:ink);

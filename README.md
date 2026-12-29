@@ -4,6 +4,7 @@
 
 - `/` はブラウザの言語が日本語なら `/ja/`、それ以外なら `/en/` を開く。
 - `/ja/?t=34` は日本語版を34秒で停止する。タップで再生する。
+- `/ja/?trial=168&t=91` は別の168操作を使った動画で、最初の左右比較の直前から確認できる。
 - `/en/` は英語版の案内。日本語版へのリンクに再生位置を引き継ぐ。
 - `/scan/` は実物の６面から自分の手順を再生する。[撮影方法と検証](docs/scan.md)
 
@@ -23,4 +24,5 @@ Linux で FFmpeg（libx264 と AAC）と Noto Sans CJK JP を用意する。
 `npm run export:reel -- /tmp/miris.mp4` で日本語版を1080×1920、30fpsで書き出す。
 通常再生と書き出しは Midnight。旧314秒版は `/ja/?trial=main`、書き出しは `--spoken-ending=main`。
 従来の129秒版は `/ja/?trial=classic` で再生でき、書き出しには `--classic` を追加する。
+`npm run export:reel -- --film=168 --clip=91,96 /tmp/pair.mp4` は別の動画の91秒から96秒までを音声付きで書き出す。`--clip` を省くと全編になる。
 保存先には未使用のパスを指定する。

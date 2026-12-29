@@ -1,21 +1,20 @@
 import {chapters,alternatives} from "../locales/ja.js";
-import {story,storyDuration} from "./story.js";
-import {drawStory as draw} from "./render.js";
-import {defaultTrial,endingTiming,voiceTracks} from "./narration.js";
-import {storyMusic,rate,mixEnding} from "./music.js";
+import {loadFilm} from "./film.js";
+import {drawLessonFrame} from "./render.js";
+import {rate} from "./music.js";
 const $=s=>document.querySelector(s);
 const canvas=$("canvas"),slider=$("input");
 const params=new URLSearchParams(location.search);
-const trial=params.get("trial") || defaultTrial;
-const timing=endingTiming(trial);
-const duration=timing?.duration??storyDuration;
+const trial=params.get("trial") || undefined;
+const film=await loadFilm(trial);
+const {duration}=film;
 let recordings=[];
 canvas.setAttribute("aria-label","デイジーから６面完成までの"+duration+"秒の動画");
 let audio,buffer,source,gain,start,id,time=0,muted=false;
 function show(t){
   time=t;slider.value=t;
   $("output").textContent=t.toFixed(1)+" / "+duration+"秒";
-  draw(canvas,t,trial);
+  drawLessonFrame(canvas,film.frame(t));
 }
 function stop(){
   cancelAnimationFrame(id);
@@ -42,9 +41,8 @@ function play(){
     audio=new AudioContext();
     gain=audio.createGain();gain.connect(audio.destination);
     buffer=audio.createBuffer(1,rate*duration,rate);
-    const track=storyMusic(timing);
-    for(const [voice,schedule] of recordings)mixEnding(track,voice,schedule);
-    buffer.copyToChannel(track,0);
+    buffer.copyToChannel(film.mix(recordings),0);
+    recordings=[];
   }
   audio.resume();
   gain.gain.value=muted?0:1;
@@ -70,7 +68,7 @@ show(offset>=0 && offset<duration?offset:0);
 
 async function prepare(){
   const button=$("#play");
-  if(trial==="C" || trial==="D" || timing){
+  if(film.recordings.length){
     button.disabled=true;
     button.textContent="読込中";
     try{
@@ -79,8 +77,7 @@ async function prepare(){
         const decoder=new OfflineAudioContext(1,1,rate);
         return (await decoder.decodeAudioData(await response.arrayBuffer())).getChannelData(0);
       };
-      recordings=await Promise.all(voiceTracks(timing).map(async([url,schedule])=>
-        [await decode(url),schedule]));
+      recordings=await Promise.all(film.recordings.map(decode));
     }catch{
       button.textContent="音声再読込";
       button.disabled=false;
@@ -95,7 +92,7 @@ async function prepare(){
 prepare();
 
 // The web lesson can pause for case-specific help without changing the film.
-if(trial==="AE"){
+if(film.helpStep){
   const help=document.createElement("button"),dialog=document.createElement("dialog");
   help.textContent="別の配置";
   $("nav").append(help);
@@ -103,7 +100,7 @@ if(trial==="AE"){
   $("main").append(dialog);
   help.onclick=()=>{
     if(source)stop();
-    const step=timing.source(time).hook?1:story(timing.frame(time).t).step;
+    const step=film.helpStep(time);
     dialog.querySelector("h2").textContent="STEP "+step+"　"+chapters[step-1];
     dialog.querySelector("p").textContent=alternatives[step-1];
     dialog.showModal();

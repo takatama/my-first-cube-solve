@@ -1,6 +1,6 @@
 import {pieceAttention} from "../visual/cube.js";
 import {guidePractice} from "./practice.js";
-import {pickupExample,guideDecision,guideSpare} from "./decisions.js";
+import {liftExample,slotExample,pairExample,pickupExample,guideDecision,guideSpare} from "./decisions.js";
 import {endingTitles,minimalEndingTitle} from "../locales/ja.js";
 import {pieceTrace} from "../engine/geometry.js";
 import {ease} from "../visual/ease.js";
@@ -60,6 +60,19 @@ function guideDaisy(state,time){
   state.attention=pieceAttention(state.cube,pieces);
   state.emphasis=ease((time-1.5)/.35)*(1-pan);
   if(time>=9.8)state.ring={pieces:["BW"],color:"W"};
+}
+
+function comparison({examples:age,slots,pairs,dimOthers},trial,night){
+  const source=trial==="O" || trial==="P"?"N":trial;
+  const offset=night?8*(1-ease((age-(slots?3:0))/.24)):0;
+  const labels=!(pairs && age<1.5 || slots && age<(trial!=="I"?4.5:5));
+  const sides=[true,false].map(left=>{
+    if(pairs)return {...pairExample(left,age,source),dimOthers};
+    if(slots)return {...slotExample(left,age,source==="M"?"L":source),dimOthers,
+      outline:age<5.5 || age>=6.5?age<5.5:null};
+    return {...liftExample(left,age,trial),focus:ease((age-3)/.3)};
+  });
+  return {sides,labels,offset};
 }
 
 export function lessonFrame(time,trial){
@@ -158,6 +171,7 @@ export function lessonFrame(time,trial){
       if(age>=-.75 && age<4.46)state.rhythm={age,left:start===44};
     }
   }
+  if(state.examples!=null)state.review=comparison(state,trial,night);
   return {state,trial,night,dark,goals:cut?.goals,elapsed,aside,compactHeader,compact,
     short,align,simple,opening:t<1.5 || source?.hook,teaser:cut?.short,
     task:source?null:state.task,pickup:pickup!=null,showHand:t>=50,

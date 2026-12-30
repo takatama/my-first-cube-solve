@@ -131,7 +131,7 @@ export function film171(edits){
       if(phrases?.length===4)subtitle=point.lead<-.75?"":phrases[Math.max(0,Math.min(3,Math.floor(t-s.moves[0].at)))];
     }
     // Clear the setup once the sticker has moved or the four beats have ended.
-    if(point.done && (s.result || s.alignEdge || s.moves[0]?.hand) &&
+    if(point.done && s.moves.length && (s.result || s.alignEdge || s.moves[0].hand) &&
       (!s.slow || point.age>=.46))subtitle="";
     return {state,night:true,elapsed:t,goals,aside:!!state.review,flower:s.number<=2?t:null,
       pickup:s.number===51,subtitle};

@@ -68,7 +68,8 @@ test("centers follow the current goal and older center edits preserve the script
     const state=stage({...scene,step},0);
     for(const f of "UDFBRL"){
       const crossTone=cube171.center(f)==="Y"?"focus":"built";
-      assert.equal(state.tone(f,f),step===4?crossTone:"dim");
+      const connected=step>=5 && "UBR".includes(f);
+      assert.equal(state.tone(f,f),step===4?crossTone:connected?"built":"dim");
     }
   }
   assert.equal(stage({...scene,focus:[cube171.center("F")]},0).tone("F","F"),"focus");
@@ -166,6 +167,28 @@ test("the corner stays visible during alignment and both bordering whites follow
           const p=cube.locate(color+"W");
           const white=[...p].find(f=>cube.sticker(p,f)==="W");
           assert.equal(tone(p,white),colors.includes(color)?"focus":"dim",row.number+" at "+at);
+        }
+      }
+    }
+    start=start.apply(row.tokens);
+  }
+});
+
+test("aligned columns retain their center tone throughout the last four steps",()=>{
+  let start=cube171;
+  for(const row of script171){
+    const moves=sequence(start,row.tokens);
+    if(row.step>=4){
+      for(let i=0;i<=moves.length;i++){
+        const {cube,tone,move}=stage({...row,start,moves},i);
+        const reference=move?.hand?moves[i-move.hand.beat].before:cube;
+        for(const side of "FRBL")for(const layer of "UD"){
+          if(reference.isSolved(layer+side)){
+            assert.notEqual(tone(side,side),"dim",row.number+" "+side);
+            const pos=cube.locate(reference.piece(layer+side));
+            const face=[...pos].find(f=>cube.sticker(pos,f)===reference.center(side));
+            assert.notEqual(tone(pos,face),"dim",row.number+" "+pos);
+          }
         }
       }
     }

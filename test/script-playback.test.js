@@ -14,11 +14,15 @@ test("yellow cross highlights only the center and four yellow edge stickers thro
     if(row.step===4){
       const s={...row,start,moves};
       for(let i=0;i<=moves.length;i++){
-        const {tone,cube,attention}=stage(s,i);
+        const {tone,cube,attention,move}=stage(s,i);
+        const reference=move?.hand?moves[i-move.hand.beat].before:cube;
         assert.equal(attention.bright.length,5);
         for(const {position:p,face:f} of stickerGeometry){
           const yellow=cube.sticker(p,f)==="Y";
-          if(cube.piece(p).includes("Y"))assert.equal(tone(p,f),yellow&&p.length<=2?"focus":"dim");
+          if(cube.piece(p).includes("Y")){
+            const matched=p.length===2 && reference.isSolved(reference.locate(cube.piece(p)));
+            assert.equal(tone(p,f),yellow&&p.length<=2?"focus":matched?"built":"dim");
+          }
           if(p===f && !yellow)assert.equal(tone(p,f),"built");
         }
       }
@@ -83,7 +87,7 @@ test("171 inherits Midnight on every landing, comparison, beat and finish",async
   const at=t=>film.frame(t).state;
   const scene=n=>film.scenes.find(s=>s.number===n);
   const moves=film.scenes.flatMap(s=>s.moves);
-  assert.equal(moves.length,172);
+  assert.equal(moves.length,171);
   let board=cube171;
   for(const m of moves){
     const frame=film.frame((m.at+m.end)/2);
@@ -146,7 +150,8 @@ test("171 inherits Midnight on every landing, comparison, beat and finish",async
   let previous=at(0).camera;
   for(let i=1;i<film.duration*10;i++){
     const camera=at(i/10).camera;
-    assert.ok(Math.abs(camera[1])<=48);
+    const top=scene(57);
+    assert.ok(Math.abs(camera[1])<=(i/10>=top.start && i/10<top.reviewAt?90:48));
     assert.ok(Math.abs((camera[0]-previous[0]+900)%360-180)<19,"yaw jump at "+i/10);
     assert.ok(Math.abs(camera[1]-previous[1])<16,"pitch jump at "+i/10);
     previous=camera;
@@ -250,23 +255,27 @@ test("a look behind returns along the same arc and lower turns land at the next 
   }
 });
 
-test("the first pair shows a real mismatch, aligns the edge, then changes grip",async()=>{
+test("the first pair shows a real mismatch, keeps the edge in front and aligns the center",async()=>{
   const film=await loadFilm("171");
   const pair=film.scenes.filter(s=>s.step===3 && !s.tour);
-  const [corner,hand,align,grip]=pair.filter(s=>s.moves.length);
+  const [corner,hand,align,join]=pair.filter(s=>s.moves.length);
   const camera=t=>film.frame(t).state.camera;
   assert.deepEqual(corner.tokens,["U'"]);
   assert.deepEqual(camera(corner.moves[0].at),camera(hand.start));
   assert.deepEqual(camera(corner.landing),camera(hand.start));
   assert.ok(camera(hand.landing)[1]>0 && camera(hand.landing+1.25)[1]<0);
+  assert.ok(film.frame(align.start-.25).subtitle.includes("手前"));
   assert.ok(align.board.isSolved("DFR"));
   assert.equal(align.board.locate("GO"),"UF");
   assert.notEqual(align.board.sticker("UF","F"),align.board.center("F"));
-  assert.deepEqual(align.tokens,["U'"]);
-  assert.equal(grip.board.locate("GO"),"UR");
-  assert.equal(grip.board.sticker("UR","R"),grip.board.center("R"));
-  assert.deepEqual(grip.tokens,["y"]);
-  assert.equal(grip.moves[0].after.locate("GO"),"UF");
+  assert.deepEqual(align.tokens,["Dw'"]);
+  const aligned=align.moves[0].after;
+  assert.equal(aligned.key,align.board.apply(["U'","y"]).key);
+  assert.equal(aligned.locate("GO"),"UF");
+  assert.equal(aligned.sticker("UF","F"),aligned.center("F"));
+  assert.equal(join.board.key,aligned.key);
+  assert.equal(join.moves[0].hand.left,true);
+  assert.deepEqual(camera(align.moves[0].at),camera(align.landing));
   assert.equal(film.frame(align.moves[0].at).state.pair.colors,"GO");
 });
 
@@ -274,12 +283,11 @@ test("pair markers distinguish alignment, joining and insertion on both sides",a
   const film=await loadFilm("171");
   const frame=t=>film.frame(t).state;
   const pair=film.scenes.filter(s=>s.step===3 && !s.tour);
-  const [,,align,grip,join]=pair.filter(s=>s.moves.length);
+  const [,,align,join]=pair.filter(s=>s.moves.length);
   for(let t=join.start;t<join.moves[0].at-.75;t+=.125)
     assert.deepEqual(frame(t).choice,{left:true,progress:1});
   assert.deepEqual(frame(align.moves[0].at).attention.pairRings,["UF:F"]);
-  assert.deepEqual(frame(align.landing).attention.pairRings,["UR:R","R:R"]);
-  assert.deepEqual(frame(grip.landing).attention.pairRings,["UF:F","F:F"]);
+  assert.deepEqual(frame(align.landing).attention.pairRings,["UF:F","F:F"]);
   for(const s of pair){
     const state=frame(s.start);
     const colors=state.pair.colors;
@@ -367,4 +375,27 @@ test("hands finish before the underside check and result titles wait for the lan
   assert.match(intro.title,/３つのスロット/);
   assert.match(intro.voice,/１か所残/);
   assert.equal(state(remaining.start).attention.destinations.length,4);
+});
+
+test("follow both matching edges over the top and back to the working face",async()=>{
+  const film=await loadFilm("171");
+  const at=t=>film.frame(t).state;
+  const [find,compare,swap]=film.scenes.filter(s=>s.step===5).slice(1);
+  const board=find.board;
+  const faces=[..."FRBL"].filter(f=>board.isSolved("U"+f));
+  assert.deepEqual(faces,["F","B"]);
+  for(let t=find.start;t<swap.start;t+=.125){
+    const {cube,attention}=at(t);
+    assert.equal(cube.key,board.key);
+    for(const f of faces){
+      assert.ok(attention.pairRings.includes("U"+f+":U"));
+      if(t<compare.start){
+        assert.ok(attention.pairRings.includes("U"+f+":"+f));
+        assert.ok(attention.pairRings.includes(f+":"+f));
+      }
+    }
+  }
+  assert.deepEqual(at(find.start).camera,at(swap.start).camera);
+  assert.ok(at(compare.start).camera[0]>90);
+  for(const offset of [1.25,2,2.75])assert.deepEqual(at(compare.start+offset).camera,[90,90]);
 });

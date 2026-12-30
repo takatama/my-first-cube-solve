@@ -38,6 +38,8 @@ export function shotView(row,start,moves){
   function angleAt(position,pan){
     const from=camera[home];
     if(row.tour)return tourAngle(pan);
+    if(row.matches==="find")return viewAt([[0,...from],[.5,90,42,175],[1,...camera[endView]]],pan);
+    if(row.matches==="opposite")return viewAt([[0,...from],[.3,90,90],[.7,90,90],[1,...camera[endView]]],pan);
     if(row.split){
       const lookLeft=ease(position-3),back=ease(position-5);
       return [33-66*(lookLeft-back),27];
@@ -53,8 +55,8 @@ export function shotView(row,start,moves){
     return from.map((v,i)=>v+angularDelta(from,camera[endView])[i]*t);
   }
   const moveMs=endView!=null && Math.abs(camera[home][0]-camera[endView][0])>90?1600:moves.length>4?370:680;
-  const panMs=row.tour?3300:1500;
-  const pauseMs=row.preview||panOnly?1250:0;
+  const panMs=row.tour?3300:row.matches==="opposite"?4000:1500;
+  const pauseMs=row.matches==="opposite"?0:row.preview||panOnly?1250:0;
   const previewMs=pauseMs+(panOnly?panMs:0);
   const landingMs=previewMs+moves.length*moveMs;
   const motionMs=landingMs+checkMs;

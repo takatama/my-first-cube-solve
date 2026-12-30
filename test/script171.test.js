@@ -25,7 +25,7 @@ test("the read-through reaches seven real milestones and keeps one grip after wh
     }
     assert.ok(step.end(boards[n],"GR"),step.id);
   }
-  assert.equal(n,172);
+  assert.equal(n,171);
   assert.equal(boards[n].key,new Cube().key);
   for(const b of boards.slice(landings.get(65)))assert.deepEqual([b.center("U"),b.center("F")],["W","G"]);
 });

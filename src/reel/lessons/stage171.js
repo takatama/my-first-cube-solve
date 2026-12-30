@@ -2,7 +2,7 @@ import {pieceAttention} from "../../visual/cube.js";
 import {progressAt} from "../../visual/progress.js";
 import {ease} from "../../visual/ease.js";
 import {workSlots} from "../../engine/conditions.js";
-import {pieceKey,stickerGeometry} from "../../engine/cube.js";
+import {EDGES,pieceKey,stickerGeometry} from "../../engine/cube.js";
 
 // The center is a cue only while it gives the current edge a destination.
 // For a solved cross arm keep the side center at the same level as its edge.
@@ -77,6 +77,7 @@ function yellowCrossCues(cube,reference,attention,assembled){
     const piece=cube.piece(p);
     if(piece.includes("Y")){
       if(p.length<=2 && cube.sticker(p,f)==="Y")attention.bright.push(p+":"+f);
+      else if(p.length===2 && reference.isSolved(reference.locate(piece)))assembled.add(p+":"+f);
     }else if(p===f || reference.isSolved(reference.locate(piece))){
       assembled.add(p+":"+f);
     }
@@ -98,6 +99,13 @@ export function stage(scene,i,preview=scene.preview && i===0){
   }
   else if(step===4)yellowCrossCues(cube,reference,attention,assembled);
   else if(!focus.length)attention.bright=stickerGeometry.map(s=>s.position+":"+s.face);
+  // Match the center to its connected edge at the same decision point as
+  // the other built stickers, even when a four-turn set breaks the column.
+  if(step>=5){
+    for(const edge of EDGES)for(const f of edge){
+      if(reference.sticker(edge,f)===reference.center(f))assembled.add(f+":"+f);
+    }
+  }
   if(scene.remaining){
     const gap=workSlots(cube).find(slot=>!slot.solved);
     if(gap)attention.destinations=outlines(gap.edge);
@@ -121,15 +129,19 @@ export function stagedCube(scene,position,camera,edits=[],turnFraction,i=Math.fl
     attention.destinations=edge?outlines(edge):[];
   }
   if(scene.step===5 && scene.focus.length){
-    attention.pairRings=scene.focus.map(piece=>{
-      const color=piece.replace("Y","");
-      if(piece.length===1){
-        const side=[..."FRBL"].find(f=>cube.center(f)===color);
-        return side+":"+side;
+    const rings=[];
+    for(const piece of scene.focus){
+      if(piece.length===1)continue;
+      const pos=cube.locate(piece),side=[...pos].find(f=>cube.sticker(pos,f)!=="Y");
+      const matches=pos.includes("U") && side!=="U" && cube.sticker(pos,side)===cube.center(side);
+      if(scene.matches==="opposite" || scene.matches==="carry"){
+        rings.push(pos+":U");
+      }else{
+        rings.push(pos+":"+side);
+        if(scene.matches && matches)rings.push(side+":"+side,pos+":U");
       }
-      const pos=cube.locate(piece);
-      return pos+":"+[...pos].find(f=>cube.sticker(pos,f)===color);
-    });
+    }
+    attention.pairRings=rings;
     attention.keepRingsLit=true;
   }
   attention.overrides=new Map(edits.filter(e=>e.at===i).map(e=>[e.position+":"+e.face,e.after]));

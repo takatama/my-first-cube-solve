@@ -98,6 +98,10 @@ export function stage(scene,i,preview=scene.preview && i===0){
   }
   else if(step===4)yellowCrossCues(cube,reference,attention,assembled);
   else if(!focus.length)attention.bright=stickerGeometry.map(s=>s.position+":"+s.face);
+  if(scene.remaining){
+    const gap=workSlots(cube).find(slot=>!slot.solved);
+    if(gap)attention.destinations=outlines(gap.edge);
+  }
   function tone(position,face){
     const key=position+":"+face;
     if(attention.bright.includes(key))return "focus";

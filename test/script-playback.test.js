@@ -111,22 +111,29 @@ test("171 inherits Midnight on every landing, comparison, beat and finish",async
   for(const guide of guides){
     const t=guide.reviewAt;
     const first=film.scenes.find(s=>guide.comparison.sides.includes(s.number));
-    assert.ok(t>=guide.landing);
-    assert.equal(t+2.5,first.start);
-    assert.ok(first.start<first.moves[0].at);
-    assert.equal(at(t).cube.key,first.board.key);
-    assert.equal(film.frame(first.start).aside,false);
-    assert.ok(film.frame(t).aside);
-    const sides=at(t+1.1).review.sides;
+    assert.equal(first,guide);
+    assert.ok(t>=first.landing+.75);
+    assert.equal(film.frame(first.landing).aside,false);
+    assert.equal(at(t).cube.key,first.moves.at(-1).after.key);
+    assert.equal(film.frame(t).aside,true);
+    const {sides,active}=at(t).review;
+    assert.equal(active,first.moves[0].hand.left?1:0);
     assert.deepEqual(sides.map(s=>s.camera[0]),[-34,34]);
-    // Sample the actual left and right windows at the midpoint of each beat.
+    assert.equal(sides[1-active].cube.key,first.board.key);
+    // The real example played before the cut. Check both hands on every beat.
     for(let beat=0;beat<4;beat++){
-      const windows=at(t+.75+(beat+.5)/4).review.sides;
-      assert.deepEqual(windows.map(side=>side.token),[MIRIS[beat],IS[beat]],
+      const windows=at(t+1.5+(beat+.5)/4).review.sides;
+      const m=first.moves[beat],live=at((m.at+m.end)/2);
+      const hands=[...windows];
+      hands[1-active]=live;
+      assert.deepEqual(hands.map(side=>side.token),[MIRIS[beat],IS[beat]],
         guide.comparison.task+" beat "+(beat+1));
+      assert.ok(hands.every(s=>s.fraction>0 && s.fraction<1));
+      assert.equal(windows[1-active].fraction,0);
+      assert.equal(windows[1-active].cube.key,first.board.key);
     }
-    assert.ok(sides.every(s=>s.fraction>0 && s.fraction<1));
-    assert.equal(at(t).cube.key,at(t+2.3).cube.key);
+    assert.equal(at(t).cube.key,at(t+3.5).cube.key);
+    assert.equal(film.frame(t+3.5).aside,false);
   }
   assert.ok(at(scene(21).start).attention.destinations.length);
   assert.equal(at(scene(32).landing).pair.age,0);
@@ -149,7 +156,7 @@ test("171 inherits Midnight on every landing, comparison, beat and finish",async
 test("script preview and Japanese reel match the export canvas, including mid-turn and split screens",async()=>{
   const film=await loadFilm("171");
   const times=[...film.scenes.filter(s=>s.slow).map(s=>s.moves[1].at+.55),
-    ...film.scenes.filter(s=>s.comparison).map(s=>s.reviewAt+1.1),
+    ...film.scenes.filter(s=>s.comparison).map(s=>s.reviewAt+1.88),
     film.frame(0).goals.at(-1)+.4];
   await withBrowser(async({navigate,evaluate})=>{
     // Keep exact pixels inside the browser to avoid giant failure messages.
@@ -251,7 +258,7 @@ test("the first pair shows a real mismatch, aligns the edge, then changes grip",
   assert.deepEqual(corner.tokens,["U'"]);
   assert.deepEqual(camera(corner.moves[0].at),camera(hand.start));
   assert.deepEqual(camera(corner.landing),camera(hand.start));
-  assert.ok(camera(hand.moves[2].end)[1]>0 && camera(hand.landing)[1]<0);
+  assert.ok(camera(hand.landing)[1]>0 && camera(hand.landing+1.25)[1]<0);
   assert.ok(align.board.isSolved("DFR"));
   assert.equal(align.board.locate("GO"),"UF");
   assert.notEqual(align.board.sticker("UF","F"),align.board.center("F"));
@@ -336,4 +343,28 @@ test("each new pair shows its two columns and the gap before the first turn",asy
     seen.add(colors);
   }
   assert.equal(seen.size,3);
+});
+
+test("hands finish before the underside check and result titles wait for the landing",async()=>{
+  const film=await loadFilm("171");
+  const state=t=>film.frame(t).state;
+  for(const s of film.scenes){
+    for(const m of s.moves.filter(m=>m.hand)){
+      const start=s.moves[s.moves.indexOf(m)-m.hand.beat].at;
+      for(const t of [m.at,(m.at+m.end)/2,m.end])
+        assert.deepEqual(state(t).camera,state(start).camera);
+    }
+    if(s.follow){
+      assert.deepEqual(state(s.landing+.5).camera,state(s.landing).camera);
+      assert.ok(state(s.landing+1.25).camera[1]<0);
+    }
+    if(s.result){
+      assert.notEqual(state(s.landing-.01).title,s.result);
+      assert.equal(state(s.reviewAt-.1).title,s.result);
+    }
+  }
+  const intro=film.scenes.find(s=>s.tour),remaining=film.scenes.find(s=>s.remaining);
+  assert.match(intro.title,/３つのスロット/);
+  assert.match(intro.voice,/１か所残/);
+  assert.equal(state(remaining.start).attention.destinations.length,4);
 });

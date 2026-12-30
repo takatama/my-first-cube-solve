@@ -18,7 +18,8 @@ test("the read-through reaches seven real milestones and keeps one grip after wh
   let n=0;
   for(const [i,step] of STEPS.entries()){
     for(const row of script171.filter(r=>r.step===i+1)){
-      assert.doesNotMatch(row.title+row.voice,/です|ます|ピース|スロット|エッジ|コーナー|センタ(?!ー)|組/);
+      assert.doesNotMatch(row.title+row.voice,/です|ます|ピース|エッジ|コーナー|センタ(?!ー)|組/);
+      if(!row.tour)assert.doesNotMatch(row.title+row.voice,/スロット/);
       for(const p of row.focus)assert.ok(p.length===1?"UDFBRL".split("").some(f=>boards[n].center(f)===p):boards[n].locate(p),p);
       n+=row.tokens.length;
     }

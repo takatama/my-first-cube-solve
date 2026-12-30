@@ -1,6 +1,6 @@
 import {viewAt} from "../timeline.js";
 import {ease} from "../../visual/ease.js";
-export const camera=[[33,27],[-33,27],[33,-27],[-33,-27],[147,27],[-147,27],[147,-27],[-147,-27],[0,45]];
+export const camera=[[33,27],[-33,27],[33,-27],[-33,-27],[147,27],[-147,27],[147,-27],[-147,-27],[0,45],[33,-19]];
 
 export function initialView({focus,step,tokens,view:fixed},start,moves){
   if(fixed!=null)return fixed;
@@ -33,6 +33,8 @@ export function shotView(row,start,moves){
   const {follow,endView}=row;
   const home=initialView(row,start,moves);
   const panOnly=row.tour || (!moves.length && endView!=null);
+  const checkMs=follow?1250:0;
+  const checkAt=ms=>ease((ms-500)/750);
   function angleAt(position,pan){
     const from=camera[home];
     if(row.tour)return tourAngle(pan);
@@ -41,8 +43,8 @@ export function shotView(row,start,moves){
       return [33-66*(lookLeft-back),27];
     }
     if(follow){
-      const span=Math.min(row.followTurns??4,moves.length);
-      return [33,27-54*ease(1+(position-moves.length)/span)];
+      const to=camera[moves[0].hand?9:2];
+      return [from[0],from[1]+(to[1]-from[1])*(position>=moves.length?pan:0)];
     }
     if(endView==null)return from;
     // Follow the regrip from the destination to the occupied column.
@@ -54,13 +56,14 @@ export function shotView(row,start,moves){
   const panMs=row.tour?3300:1500;
   const pauseMs=row.preview||panOnly?1250:0;
   const previewMs=pauseMs+(panOnly?panMs:0);
-  const motionMs=previewMs+moves.length*moveMs;
+  const landingMs=previewMs+moves.length*moveMs;
+  const motionMs=landingMs+checkMs;
   const panAt=seconds=>Math.max(0,Math.min(1,(seconds*1000-pauseMs)/panMs));
   function sample(ms){
-    const pan=panAt(ms/1000);
+    const pan=follow?checkAt(ms-landingMs):panAt(ms/1000);
     const elapsed=row.preview?Math.max(0,ms-previewMs):ms;
     const position=row.split?splitPosition(ms):Math.min(moves.length,elapsed/moveMs);
     return {position,pan,camera:angleAt(position,pan)};
   }
-  return {home,panOnly,previewMs,panAt,angleAt,moveMs,motionMs,sample};
+  return {home,panOnly,checkMs,checkAt,previewMs,panAt,angleAt,moveMs,motionMs,sample};
 }

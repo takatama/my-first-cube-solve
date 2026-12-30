@@ -65,7 +65,7 @@ function addCard(row,start,number,example=false){
     paint(canvas,scene,position,angle(),lights);
   }
   const scene={...row,start,moves,exampleCard:example,motionMs,sample,label:label+(example?"　別例":""),id:card.id,refresh(change,at){
-    if(at!=null){cancelAnimationFrame(id);position=at;if(row.preview)pan=at}
+    if(at!=null){cancelAnimationFrame(id);position=at;if(row.preview || row.follow)pan=at===moves.length?1:0}
     const value=k=>change?.fields[k]?.after??row[k];
     lights=change?.highlights??[];
     scene.display={title:value("title"),voice:value("voice"),lights};
@@ -97,7 +97,7 @@ function addCard(row,start,number,example=false){
       const ms=Math.max(0,now-begin);
       ({pan,position}=sample(ms));
       draw();
-      if(panOnly?pan<1:position<moves.length)id=requestAnimationFrame(tick);
+      if(row.follow?ms<motionMs:panOnly?pan<1:position<moves.length)id=requestAnimationFrame(tick);
     }
     tick(begin);
   };

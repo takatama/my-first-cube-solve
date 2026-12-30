@@ -61,7 +61,7 @@ function matteHeader(c,state,aside,goals,elapsed){
   c.fillStyle=aside?(night?"#442c3d":"#fff1dc"):background;c.fillRect(0,0,540,960);
   if(aside)storyLabel(c,state.task??"黄色を上げる",270,128,30,text);
   else{
-    storyLabel(c,"STEP "+state.step+"　"+chapters[state.step-1],178,128,25,text,248);
+    storyLabel(c,"STEP "+state.step+"　"+(state.chapter??chapters[state.step-1]),178,128,25,text,248);
     for(let i=0;i<7;i++){
       // The first two pair chimes are milestones inside Step 3.
       const age=night?elapsed-goals[i<2?i:i+2]:Infinity;
@@ -252,7 +252,7 @@ function drawExamples(c,{review,matte,theme}){
     if(side.outline!=null)outlineSlot(c,side.camera,side.outline);
     c.restore();
     if(!labels)continue;
-    if(matte){matteHand(c,left,x,674,1,theme);continue;}
+    if(matte){matteHand(c,left,x,674,review.active==null || review.active===index?1:0,theme);continue;}
     box(c,x-97,644,194,64,14,left?"#1755d9":"#ff912e");
     storyLabel(c,handName(left),x,674,34,left?cream:ink);
   }

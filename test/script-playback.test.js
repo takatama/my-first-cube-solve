@@ -262,3 +262,38 @@ test("the first pair shows a real mismatch, aligns the edge, then changes grip",
   assert.equal(grip.moves[0].after.locate("GO"),"UF");
   assert.equal(film.frame(align.moves[0].at).state.pair.colors,"GO");
 });
+
+test("pair markers distinguish alignment, joining and insertion on both sides",async()=>{
+  const film=await loadFilm("171");
+  const frame=t=>film.frame(t).state;
+  const pair=film.scenes.filter(s=>s.step===3 && !s.tour);
+  const [,,align,grip,join]=pair.filter(s=>s.moves.length);
+  for(let t=join.start;t<join.moves[0].at-.75;t+=.125)
+    assert.deepEqual(frame(t).choice,{left:true,progress:1});
+  assert.deepEqual(frame(align.moves[0].at).attention.pairRings,["UF:F"]);
+  assert.deepEqual(frame(align.landing).attention.pairRings,["UR:R","R:R"]);
+  assert.deepEqual(frame(grip.landing).attention.pairRings,["UF:F","F:F"]);
+  for(const s of pair){
+    const state=frame(s.start);
+    const colors=state.pair.colors;
+    const slot=[..."FRBL"].map((f,i)=>f+"RBLF"[i]).find(p=>s.board.home(p)===[...colors].sort().join(""));
+    assert.ok(slot && s.focus.every(p=>[...p].every(c=>c==="W" || colors.includes(c))));
+    if(!s.comparison)continue;
+    const [left,right]=frame(s.reviewAt).review.sides;
+    for(const side of [left,right]){
+      const {cube,ring,attention}=side;
+      const corner=ring.pieces.find(p=>p.length===3);
+      if(cube.locate(corner).includes("D")){
+        assert.equal(ring.color,cube.center("F"));
+        assert.deepEqual(ring.pieces.map(p=>cube.locate(p).length).sort(),[2,3]);
+      }else{
+        assert.equal(ring.color,"W");
+        assert.equal(attention.destinations.length,4);
+        for(const key of attention.destinations){
+          const position=key.split(":")[0];
+          assert.equal(cube.home(position).replace("W",""),corner.replace("W",""));
+        }
+      }
+    }
+  }
+});

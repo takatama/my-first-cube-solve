@@ -32,9 +32,13 @@ function outlines(edge,above=false){
 
 // The selected side colors identify the gap even when the cube is regripped.
 // A sticker matching its center by chance is not a completed pair.
+export function pairColors(focus){
+  return (focus[0].length===1?focus.join(""):focus[0]).replace("W","");
+}
+
 function pairCues(cube,scene,reference,attention,assembled){
   const {focus,destination}=scene;
-  const colors=pieceKey((focus[0].length===1?focus.join(""):focus[0]).replace("W",""));
+  const colors=pieceKey(pairColors(focus));
   const slots=workSlots(cube),target=slots.find(s=>s.id===colors);
   if(!target)return;
   assembled.clear();
@@ -53,6 +57,13 @@ function pairCues(cube,scene,reference,attention,assembled){
     for(const face of p){
       if(scene.pairing || cube.sticker(p,face)===color)attention.bright.push(p+":"+face);
     }
+  }
+  if(scene.alignEdge){
+    const edge=cube.locate(colors);
+    const side=[...edge].find(f=>f!=="U");
+    attention.pairRings=[edge+":"+side];
+    if(cube.sticker(edge,side)===cube.center(side))attention.pairRings.push(side+":"+side);
+    attention.keepRingsLit=true;
   }
   if(destination)attention.destinations=outlines(target.edge,destination==="above");
 }
@@ -119,8 +130,16 @@ export function stagedCube(scene,position,camera,edits=[],turnFraction,i=Math.fl
   }
   attention.overrides=new Map(edits.filter(e=>e.at===i).map(e=>[e.position+":"+e.face,e.after]));
   const fraction=turnFraction??ease((position%1-.15)/.8);
-  const ring=scene.split && i>=4?{pieces:[scene.focus[1]],color:"W"}:
+  let ring=scene.split && i>=4?{pieces:[scene.focus[1]],color:"W"}:
     scene.follow||scene.ring?{pieces:scene.ringAll?scene.focus:scene.focus.slice(0,1),color:scene.follow||scene.ring}:null;
+  if(scene.join){
+    ring={pieces:scene.focus.map(pieceKey),color:scene.start.center("F")};
+  }
+  if(scene.insert && position===0){
+    ring={pieces:[pieceKey(scene.focus[0])],color:"W"};
+    const target=workSlots(cube).find(slot=>slot.id===pieceKey(pairColors(scene.focus)));
+    if(target)attention.destinations=outlines(target.edge);
+  }
   return {cube,camera,matte:"D1d",token:turnFraction!=null || fraction?move?.token:undefined,assembled,attention,emphasis:.88,
     fraction,ring};
 }

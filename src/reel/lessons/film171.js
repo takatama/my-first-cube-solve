@@ -1,6 +1,6 @@
 import {cube171,script171} from "./script171.js";
 import {camera as views,shotView,angularDelta} from "./view171.js";
-import {stagedCube} from "./stage171.js";
+import {pairColors,stagedCube} from "./stage171.js";
 import {sequence} from "../../engine/hands.js";
 import {ease} from "../../visual/ease.js";
 import {timeline,viewAt} from "../timeline.js";
@@ -32,7 +32,7 @@ function score(edits){
     if(slow)taught.add(moves[0].hand.left);
     const reading=Math.ceil((display.voice??row.voice).length*.56);
     let cursor=pan+Math.ceil(shot.previewMs/250);
-    if(moves.length)cursor+=slow?3:Math.max(pan && row.endView!=null?5:2,Math.ceil(reading*.55));
+    if(moves.length)cursor+=slow?(row.join?8:3):Math.max(pan && row.endView!=null?5:2,Math.ceil(reading*.55));
     const times=moves.map(({token,hand},i)=>{
       if(i && /^[xy]/.test(token))cursor+=2;
       const at=cursor;
@@ -45,7 +45,7 @@ function score(edits){
     const comparison=[...pending].find(c=>c.sides.includes(next?.number));
     if(comparison)pending.delete(comparison);
     windows.push([tick,...times]);
-    const hold=row.reveal!=null?9:milestones.includes(n)?7:row.follow?5:3;
+    const hold=row.result || row.reveal!=null?9:milestones.includes(n)?7:row.follow?5:3;
     tick+=Math.max(cursor+hold,pan+reading+3,Math.ceil((display.title??row.title).length*.52)+2,n===90?16:0);
     const reviewAt=tick/4;
     if(comparison)tick+=10;
@@ -85,14 +85,21 @@ export function film171(edits){
     if(done && milestones.includes(n))state.clearAge=age;
     if(step===3 && !s.tour){
       const index=t<byNumber.get(33).start?0:t<byNumber.get(41).start?1:2;
-      state.pair={index,colors:["GO","OB","BR"][index],hit:t-landing([30,38,44][index]),age:t-goals[2+index]};
+      state.pair={index,colors:pairColors(s.focus),hit:t-landing([30,38,44][index]),age:t-goals[2+index]};
       if(s.reveal!=null && done)state.attention.destinations=["FR:F","FR:R","DFR:F","DFR:R"];
     }
 
+    if(s.result && done && age>=.46)state.title=s.result;
+    if(s.insert && done){
+      const edge=state.cube.locate(s.focus.find(p=>p.length===2));
+      if(state.cube.isSolved(edge) && state.cube.isSolved("D"+edge))state.slot={edge};
+    }
+    if(s.join && !moves.length)state.choice={progress:0};
     if(n===62)state.overhead=true;
     if(n>=58 && n<=60)state.exchange=[0,1,1.5][n-58];
     if(n===63)state.exchange=done?-1:i<4?0:i===4?1:1.5;
     if(s.slow && lead>=-.75 && age<.46)state.rhythm={age:lead,left:moves[0].hand.left};
+    else if(s.join && s.slow && lead<-.75)state.choice={left:move.hand.left,progress:1};
     else if(step<5 && !done && move.hand && lead>=-1.75)
       state.choice={left:move.hand.left,progress:lead<-.85?0:1};
     if(n===25)state.choice={left:false,progress:local<1?0:1};
@@ -117,8 +124,9 @@ export function film171(edits){
     let subtitle=state.review?"":s.voice;
     if(s.slow){
       const phrases=subtitle.match(/[^。]+。?/gu);
-      if(phrases?.length===4)subtitle=phrases[Math.max(0,Math.min(3,Math.floor(t-s.moves[0].at)))];
+      if(phrases?.length===4)subtitle=point.lead<-.75?"":phrases[Math.max(0,Math.min(3,Math.floor(t-s.moves[0].at)))];
     }
+    if(s.result && point.done && point.age>=.46)subtitle="";
     return {state,night:true,elapsed:t,goals,aside:!!state.review,flower:s.number<=2?t:null,
       pickup:s.number===51,subtitle};
   }

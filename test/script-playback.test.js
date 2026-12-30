@@ -315,3 +315,25 @@ test("the destination and extraction column share one continuous half turn",asyn
   }
   assert.ok(Math.abs(travel-180)<.01,"apparent rotation: "+travel);
 });
+
+test("each new pair shows its two columns and the gap before the first turn",async()=>{
+  const film=await loadFilm("171");
+  const seen=new Set();
+  for(const s of film.scenes.filter(s=>s.step===3 && !s.tour)){
+    const colors=[...new Set(s.focus.join("").replaceAll("W",""))].sort().join("");
+    if(seen.has(colors))continue;
+    const t=s.start+s.pan;
+    const turn=film.scenes.find(row=>row.start>=s.start && row.moves.length).moves[0];
+    assert.ok(turn.at-t>=1,colors+" needs a still destination before moving");
+    for(const time of [t,t+.99]){
+      const {attention,cube,camera,pair}=film.frame(time).state;
+      const edge=["FR","RB","BL","LF"][Math.floor(((camera[0]%360+360)%360)/90)];
+      assert.equal(cube.home(edge),colors);
+      assert.equal(pair.index,seen.size);
+      assert.deepEqual(attention.destinations,[...edge].flatMap(f=>[edge+":"+f,"D"+edge+":"+f]));
+      for(const f of edge)assert.ok(attention.bright.includes(f+":"+f));
+    }
+    seen.add(colors);
+  }
+  assert.equal(seen.size,3);
+});

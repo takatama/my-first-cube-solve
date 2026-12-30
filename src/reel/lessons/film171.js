@@ -60,6 +60,7 @@ export function film171(edits){
   const byNumber=new Map(scenes.map(s=>[s.number,s]));
   const landing=n=>byNumber.get(n).landing;
   const goals=milestones.map(landing);
+  const pairStarts=scenes.filter(s=>s.step===3 && s.destination==="slot").map(s=>s.start);
   const turns=scenes.flatMap(s=>{
     if(!s.comparison)return s.moves;
     // Both windows land together. Sound the four beats just once.
@@ -84,7 +85,7 @@ export function film171(edits){
       state.cue=ease(((t-move.at)*30+8)/6)*ease((move.end-t)*30/4);
     if(done && milestones.includes(n))state.clearAge=age;
     if(step===3 && !s.tour){
-      const index=t<byNumber.get(33).start?0:t<byNumber.get(41).start?1:2;
+      const index=pairStarts.findLastIndex(start=>start<=t);
       state.pair={index,colors:pairColors(s.focus),hit:t-landing([30,38,44][index]),age:t-goals[2+index]};
       if(s.reveal!=null && done)state.attention.destinations=["FR:F","FR:R","DFR:F","DFR:R"];
     }

@@ -60,7 +60,7 @@ function addCard(row,start,number,example=false){
   const cue=document.createElement("small");
   if(row.preview||row.split)card.querySelector("figure").append(cue);
   function draw(){
-    if(row.preview)cue.textContent=position===0?(pan<.5?"行き先":"正面に戻る"):position<1?"持ち替え":"取り出す場所";
+    if(row.preview)cue.textContent=position===0?"行き先":position<1?"持ち替え":"取り出す場所";
     if(row.split)cue.textContent=position<4?"辺を上げる":position<5?"角を右手前へ":position<9?"角を上げる":"２つとも上段";
     paint(canvas,scene,position,angle(),lights);
   }

@@ -297,3 +297,21 @@ test("pair markers distinguish alignment, joining and insertion on both sides",a
     }
   }
 });
+
+test("the destination and extraction column share one continuous half turn",async()=>{
+  const film=await loadFilm("171");
+  const s=film.scenes.find(s=>s.preview && s.tokens[0]==="y2");
+  const state=t=>film.frame(t).state;
+  assert.equal(state(s.moves[0].at).attention.destinations.length,4);
+  const yaw=t=>{
+    const frame=state(t);
+    return frame.camera[0]+180*(t>=s.landing?1:frame.fraction);
+  };
+  let travel=0,previous=yaw(s.start);
+  for(let i=1;i<=24*(s.landing-s.start);i++){
+    const current=yaw(s.start+i/24);
+    travel+=Math.abs(current-previous);
+    previous=current;
+  }
+  assert.ok(Math.abs(travel-180)<.01,"apparent rotation: "+travel);
+});

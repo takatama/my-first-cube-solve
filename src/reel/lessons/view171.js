@@ -45,13 +45,15 @@ export function shotView(row,start,moves){
       return [33,27-54*ease(1+(position-moves.length)/span)];
     }
     if(endView==null)return from;
-    const t=ease(panOnly||row.preview?pan:position/moves.length);
+    // Follow the regrip from the destination to the occupied column.
+    // Returning to the front first would replay the same arc backwards.
+    const t=ease(panOnly?pan:position/moves.length);
     return from.map((v,i)=>v+angularDelta(from,camera[endView])[i]*t);
   }
   const moveMs=endView!=null && Math.abs(camera[home][0]-camera[endView][0])>90?1600:moves.length>4?370:680;
   const panMs=row.tour?3300:1500;
   const pauseMs=row.preview||panOnly?1250:0;
-  const previewMs=pauseMs+(panOnly||row.preview?panMs:0);
+  const previewMs=pauseMs+(panOnly?panMs:0);
   const motionMs=previewMs+moves.length*moveMs;
   const panAt=seconds=>Math.max(0,Math.min(1,(seconds*1000-pauseMs)/panMs));
   function sample(ms){

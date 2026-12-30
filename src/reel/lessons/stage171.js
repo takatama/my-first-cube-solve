@@ -129,7 +129,7 @@ export function stagedCube(scene,position,camera,edits=[],turnFraction,i=Math.fl
     attention.keepRingsLit=true;
   }
   attention.overrides=new Map(edits.filter(e=>e.at===i).map(e=>[e.position+":"+e.face,e.after]));
-  const fraction=turnFraction??ease((position%1-.15)/.8);
+  const fraction=turnFraction??ease(scene.preview?position%1:(position%1-.15)/.8);
   let ring=scene.split && i>=4?{pieces:[scene.focus[1]],color:"W"}:
     scene.follow||scene.ring?{pieces:scene.ringAll?scene.focus:scene.focus.slice(0,1),color:scene.follow||scene.ring}:null;
   if(scene.join){

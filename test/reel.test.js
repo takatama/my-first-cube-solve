@@ -2011,7 +2011,7 @@ test("Midnight joins each pair on beat four and lands it in the matching check",
 
 test("Midnight trims yellow cross lines even when the build renames the WAVs",async()=>{
   const {endingTiming,voiceTracks}=await import("../src/reel/narration.js");
-  const {practiceTracks}=await import("../src/reel/practice.js");
+  const {practiceTracks}=await import("../src/reel/narration.js");
   const cut=endingTiming("Midnight");
   const renamed=voiceTracks(endingTiming("AD")).map(([,track],i)=>[new URL("https://example.org/assets/"+i+".wav"),track]);
   const cues=practiceTracks(cut,renamed).flatMap(([,track])=>track.cues)
@@ -2028,4 +2028,16 @@ test("a rounded-down decoded WAV cannot introduce NaN into the following line",a
   mixEnding(pcm,new Float32Array(rate/2-1).fill(.5),{cues:[{time:0,from:0,to:.5}]});
   assert.ok(pcm.every(Number.isFinite));
   assert.equal(pcm[rate/4],.5);
+});
+
+test("editing the lesson clock holds a landing before its pause and skips only the trimmed span",async()=>{
+  const {editClock}=await import("../src/reel/clock.js");
+  const clock=editClock(10,[[2,1.5],[6,-1]]);
+  assert.equal(clock.duration,10.5);
+  assert.equal(clock.at(2),2);
+  assert.deepEqual(clock.source(3),{time:2,paused:true});
+  assert.deepEqual(clock.source(3.5),{time:2});
+  assert.equal(clock.at(7),7.5);
+  assert.deepEqual(clock.source(7.5),{time:7});
+  for(const t of [0,1.5,4.75,8,9.75])assert.equal(clock.source(clock.at(t)).time,t);
 });

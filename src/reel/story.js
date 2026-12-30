@@ -1,9 +1,9 @@
+import {viewAt} from "./timeline.js";
 import {captions,hints} from "../locales/ja.js";
-import {solutionTurns,shots,cross,playback,ease} from "./score.js";
+import {solutionTurns,shots,cross,playback,ease,turnLength} from "./score.js";
 export const storyDuration=129;
 const steps=[0,12.6,28.5,71.25,79.5,93,107];
 
-const landings=[1.5,3.25,4.75,6.25,7.5,9.7,11,18.5,19.9,21.25,23.35,24.15,25];
 // Hold each empty slot at the front seam, then finish the orbit at FR.
 const tour=[[28.5,405,"FR"],[29.4,495,"RB"],[30.3,585,"BL"]];
 const cameras=[
@@ -13,23 +13,15 @@ const cameras=[
   ...tour.flatMap(([at,yaw])=>[[at,yaw,18],[at+.5,yaw,18]]),
   [31.5,756,30]
 ];
-// Teach the first half turn at full length, then shorten each repeat.
-const halfTurns={F2:.85,R2:.75,B2:.65,L2:.55};
-const crossTurns=shots.flatMap(({token},i)=>
-  halfTurns[token] ? [{end:landings[i],face:token[0]}] : []);
-function turnLength(token){return halfTurns[token]??.56}
+const crossTurns=shots.filter(({token})=>/^[FRBL]2$/.test(token))
+  .map(({end,token})=>({end,face:token[0]}));
 function introduction(t){
-  const i=landings.findIndex(at=>at>t),next=shots[i];
-  const j=cameras.findLastIndex(([at])=>at<=t);
-  // Optional yaw/pitch speeds (degrees per second) carry motion through
-  // intermediate keys. Other keys ease into a deliberate stop.
-  const a=cameras[j],b=cameras[j+1],dt=b[0]-a[0],u=(t-a[0])/dt;
-  const camera=[1,2].map(k=>a[k]+(b[k]-a[k])*ease(u)
-    +dt*u*(1-u)*((1-u)*(a[k+2]??0)-u*(b[k+2]??0)));
-  const state={cube:next?.cube??cross,camera,count:t>=26.5?2:t>=11?1:0,fraction:0};
+  const i=shots.findIndex(s=>s.end>t),next=shots[i];
+  const camera=viewAt(cameras,t);
+  const state={cube:next?.before??cross,camera,count:t>=26.5?2:t>=11?1:0,fraction:0};
   if(next){
-    const len=i===0?1:i===1?.8:turnLength(next.token);
-    const progress=1+(t-landings[i])/len;
+    const len=turnLength(next.token,i);
+    const progress=1+(t-next.end)/len;
     if(progress>=0){
       state.token=next.token;
       state.fraction=ease(progress);
@@ -51,11 +43,11 @@ function introduction(t){
   }
   // Only preview the path on the stationary board, before and after making room.
   if((i===5 && t>=8 || i===6) && !state.token){
-    const start=i===5 ? 8 : landings[i-1];
+    const start=i===5 ? 8 : shots[i-1].end;
     state.guide={
       blocked:state.cube.sticker("UB","U")==="W",
       progress:ease((t-start)/(i===5 ? .5 : .32)),
-      opacity:ease((landings[i]-turnLength(next.token)-t)/.1)
+      opacity:ease((next.end-turnLength(next.token)-t)/.1)
     };
   }
   if(t>=14 && t<25){
@@ -93,7 +85,7 @@ function landingTime(time){
   return a+(time-from)*(b-a)/(to-from);
 }
 export const storyTurns=[
-  ...landings.map((end,i)=>({end,token:shots[i].token})),
+  ...shots.map(({end,token})=>({end,token})),
   ...solutionTurns.map(turn=>({...turn,end:landingTime(turn.end)}))
 ];
 // Isolated layer turns connect four-move groups. Share the cue with audio.

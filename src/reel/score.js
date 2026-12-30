@@ -1,16 +1,21 @@
-import {Cube,IS,MIRIS} from "../engine/cube.js";
+import {timeline} from "./timeline.js";
+import {clamp,ease} from "../visual/ease.js";
+export {ease};
+import {Cube} from "../engine/cube.js";
 import {scramble,steps} from "./solution.js";
 
 const yellowStart=44, yellowEnd=52.5, sidesStart=55, cornersStart=71, finalStart=88.5;
-let board=new Cube().apply(scramble);
-export const shots=steps[0].concat(steps[1]).map(token=>{
-  const cube=board;
-  board=board.turn(token);
-  return {token,cube};
-});
-export const cross=board;
-const clamp=x=>Math.max(0,Math.min(1,x));
-export const ease=x=>clamp(x)**2*(3-2*clamp(x));
+// First two steps run on the introductory clock before the slot tour.
+const landings=[1.5,3.25,4.75,6.25,7.5,9.7,11,18.5,19.9,21.25,23.35,24.15,25];
+const halfTurns={F2:.85,R2:.75,B2:.65,L2:.55};
+export function turnLength(token,i){
+  return i===0 ? 1 : i===1 ? .8 : halfTurns[token]??.56;
+}
+const intro=steps[0].concat(steps[1]);
+const windows=landings.map((end,i)=>[end-turnLength(intro[i],i),end]);
+export const shots=timeline(new Cube().apply(scramble),[{tokens:intro}],[[0,...windows]],31.5,1).scenes[0].moves;
+export const cross=shots.at(-1).after;
+
 function enterStep(state,from,elapsed,length){
   const mix=ease(elapsed/length);
   state.camera=from.camera.map((v,i)=>v+(state.camera[i]-v)*mix);
@@ -32,43 +37,33 @@ function scene(t){
   return handsScene(t);
 }
 
-const continuation=steps[2];
-const sections=[];
-// Keep the original order. Accelerate only after the first pair is complete.
-for(const [at,from,to] of [[22,0,16],[32,16,30],[37,30,continuation.length]]){
-  sections.push({at,base:cross.apply(continuation.slice(0,from)),moves:continuation.slice(from,to)});
-}
-// Count complete, adjacent sequences only within one uninterrupted section.
-function handGroups(moves){
-  const hands=Array(moves.length).fill(null);
-  for(let i=0;i<moves.length;){
-    const matches=seq=>seq.every((token,k)=>moves[i+k]===token);
-    const seq=[IS,MIRIS].find(matches);
-    if(!seq){i++;continue}
-    const start=i;
-    while(matches(seq))i+=seq.length;
-    const repeats=(i-start)/seq.length;
-    for(let j=start;j<i;j++)hands[j]={
-      left:seq===MIRIS,beat:(j-start)%seq.length,repeats,
-      remaining:repeats-Math.floor((j-start)/seq.length)
-    };
-  }
-  return hands;
-}
-
-const beats=sections.flatMap(({at,base,moves})=>{
-  const hands=handGroups(moves);
-  return moves.map((token,i)=>{
-    const hand=hands[i];
-    const before=base;
-    const length=at<32 ? .5 : at<37 || [0,13,18].includes(i) ? .25 : .1875;
-    const end=at+length;
-    base=base.turn(token);
-    const shot={at,end,token,hand,before,after:base};
-    at=end;
-    return shot;
-  });
-});
+// The original edit uses seconds, including 3/16-second turns. The first
+// scene includes the opening slot tour. Each row starts a fresh hand group.
+const pairs=steps[2];
+const actions=[pairs.slice(0,16),pairs.slice(16,30),pairs.slice(30),...steps.slice(3)]
+  .map(tokens=>({tokens}));
+const edit=[
+  [0,(_,i)=>[22+i*.5,22+(i+1)*.5]],
+  [32,(_,i)=>[i*.25,(i+1)*.25]],
+  [37,(_,i,t)=>[t,t+([0,13,18].includes(i) ? .25 : .1875)]],
+  [45.5,(_,i,t)=>{
+    if(i===4 || i===6)t++;
+    return [t,t+.5];
+  }],
+  [60,({hand},i,t)=>[t,t+(hand ? .25 : .5)]],
+  [cornersStart,({hand},i,t)=>{
+    if(i===2)t+=2.5;
+    return [t,t+(i===0?1:hand ? .25 : .5)];
+  }],
+  [92.5,({hand,token},i,t)=>{
+    if(token==="D2")t+=1.5;
+    return [t,t+(hand ? .25 : token==="D2"?1:.5)];
+  }]
+];
+const {scenes}=timeline(cross,actions,edit,110,1);
+const beats=scenes.slice(0,3).flatMap(s=>s.moves);
+const [yellowTurns,sideTurns,cornerTurns,finalTurns]=scenes.slice(3).map(s=>s.moves);
+const [sideEnd,cornerTime,finalTime]=scenes.slice(4).map(s=>s.landing);
 
 const slotTimes=[20,30,35.5,41.5];
 const resumes=[22,32,37,Infinity];
@@ -109,14 +104,9 @@ function handsScene(t){
 // Follow the only yellow edge facing sideways when the three slots are done.
 const yellowBase=beats.at(-1).after;
 const yellowTarget=yellowBase.piece("UR");
-const moves=steps[3];
-const groups=handGroups(moves);
-const yellowTurns=moves.map((token,i)=>({
-  token,hand:groups[i],length:.5,before:yellowBase.apply(moves.slice(0,i)),
-  at:45.5+i*.5+(i>=4?1:0)+(i>=6?1:0)
-}));
+
 const yellowGrip=yellowTurns.find(turn=>turn.token==="y");
-const yellowResult=yellowBase.apply(moves);
+const yellowResult=yellowTurns.at(-1).after;
 function yellowScene(t){
   const next=yellowTurns.find(b=>t<b.at+b.length);
   const active=next && t>=next.at;
@@ -134,16 +124,7 @@ function yellowScene(t){
 }
 
 // Compare the same two pairs of centers before and after the positioning moves.
-const sideMoves=steps[4];
-const sideHands=handGroups(sideMoves);
-let sideBoard=yellowResult,sideEnd=60;
-const sideTurns=sideMoves.map((token,i)=>{
-  const hand=sideHands[i],length=hand ? .25 : .5;
-  const turn={token,hand,before:sideBoard,at:sideEnd,length};
-  sideBoard=sideBoard.turn(token);
-  sideEnd+=length;
-  return turn;
-});
+const sideBoard=sideTurns.at(-1).after;
 function sidesScene(t){
   const next=sideTurns.find(b=>t<b.at+b.length);
   const active=next && t>=next.at;
@@ -163,9 +144,7 @@ function sidesScene(t){
 }
 
 // Step 6 storyboard. Only the camera moves between the three solved views.
-const cornerMoves=steps[5];
-const cornerBoard=n=>sideBoard.apply(cornerMoves.slice(0,n));
-const before=cornerBoard(2),after=cornerBoard(28);
+const before=cornerTurns[1].after,after=cornerTurns.at(-1).after;
 const cornerStills=[
   [before,"UFR",45,28],
   [after,"UFR",45,29],
@@ -173,15 +152,6 @@ const cornerStills=[
   [after,"DLF",-45,-29]
 ].map(([cube,corner,yaw,pitch])=>({cube,corner,camera:[yaw,pitch],fraction:0,count:cube===after?6:5}));
 
-const cornerHands=handGroups(cornerMoves);
-let cornerTime=cornersStart;
-const cornerTurns=cornerMoves.map((token,i)=>{
-  if(i===2)cornerTime+=2.5;
-  const hand=cornerHands[i],length=i===0 ? 1 : hand ? .25 : .5;
-  const turn={token,hand,at:cornerTime,length,cube:cornerBoard(i)};
-  cornerTime+=length;
-  return turn;
-});
 
 function cornersScene(t){
   const next=cornerTurns.find(turn=>t<turn.at+turn.length);
@@ -198,7 +168,7 @@ function cornersScene(t){
     // Show all three stickers before following the selected corner down.
     return {...cornerStills[0],camera:[45,28-57*ease((t-74)/1)]};
   }
-  const {token,hand,cube,at,length}=next;
+  const {token,hand,before:cube,at,length}=next;
   const progress=(t-at)/length;
   const yaw=-45+90*ease((t-cornersStart)/1.5);
   const pitch=t<75?28:-29+58*ease(t-80.5);
@@ -208,17 +178,8 @@ function cornersScene(t){
 
 // Keep the two twists in the same solve. Pause on the solid yellow face
 // before the last D2 aligns its side colors with their centers.
-const finalMoves=steps[6];
-const finalHands=handGroups(finalMoves);
-let finalTime=92.5,finalBoard=after;
-const finalTurns=finalMoves.map((token,i)=>{
-  const hand=finalHands[i],length=hand ? .25 : token==="D2" ? 1 : .5;
-  if(token==="D2")finalTime+=1.5;
-  const turn={token,hand,cube:finalBoard,at:finalTime,length};
-  finalTime+=length;
-  finalBoard=finalBoard.turn(token);
-  return turn;
-});
+
+const finalBoard=finalTurns.at(-1).after;
 
 function finalScene(t){
   const base={final:true,count:6,fraction:0};
@@ -233,7 +194,7 @@ function finalScene(t){
     return {...base,count:7,cube:finalBoard,clearAge:age,
       camera:[45+180*orbit,-29+58*orbit]};
   }
-  const {token,hand,cube,at,length}=next;
+  const {token,hand,before:cube,at,length}=next;
   const progress=clamp((t-at)/length);
   const yaw=135-90*ease((t-92.5)/.5);
   const pitch=-29;
@@ -276,11 +237,7 @@ export function playback(t){
   return {time:t,state:scene(t)};
 }
 
-export const solutionTurns=[
-  ...beats,
-  ...yellowTurns,...sideTurns,...cornerTurns,...finalTurns
-].map(({token,hand,end,at,length})=>{
-  const landing=end??at+length;
+export const solutionTurns=scenes.flatMap(s=>s.moves).map(({token,hand,end:landing})=>{
   const delay=slotHolds.reduce((sum,h)=>sum+(h.time<landing?h.length:0),0);
   return {token,hand,end:landing+delay};
 });

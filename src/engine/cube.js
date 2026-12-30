@@ -99,6 +99,13 @@ export class Cube {
     this.#stickers = solved;
   }
 
+  static fromStickers(key) {
+    if (!/^[WRGYOB]{54}$/.test(key)) throw new RangeError("54枚の色を確認してください");
+    const cube = new Cube();
+    cube.#stickers = key;
+    return cube;
+  }
+
   get key() {
     return this.#stickers;
   }
